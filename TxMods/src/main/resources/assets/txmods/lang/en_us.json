@@ -1,0 +1,8 @@
+{
+  "key.category.txmods.controls": "TxMods",
+  "key.txmods.ore_esp": "Ore ESP (hold)",
+  "key.txmods.fullbright": "Toggle fullbright",
+  "key.txmods.shulker_lock_tooltip": "Container: lock tooltip + hover items (hold)",
+  "key.txmods.zoom": "Zoom (hold)",
+  "key.txmods.freecam": "Freecam (toggle, speed 5)"
+}

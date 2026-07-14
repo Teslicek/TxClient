@@ -1,0 +1,37 @@
+package com.teslicek.txmods.mixin;
+
+import com.teslicek.txmods.fastpack.FastFilePackResources;
+import java.io.File;
+import java.io.IOException;
+import java.util.zip.ZipFile;
+import net.minecraft.server.packs.FilePackResources;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.repository.Pack;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(FilePackResources.FileResourcesSupplier.class)
+public abstract class FileResourcesSupplierMixin {
+
+    @Shadow
+    @Final
+    private File content;
+
+    @Inject(method = "openFull", at = @At("HEAD"), cancellable = true)
+    private void txmods$useFastFilePackResources(PackLocationInfo packLocationInfo, Pack.Metadata metadata, CallbackInfoReturnable<PackResources> cir) {
+        ZipFile zipFile = null;
+
+        try {
+            zipFile = new ZipFile(this.content);
+        } catch (IOException e) {
+            FastFilePackResources.LOGGER.error("Failed to open pack {}", this.content, e);
+        }
+
+        cir.setReturnValue(new FastFilePackResources(packLocationInfo, zipFile, metadata.overlays()));
+    }
+}
