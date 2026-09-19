@@ -64,7 +64,8 @@ public final class WeaponMeleeTooltipPostProcessor {
         if (line.getContents() instanceof TranslatableContents contents
             && contents.getKey().startsWith("attribute.modifier.")
             && isAttackDamageModifierLine(contents)) {
-            return rebuildTranslatable(contents, totalFormatted, line.getStyle(), line.getSiblings());
+            return Component.translatable(contents.getKey(), rebuildArgs(contents, totalFormatted))
+                .withStyle(line.getStyle());
         }
 
         if (line.getSiblings().isEmpty())
@@ -75,24 +76,9 @@ public final class WeaponMeleeTooltipPostProcessor {
         if (line.getContents() instanceof TranslatableContents contents)
             rebuilt.append(rebuildTranslatableArgs(contents, totalFormatted));
         else
-            rebuilt.append(line.copy());
+            rebuilt.append(line.plainCopy().withStyle(line.getStyle()));
 
         for (Component sibling : line.getSiblings())
-            rebuilt.append(replaceAttackDamageAmount(sibling, totalFormatted));
-
-        return rebuilt;
-    }
-
-    private static Component rebuildTranslatable(
-        TranslatableContents contents,
-        String totalFormatted,
-        net.minecraft.network.chat.Style style,
-        List<Component> siblings
-    ) {
-        MutableComponent rebuilt = Component.translatable(contents.getKey(), rebuildArgs(contents, totalFormatted))
-            .withStyle(style);
-
-        for (Component sibling : siblings)
             rebuilt.append(replaceAttackDamageAmount(sibling, totalFormatted));
 
         return rebuilt;

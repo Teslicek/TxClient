@@ -4,5 +4,21 @@
   "key.txmods.fullbright": "Toggle fullbright",
   "key.txmods.shulker_lock_tooltip": "Container: lock tooltip + hover items (hold)",
   "key.txmods.zoom": "Zoom (hold)",
-  "key.txmods.freecam": "Freecam (toggle, speed 5)"
+  "key.txmods.freecam": "Freecam (toggle, speed 5)",
+  "key.txmods.offhand_place_clicker": "Offhand place clicker config",
+  "key.txmods.minimap": "Toggle minimap",
+  "key.txmods.anti_afk": "Toggle anti-AFK nudge",
+  "key.txmods.block_outlines": "Toggle block outlines",
+  "txmods.account_switcher.title": "Switch Account",
+  "txmods.account_switcher.tooltip": "Switch account (currently %s)",
+  "txmods.account_switcher.use": "Use Account",
+  "txmods.account_switcher.empty": "No accounts found in the Prism Launcher folder.",
+  "txmods.account_switcher.switched": "Now playing as %s",
+  "txmods.account_switcher.status.expired": "Session expired",
+  "txmods.account_switcher.status.hours": "%sh left",
+  "txmods.account_switcher.status.minutes": "%sm left",
+  "txmods.offhand_place_clicker.dialog.title": "Offhand Place Clicker",
+  "txmods.offhand_place_clicker.dialog.enabled": "Enabled",
+  "txmods.offhand_place_clicker.dialog.min_cps": "Min CPS",
+  "txmods.offhand_place_clicker.dialog.max_cps": "Max CPS"
 }

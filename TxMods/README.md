@@ -11,16 +11,37 @@ Personal Fabric client mod for **Minecraft 26.2** (Java 25). A single mod that b
 | `X` (hold) | Ore ESP. |
 | `LCtrl` (hold) | Locks the shulker box / container tooltip preview on the current item. |
 | — | Always-sprint (sprint key reads as held). |
+| — | Anti darkness (blindness/darkness fog and darkness scale cleared). |
 | — | Armor HUD, custom status-effect list, and main-hand melee attack tooltip (total damage). |
 | — | Player highlight. |
 | — | Fast load: faster resource pack ZIP scanning, hides level loading / reload overlays, disables title screen fade, freezes during server reconfiguration. |
-| — | Render optimizations: precise FPS cap, entity / block-entity renderer cache, empty particle pass skip. |
-| — | FPS reducer: 1 FPS minimized, 5 FPS unfocused, 5 FPS when AFK > 30s. |
+| — | Forces vanilla Vulkan on every launch (overrides the dirty-shutdown OpenGL fallback). |
+| — | Render optimizations: precise FPS cap, empty particle pass skip. |
 | — | Fullscreen auto-iconify so the window minimizes on Alt+Tab / focus loss. |
-| — | Rotating top-right minimap with team-colored player heads. |
+| `M` (toggle) | Rotating top-right minimap with team-colored player heads. On by default. |
+| `O` (toggle) | Block texture outlines — darkens each `block/` sprite's rim a bit so the edge matches that block's color. On by default; toggling reloads resources. |
+| — | TNT hologram — primed TNT shows remaining fuse as `2.4s` / `2.3s` above it (green / yellow / red). On by default. |
 | — | Removes useless title/options screen buttons, CubeCraft auto-gg, ender pearl trajectory preview. |
+| — | Account switcher — extra icon in the title screen icon row that lists the accounts stored by Prism Launcher and swaps the running session to the one you pick. |
+| — (unbound) | Anti-AFK nudge — while a title or subtitle mentions "AFK", twitches you once a second (one tick forward, one tick back, sneaking, with a 3° yaw wobble) until the title clears. On by default. |
 
 All keybinds are rebindable in **Options → Controls** under the single **TxMods** category.
+
+## Account switcher
+
+The switcher reads Prism Launcher's `accounts.json` — it never writes to it and never asks for credentials. Prism refreshes every stored session when it starts, and those sessions are valid for 24 hours, so accounts stay usable as long as you launched the game through Prism that day. Accounts whose session has run out are listed as expired; restart Prism to refresh them.
+
+The switcher finds Prism's `accounts.json` from the running instance folder (walks up from the game directory), then the OS default Prism data dir. Override only if you did not launch through Prism:
+
+```json
+{
+  "accountSwitcher": {
+    "prismDirectory": ""
+  }
+}
+```
+
+Switching is only possible from the title screen, and it replaces the session, profile, user API service and chat-signing keys. Social/report state created at startup keeps using the account the game launched with.
 
 ## Build
 

@@ -1,6 +1,6 @@
 package com.teslicek.txmods.mixin;
 
-import com.teslicek.txmods.shulkerbox.ShulkerBoxPreviewTooltipComponent;
+import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.NonNullList;
@@ -37,7 +37,7 @@ public class ItemStackShulkerPreviewMixin {
 
         NonNullList<ItemStack> inv = NonNullList.withSize(27, ItemStack.EMPTY);
         container.copyInto(inv);
-        cir.setReturnValue(Optional.of(new ShulkerBoxPreviewTooltipComponent(inv)));
+        cir.setReturnValue(Optional.of(new ShulkerBoxPreview.TooltipData(inv)));
     }
 
     @Inject(method = "addToTooltip", at = @At("HEAD"), cancellable = true)

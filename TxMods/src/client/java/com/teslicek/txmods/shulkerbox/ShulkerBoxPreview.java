@@ -1,26 +1,31 @@
 package com.teslicek.txmods.shulkerbox;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.teslicek.txmods.TxModsKeyBindings;
+import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.mixin.KeyMappingAccessor;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
-public class ShulkerBoxPreview implements ClientModInitializer {
+public final class ShulkerBoxPreview {
 
     private static KeyMapping lockKey;
 
-    @Override
-    public void onInitializeClient() {
-        lockKey = new KeyMapping("key.txmods.shulker_lock_tooltip", GLFW.GLFW_KEY_LEFT_CONTROL, TxModsKeyBindings.CATEGORY);
-        KeyMappingHelper.registerKeyMapping(lockKey);
+    private ShulkerBoxPreview() {
+    }
+
+    public record TooltipData(List<ItemStack> items) implements TooltipComponent {
+    }
+
+    public static void register() {
+        lockKey = TxModsClient.key("key.txmods.shulker_lock_tooltip", GLFW.GLFW_KEY_LEFT_CONTROL);
 
         ClientTooltipComponentCallback.EVENT.register(data -> {
-            if (data instanceof ShulkerBoxPreviewTooltipComponent component)
+            if (data instanceof TooltipData component)
                 return new ShulkerBoxPreviewClientTooltipComponent(component);
 
             return null;

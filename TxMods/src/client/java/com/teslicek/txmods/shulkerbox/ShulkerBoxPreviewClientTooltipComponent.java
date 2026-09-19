@@ -30,7 +30,7 @@ public class ShulkerBoxPreviewClientTooltipComponent implements ClientTooltipCom
 
     private final List<ItemStack> items;
 
-    public ShulkerBoxPreviewClientTooltipComponent(ShulkerBoxPreviewTooltipComponent component) {
+    public ShulkerBoxPreviewClientTooltipComponent(ShulkerBoxPreview.TooltipData component) {
         this.items = component.items();
     }
 

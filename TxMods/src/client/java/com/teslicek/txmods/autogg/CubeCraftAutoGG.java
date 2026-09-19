@@ -1,13 +1,12 @@
 package com.teslicek.txmods.autogg;
 
-import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 
-public class CubeCraftAutoGG implements ClientModInitializer {
+public final class CubeCraftAutoGG {
 
     private static final String TRIGGER         = "Play Again \u2022 Map Selection \u2022 Leave";
     private static final String GG_MESSAGE      = "gg";
@@ -17,8 +16,10 @@ public class CubeCraftAutoGG implements ClientModInitializer {
     private static long lastSentAtMillis;
     private static long sendAtMillis = -1L;
 
-    @Override
-    public void onInitializeClient() {
+    private CubeCraftAutoGG() {
+    }
+
+    public static void register() {
         ClientReceiveMessageEvents.GAME.register((Component message, boolean overlay) -> {
             if (overlay)
                 return;

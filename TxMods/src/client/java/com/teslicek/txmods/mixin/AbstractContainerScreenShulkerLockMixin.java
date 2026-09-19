@@ -1,7 +1,6 @@
 package com.teslicek.txmods.mixin;
 
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
-import com.teslicek.txmods.shulkerbox.ShulkerBoxPreviewTooltipComponent;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.gui.Font;
@@ -60,7 +59,7 @@ public abstract class AbstractContainerScreenShulkerLockMixin {
 
     @Redirect(method = "extractTooltip", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;)V"))
     private void txmods$lockTooltipPosition(GuiGraphicsExtractor graphics, Font font, List<Component> text, Optional<TooltipComponent> data, int x, int y, Identifier backgroundTexture) {
-        boolean lockable = data.orElse(null) instanceof ShulkerBoxPreviewTooltipComponent;
+        boolean lockable = data.orElse(null) instanceof ShulkerBoxPreview.TooltipData;
 
         if (ShulkerBoxPreview.isLockKeyPressed() && lockable) {
             if (this.txmods$lockedSlot == null && this.hoveredSlot != null) {

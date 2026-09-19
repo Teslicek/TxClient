@@ -1,9 +1,7 @@
 package com.teslicek.txmods.freecam;
 
-import com.teslicek.txmods.TxModsKeyBindings;
-import net.fabricmc.api.ClientModInitializer;
+import com.teslicek.txmods.TxModsClient;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -13,7 +11,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
-public class Freecam implements ClientModInitializer {
+public final class Freecam {
 
     private static final float  BASE_FLY_SPEED = 0.05F;
     private static final int    SPEED          = 5;
@@ -36,10 +34,8 @@ public class Freecam implements ClientModInitializer {
     private static CameraType       savedCameraType;
     private static float            lastHealth;
 
-    @Override
-    public void onInitializeClient() {
-        toggleKey = new KeyMapping("key.txmods.freecam", GLFW.GLFW_KEY_F4, TxModsKeyBindings.CATEGORY);
-        KeyMappingHelper.registerKeyMapping(toggleKey);
+    public static void register() {
+        toggleKey = TxModsClient.key("key.txmods.freecam", GLFW.GLFW_KEY_F4);
         ClientTickEvents.END_CLIENT_TICK.register(Freecam::onEndClientTick);
     }
 

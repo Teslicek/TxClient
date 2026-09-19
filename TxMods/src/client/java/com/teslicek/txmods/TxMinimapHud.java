@@ -3,7 +3,9 @@ package com.teslicek.txmods;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -16,6 +18,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
+import org.lwjgl.glfw.GLFW;
 
 public final class TxMinimapHud {
 
@@ -24,7 +27,6 @@ public final class TxMinimapHud {
     private static final int   EFFECTS_GAP        = 4;
     private static final int   MAP_INSET          = 3;
     private static final int   RADIUS_BLOCKS      = 128;
-    private static final double RADIUS_BLOCKS_SQR = (double) RADIUS_BLOCKS * RADIUS_BLOCKS;
     private static final int   HEAD_SIZE          = 8;
     private static final int   MAP_BACKGROUND     = 0xA0101010;
     private static final int   MAP_BORDER         = 0xFF606060;
@@ -37,12 +39,18 @@ public final class TxMinimapHud {
 
     private static double displayedScaleRadius = SCALE_TIERS[0];
     private static int    heldTierIndex        = 0;
+    private static KeyMapping toggleKey;
 
-    private TxMinimapHud() {
+    public static void register() {
+        toggleKey = TxModsClient.key("key.txmods.minimap", GLFW.GLFW_KEY_M);
+        ClientTickEvents.END_CLIENT_TICK.register(TxMinimapHud::onEndClientTick);
     }
 
     public static int effectsColumnStartY(Minecraft mc) {
-        return canShow(mc) ? MAP_MARGIN + MAP_SIZE + EFFECTS_GAP : 0;
+        if (!canShow(mc))
+            return 0;
+
+        return MAP_MARGIN + MAP_SIZE + EFFECTS_GAP;
     }
 
     public static int effectsRowLeft(int screenWidth, int rowWidth, Minecraft mc) {
@@ -92,6 +100,9 @@ public final class TxMinimapHud {
     }
 
     private static boolean canShow(Minecraft mc) {
+        if (!TxModsConfig.minimap())
+            return false;
+
         if (mc.gui.hud.isHidden() || mc.player == null)
             return false;
 
@@ -99,6 +110,17 @@ public final class TxMinimapHud {
             return false;
 
         return mc.level != null;
+    }
+
+    private static void onEndClientTick(Minecraft client) {
+        if (toggleKey == null)
+            return;
+
+        while (toggleKey.consumeClick()) {
+            boolean enabled = !TxModsConfig.minimap();
+            TxModsConfig.setMinimap(enabled);
+            TxModsClient.overlayToggle(client, "Minimap", enabled);
+        }
     }
 
     private static double targetScaleRadius(List<Blip> blips) {
@@ -156,9 +178,6 @@ public final class TxMinimapHud {
                 continue;
 
             if (!(candidate instanceof AbstractClientPlayer client))
-                continue;
-
-            if (client.position().distanceToSqr(selfPos) > RADIUS_BLOCKS_SQR)
                 continue;
 
             Vec3 pos = client.getPosition(partialTick);

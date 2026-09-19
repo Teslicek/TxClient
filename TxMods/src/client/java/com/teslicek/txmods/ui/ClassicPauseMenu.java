@@ -40,11 +40,18 @@ public final class ClassicPauseMenu {
         Optional<? extends Holder<Dialog>> customAdditions = access.txmods$getCustomAdditions();
 
         if (customAdditions.isEmpty())
-            addFeedbackButtons(screen, rows);
+            addFeedbackOrModsRow(screen, rows);
         else
             addCustomAdditionRow(screen, access, rows, customAdditions.get());
 
         return iconRow;
+    }
+
+    private static void addFeedbackOrModsRow(PauseScreen screen, GridLayout.RowHelper rows) {
+        if (ModMenuBridge.addFullWidthModsButton(screen, rows))
+            return;
+
+        addFeedbackButtons(screen, rows);
     }
 
     public static boolean isVanillaFullWidthOptionsButton(LayoutElement element) {

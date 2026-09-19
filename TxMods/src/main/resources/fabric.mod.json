@@ -3,20 +3,14 @@
   "id": "txmods",
   "version": "${version}",
   "name": "TxMods",
-  "description": "All TxMods client tweaks merged into one: armor/effects HUD and melee tooltip, cheat utils (player highlight, ore ESP), fast load, FPS reducer, fullbright, fullscreen auto-iconify, minimap, render optimizations, shulker box tooltip preview, always sprint, title/options cleanup with CubeCraft auto gg and ender pearl trajectory preview, and hold-to-zoom.",
+  "description": "All TxMods client tweaks merged into one: armor/effects HUD and melee tooltip, sword PvP crosshair coach, cheat utils (player highlight, ore ESP), fast load, fullbright, anti darkness, fullscreen auto-iconify, minimap, shulker box tooltip preview, always sprint, offhand place clicker, title/options cleanup with CubeCraft auto gg and ender pearl trajectory preview, and hold-to-zoom.",
   "authors": ["txslx"],
   "license": "MIT",
   "icon": "assets/txmods/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "com.teslicek.txmods.ClientSessionCleanup",
-      "com.teslicek.txmods.oreesp.OreESP",
-      "com.teslicek.txmods.TxFullbrightClient",
-      "com.teslicek.txmods.shulkerbox.ShulkerBoxPreview",
-      "com.teslicek.txmods.autogg.CubeCraftAutoGG",
-      "com.teslicek.txmods.zoom.ZoomClient",
-      "com.teslicek.txmods.freecam.Freecam"
+      "com.teslicek.txmods.TxModsClient"
     ]
   },
   "mixins": [

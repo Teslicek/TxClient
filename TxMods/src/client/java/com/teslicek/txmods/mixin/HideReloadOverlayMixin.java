@@ -57,8 +57,9 @@ public class HideReloadOverlayMixin {
             try {
                 this.reload.checkExceptions();
                 this.onFinish.accept(Optional.empty());
-            } catch (Throwable t) {
-                this.onFinish.accept(Optional.of(t));
+            }
+            catch (Throwable error) {
+                this.onFinish.accept(Optional.of(error));
             }
 
             if (this.minecraft.gui.screen() != null) {

@@ -13,11 +13,27 @@ public final class ModMenuBridge {
 
     private static final String MODMENU_API = "com.terraformersmc.modmenu.api.ModMenuApi";
 
+    private static final int HALF_BUTTON_WIDTH = 98;
+
+    private static final int FULL_BUTTON_WIDTH = 204;
+
     private ModMenuBridge() {
     }
 
+    public static boolean isAvailable() {
+        return FabricLoader.getInstance().isModLoaded("modmenu");
+    }
+
     public static boolean addModsButton(PauseScreen screen, GridLayout.RowHelper rows) {
-        if (!FabricLoader.getInstance().isModLoaded("modmenu"))
+        return addModsButton(screen, rows, HALF_BUTTON_WIDTH);
+    }
+
+    public static boolean addFullWidthModsButton(PauseScreen screen, GridLayout.RowHelper rows) {
+        return addModsButton(screen, rows, FULL_BUTTON_WIDTH);
+    }
+
+    private static boolean addModsButton(PauseScreen screen, GridLayout.RowHelper rows, int width) {
+        if (!isAvailable())
             return false;
 
         try {
@@ -25,10 +41,12 @@ public final class ModMenuBridge {
             Method createText = api.getMethod("createModsButtonText");
             Method createScreen = api.getMethod("createModsScreen", Screen.class);
             Component text = (Component) createText.invoke(null);
+            Button button = Button.builder(text, b -> openModsScreen(createScreen, screen)).width(width).build();
 
-            rows.addChild(
-                Button.builder(text, button -> openModsScreen(createScreen, screen)).width(98).build()
-            );
+            if (width >= FULL_BUTTON_WIDTH)
+                rows.addChild(button, 2);
+            else
+                rows.addChild(button);
 
             return true;
         }

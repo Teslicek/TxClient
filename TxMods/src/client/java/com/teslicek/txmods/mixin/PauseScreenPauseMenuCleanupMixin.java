@@ -15,10 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(PauseScreen.class)
 public class PauseScreenPauseMenuCleanupMixin {
 
-    private static final int HALF_BUTTON_WIDTH = 98;
-
-    private static final int FULL_BUTTON_WIDTH = 204;
-
     @Inject(method = "createPauseMenu", at = @At("RETURN"))
     private void txmods$removeStrayPauseMenuButtonsAfterBuild(CallbackInfo ci) {
         txmods$removeStrayPauseMenuButtons();
@@ -35,9 +31,6 @@ public class PauseScreenPauseMenuCleanupMixin {
         if (!screen.showsPauseMenu())
             return;
 
-        PauseScreenAccess access = (PauseScreenAccess) (Object) this;
-        boolean hasCustomAddition = access.txmods$getCustomAdditions().isPresent();
-
         ScreenRemoveInvoker remove = (ScreenRemoveInvoker) screen;
         List<GuiEventListener> toRemove = new ArrayList<>();
 
@@ -47,16 +40,10 @@ public class PauseScreenPauseMenuCleanupMixin {
                 continue;
             }
 
-            if (!(child instanceof AbstractWidget widget))
+            if (!(child instanceof AbstractWidget))
                 continue;
 
-            if (!hasCustomAddition || widget.getWidth() <= HALF_BUTTON_WIDTH)
-                continue;
-
-            if (!child.getClass().getName().contains("modmenu"))
-                continue;
-
-            if (widget.getWidth() >= FULL_BUTTON_WIDTH)
+            if (child.getClass().getName().contains("modmenu"))
                 toRemove.add(child);
         }
 

@@ -9,10 +9,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import com.teslicek.txmods.TxModsKeyBindings;
-import net.fabricmc.api.ClientModInitializer;
+import com.teslicek.txmods.TxModsClient;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,7 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
-public class OreESP implements ClientModInitializer {
+public final class OreESP {
 
     private static final int CHUNK_RADIUS = 4;
     private static final int Y_RADIUS     = 32;
@@ -44,10 +42,8 @@ public class OreESP implements ClientModInitializer {
 
     private record GroupKey(int axis, int transA, int transB) {}
 
-    @Override
-    public void onInitializeClient() {
-        toggleKey = new KeyMapping("key.txmods.ore_esp", GLFW.GLFW_KEY_X, TxModsKeyBindings.CATEGORY);
-        KeyMappingHelper.registerKeyMapping(toggleKey);
+    public static void register() {
+        toggleKey = TxModsClient.key("key.txmods.ore_esp", GLFW.GLFW_KEY_X);
         ClientTickEvents.END_CLIENT_TICK.register(OreESP::onEndClientTick);
     }
 

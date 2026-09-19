@@ -55,14 +55,14 @@ public final class TxEffectsHud {
 
         list.sort(Comparator.comparing(TxEffectsHud::effectSortKey));
 
-        int y = margin + minimapColumnOffset(mc);
+        int y = margin + TxMinimapHud.effectsColumnStartY(mc);
 
         for (MobEffectInstance inst : list) {
             Component name     = nameLine(inst);
             Component duration = MobEffectUtil.formatDuration(inst, 1.0F, tickRate);
             int       textW    = Math.max(font.width(name), font.width(duration));
             int       rowW     = Math.min(maxRow, TEXT_X + textW + 10);
-            int       x0       = minimapRowLeft(mc, sw, rowW, margin);
+            int       x0       = TxMinimapHud.effectsRowLeft(sw, rowW, mc);
             Identifier bg     = inst.isAmbient() ? EFFECT_BG_AMBIENT : EFFECT_BG;
 
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, bg, x0, y, rowW, ROW_HEIGHT);
@@ -71,31 +71,6 @@ public final class TxEffectsHud {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(inst.getEffect()), x0 + 7, y + 7, 18, 18);
 
             y += ROW_VERTICAL_STEP;
-        }
-    }
-
-    private static int minimapColumnOffset(Minecraft mc) {
-        try {
-            Class<?> minimapHud = Class.forName("com.teslicek.txmods.TxMinimapHud");
-            Object offset = minimapHud.getMethod("effectsColumnStartY", Minecraft.class).invoke(null, mc);
-
-            return (Integer) offset;
-        }
-        catch (ReflectiveOperationException ignored) {
-            return 0;
-        }
-    }
-
-    private static int minimapRowLeft(Minecraft mc, int screenWidth, int rowWidth, int margin) {
-        try {
-            Class<?> minimapHud = Class.forName("com.teslicek.txmods.TxMinimapHud");
-            Object left = minimapHud.getMethod("effectsRowLeft", int.class, int.class, Minecraft.class)
-                .invoke(null, screenWidth, rowWidth, mc);
-
-            return (Integer) left;
-        }
-        catch (ReflectiveOperationException ignored) {
-            return screenWidth - margin - rowWidth;
         }
     }
 

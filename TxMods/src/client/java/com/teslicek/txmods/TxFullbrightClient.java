@@ -1,23 +1,20 @@
 package com.teslicek.txmods;
 
-import com.teslicek.txmods.TxModsKeyBindings;
-import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-public class TxFullbrightClient implements ClientModInitializer {
+public final class TxFullbrightClient {
 
     private static KeyMapping       toggleKey;
-    private static volatile boolean enabled         = true;
     private static volatile boolean refillRequested = false;
 
+    private TxFullbrightClient() {
+    }
+
     public static boolean isEnabled() {
-        return enabled;
+        return TxModsConfig.fullbright();
     }
 
     public static boolean consumeRefillRequest() {
@@ -28,10 +25,11 @@ public class TxFullbrightClient implements ClientModInitializer {
         return true;
     }
 
-    @Override
-    public void onInitializeClient() {
-        toggleKey = new KeyMapping("key.txmods.fullbright", GLFW.GLFW_KEY_B, TxModsKeyBindings.CATEGORY);
-        KeyMappingHelper.registerKeyMapping(toggleKey);
+    public static void register() {
+        if (TxModsConfig.fullbright())
+            refillRequested = true;
+
+        toggleKey = TxModsClient.key("key.txmods.fullbright", GLFW.GLFW_KEY_B);
         ClientTickEvents.END_CLIENT_TICK.register(TxFullbrightClient::onEndClientTick);
     }
 
@@ -40,22 +38,13 @@ public class TxFullbrightClient implements ClientModInitializer {
             return;
 
         while (toggleKey.consumeClick()) {
-            enabled = !enabled;
+            boolean enabled = !TxModsConfig.fullbright();
+            TxModsConfig.setFullbright(enabled);
 
             if (enabled)
                 refillRequested = true;
 
-            showStatus(client);
+            TxModsClient.overlayToggle(client, "Fullbright", enabled);
         }
-    }
-
-    private static void showStatus(Minecraft client) {
-        if (client.gui == null)
-            return;
-
-        Component message = Component.literal("Fullbright: " + (enabled ? "ON" : "OFF"))
-                .withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.GRAY);
-
-        client.gui.hud.setOverlayMessage(message, false);
     }
 }
