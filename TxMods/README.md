@@ -7,7 +7,7 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | Default key | Feature |
 |---|---|
 | `C` (hold) | Hold-to-zoom (FOV 25.5), smooth camera while held, hides hand, faster spyglass FOV ramp. |
-| `B` (toggle) | Fullbright — skips the lightmap render so the world stays at full brightness. On by default. |
+| `B` (toggle) | Fullbright — skips the lightmap render so the world stays at full brightness, and skips the per-entity light lookup that only feeds the lightmap. On by default. |
 | `X` (hold) | Ore ESP. |
 | `LCtrl` (hold) | Locks the shulker box / container tooltip preview on the current item. |
 | — | Always-sprint (sprint key reads as held). |

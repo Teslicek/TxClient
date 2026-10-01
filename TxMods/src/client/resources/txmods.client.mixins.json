@@ -17,6 +17,7 @@
     "MinecraftSkipRenderMixin",
     "ForceVulkanBackendMixin",
     "LightmapMixin",
+    "FullbrightEntityLightMixin",
     "AntiDarknessMobEffectFogMixin",
     "AntiDarknessLightmapMixin",
     "AntiDarknessCameraMixin",
