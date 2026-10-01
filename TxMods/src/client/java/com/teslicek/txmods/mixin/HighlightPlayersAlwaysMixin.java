@@ -15,16 +15,16 @@ public class HighlightPlayersAlwaysMixin {
     private void txmods$highlightOutsideSpectator(Entity entity, CallbackInfoReturnable<Boolean> cir) {
         Minecraft client = (Minecraft) (Object) this;
 
-        if (entity == client.player)
-            return;
-
-        if (entity.getType() != EntityTypes.PLAYER)
-            return;
-
         if (client.options == null)
             return;
 
         if (!client.options.keySpectatorOutlines.isDown())
+            return;
+
+        if (entity == client.player)
+            return;
+
+        if (entity.getType() != EntityTypes.PLAYER)
             return;
 
         cir.setReturnValue(true);
