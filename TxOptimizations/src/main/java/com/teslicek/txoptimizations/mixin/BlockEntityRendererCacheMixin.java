@@ -1,13 +1,13 @@
 package com.teslicek.txoptimizations.mixin;
 
-import com.teslicek.txoptimizations.BlockEntityRendererCache;
+import com.teslicek.txoptimizations.RendererCache;
 import java.util.Map;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(BlockEntity.class)
-public abstract class BlockEntityRendererCacheMixin implements BlockEntityRendererCache {
+public abstract class BlockEntityRendererCacheMixin implements RendererCache {
 
     @Unique
     private Map<?, ?> txoptimizations$rendererSource;
