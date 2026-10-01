@@ -76,7 +76,7 @@ public final class ClassicPauseMenu {
 
         rows.addChild(access.txmods$openScreenButton(
             Component.translatable("menu.options"),
-            () -> new OptionsScreen(screen, client.options, true)
+            () -> new OptionsScreen(screen, client.options)
         ));
 
         rows.addChild(access.txmods$openScreenButton(

@@ -12,7 +12,7 @@
   "txmods.account_switcher.title": "Switch Account",
   "txmods.account_switcher.tooltip": "Switch account (currently %s)",
   "txmods.account_switcher.use": "Use Account",
-  "txmods.account_switcher.empty": "No accounts found in the Prism Launcher folder.",
+  "txmods.account_switcher.empty": "No accounts found in the launcher's accounts.json.",
   "txmods.account_switcher.switched": "Now playing as %s",
   "txmods.account_switcher.status.expired": "Session expired",
   "txmods.account_switcher.status.hours": "%sh left",

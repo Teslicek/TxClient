@@ -1,7 +1,6 @@
 package com.teslicek.txmods.mixin;
 
 import net.minecraft.client.FramerateLimiter;
-import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,7 +27,6 @@ public class FramerateLimiterMixin {
             nextTick = now;
         }
 
-        final long glfwThreshold = 2_000_000L;
         final long parkThreshold = 500_000L;
 
         while (true) {
@@ -39,17 +37,13 @@ public class FramerateLimiterMixin {
                 break;
             }
 
-            if (remaining > glfwThreshold) {
-                double timeoutSeconds = (remaining - glfwThreshold) / 1_000_000_000.0;
-                GLFW.glfwWaitEventsTimeout(timeoutSeconds);
-            } else if (remaining > parkThreshold) {
+            if (remaining > parkThreshold) {
                 LockSupport.parkNanos(remaining - 100_000L);
             } else {
                 Thread.onSpinWait();
             }
         }
 
-        GLFW.glfwPollEvents();
         lastFrameTime = nextTick;
     }
 }

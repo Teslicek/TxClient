@@ -1,6 +1,6 @@
 package com.teslicek.txmods.mixin;
 
-import com.mojang.blaze3d.systems.GpuBackend;
+import com.mojang.renderpearl.api.device.GpuBackend;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.PreferredGraphicsApi;
@@ -19,7 +19,7 @@ public abstract class ForceVulkanBackendMixin {
         method = "<init>(Lnet/minecraft/client/main/GameConfig;)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/PreferredGraphicsApi;getBackendsToTry()[Lcom/mojang/blaze3d/systems/GpuBackend;"
+            target = "Lnet/minecraft/client/PreferredGraphicsApi;getBackendsToTry()[Lcom/mojang/renderpearl/api/device/GpuBackend;"
         )
     )
     private GpuBackend[] txmods$forceVulkan(PreferredGraphicsApi ignored) {

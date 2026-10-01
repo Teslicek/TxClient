@@ -1,5 +1,6 @@
 package com.teslicek.txmods.antiafk;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.freecam.Freecam;
@@ -13,7 +14,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
-import org.lwjgl.glfw.GLFW;
 
 public final class AntiAfk {
 
@@ -37,7 +37,7 @@ public final class AntiAfk {
     }
 
     public static void register() {
-        toggleKey = TxModsClient.key("key.txmods.anti_afk", GLFW.GLFW_KEY_UNKNOWN);
+        toggleKey = TxModsClient.key("key.txmods.anti_afk", InputConstants.UNKNOWN.getValue());
         ClientTickEvents.START_CLIENT_TICK.register(AntiAfk::onStartClientTick);
         ClientTickEvents.END_CLIENT_TICK.register(AntiAfk::onEndClientTick);
     }

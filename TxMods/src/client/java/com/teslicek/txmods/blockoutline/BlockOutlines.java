@@ -1,5 +1,6 @@
 package com.teslicek.txmods.blockoutline;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
@@ -8,7 +9,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import org.lwjgl.glfw.GLFW;
 
 public final class BlockOutlines {
 
@@ -20,7 +20,7 @@ public final class BlockOutlines {
     }
 
     public static void register() {
-        toggleKey = TxModsClient.key("key.txmods.block_outlines", GLFW.GLFW_KEY_O);
+        toggleKey = TxModsClient.key("key.txmods.block_outlines", InputConstants.KEY_O);
         ClientTickEvents.END_CLIENT_TICK.register(BlockOutlines::onEndClientTick);
     }
 

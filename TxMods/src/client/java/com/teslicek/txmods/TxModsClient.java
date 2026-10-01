@@ -44,8 +44,8 @@ public final class TxModsClient implements ClientModInitializer {
         ClientLoginConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
     }
 
-    public static KeyMapping key(String translationKey, int glfwKey) {
-        KeyMapping mapping = new KeyMapping(translationKey, glfwKey, CATEGORY);
+    public static KeyMapping key(String translationKey, int keyCode) {
+        KeyMapping mapping = new KeyMapping(translationKey, keyCode, CATEGORY);
         KeyMappingHelper.registerKeyMapping(mapping);
         return mapping;
     }

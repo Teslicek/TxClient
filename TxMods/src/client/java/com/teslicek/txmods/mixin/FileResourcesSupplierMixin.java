@@ -3,6 +3,7 @@ package com.teslicek.txmods.mixin;
 import com.teslicek.txmods.fastpack.FastFilePackResources;
 import java.io.File;
 import java.io.IOException;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 import net.minecraft.server.packs.FilePackResources;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -22,8 +23,8 @@ public abstract class FileResourcesSupplierMixin {
     @Final
     private File content;
 
-    @Inject(method = "openFull", at = @At("HEAD"), cancellable = true)
-    private void txmods$useFastFilePackResources(PackLocationInfo packLocationInfo, Pack.Metadata metadata, CallbackInfoReturnable<PackResources> cir) {
+    @Inject(method = "openResources", at = @At("HEAD"), cancellable = true)
+    private void txmods$useFastFilePackResources(PackLocationInfo packLocationInfo, Pack.Metadata metadata, CallbackInfoReturnable<Stream<PackResources>> cir) {
         ZipFile zipFile = null;
 
         try {
@@ -32,6 +33,6 @@ public abstract class FileResourcesSupplierMixin {
             FastFilePackResources.LOGGER.error("Failed to open pack {}", this.content, e);
         }
 
-        cir.setReturnValue(new FastFilePackResources(packLocationInfo, zipFile, metadata.overlays()));
+        cir.setReturnValue(Stream.of(new FastFilePackResources(packLocationInfo, zipFile, metadata.overlays())));
     }
 }

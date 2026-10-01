@@ -1,9 +1,9 @@
 package com.teslicek.txmods;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 public final class TxFullbrightClient {
 
@@ -29,7 +29,7 @@ public final class TxFullbrightClient {
         if (TxModsConfig.fullbright())
             refillRequested = true;
 
-        toggleKey = TxModsClient.key("key.txmods.fullbright", GLFW.GLFW_KEY_B);
+        toggleKey = TxModsClient.key("key.txmods.fullbright", InputConstants.KEY_B);
         ClientTickEvents.END_CLIENT_TICK.register(TxFullbrightClient::onEndClientTick);
     }
 

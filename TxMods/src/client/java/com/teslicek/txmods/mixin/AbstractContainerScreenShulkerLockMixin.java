@@ -57,8 +57,8 @@ public abstract class AbstractContainerScreenShulkerLockMixin {
         cir.setReturnValue(slot == locked);
     }
 
-    @Redirect(method = "extractTooltip", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;)V"))
-    private void txmods$lockTooltipPosition(GuiGraphicsExtractor graphics, Font font, List<Component> text, Optional<TooltipComponent> data, int x, int y, Identifier backgroundTexture) {
+    @Redirect(method = "extractTooltip", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;Z)V"))
+    private void txmods$lockTooltipPosition(GuiGraphicsExtractor graphics, Font font, List<Component> text, Optional<TooltipComponent> data, int x, int y, Identifier backgroundTexture, boolean extraSpaceAfterFirstLine) {
         boolean lockable = data.orElse(null) instanceof ShulkerBoxPreview.TooltipData;
 
         if (ShulkerBoxPreview.isLockKeyPressed() && lockable) {
@@ -76,6 +76,6 @@ public abstract class AbstractContainerScreenShulkerLockMixin {
             y = this.txmods$lockedY;
         }
 
-        graphics.setTooltipForNextFrame(font, text, data, x, y, backgroundTexture);
+        graphics.setTooltipForNextFrame(font, text, data, x, y, backgroundTexture, extraSpaceAfterFirstLine);
     }
 }

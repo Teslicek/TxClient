@@ -2,7 +2,7 @@ package com.teslicek.txmods;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.teslicek.txmods.account.PrismAccounts;
+import com.teslicek.txmods.account.LauncherAccounts;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -125,14 +125,14 @@ public final class TxModsConfig {
         return data.offhandPlaceClicker.maxCps;
     }
 
-    public static Path prismAccountsFile() {
-        String configured    = data.accountSwitcher.prismDirectory;
+    public static Path launcherAccountsFile() {
+        String configured    = data.accountSwitcher.launcherDirectory;
         Path   configuredDir = null;
 
         if (configured != null && !configured.isBlank())
             configuredDir = Path.of(configured);
 
-        return PrismAccounts.locate(configuredDir, Minecraft.getInstance().gameDirectory.toPath());
+        return LauncherAccounts.locate(configuredDir, Minecraft.getInstance().gameDirectory.toPath());
     }
 
     public static void applyOffhandPlaceClicker(boolean enabled, int minCps, int maxCps) {
@@ -189,11 +189,12 @@ public final class TxModsConfig {
     }
 
     public static final class AccountSwitcherSettings {
-        public String prismDirectory = "";
+        /** TxLauncher's or Prism Launcher's data folder, when the game wasn't started from it. */
+        public String launcherDirectory = "";
 
         public void clamp() {
-            if (prismDirectory == null)
-                prismDirectory = "";
+            if (launcherDirectory == null)
+                launcherDirectory = "";
         }
     }
 

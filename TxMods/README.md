@@ -1,6 +1,6 @@
 # txmods
 
-Personal Fabric client mod for **Minecraft 26.2** (Java 25). A single mod that bundles every TxMods client tweak and ships as one JAR.
+Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that bundles every TxMods client tweak and ships as one JAR.
 
 ## Features
 
@@ -16,27 +16,27 @@ Personal Fabric client mod for **Minecraft 26.2** (Java 25). A single mod that b
 | — | Player highlight. |
 | — | Fast load: faster resource pack ZIP scanning, hides level loading / reload overlays, disables title screen fade, freezes during server reconfiguration. |
 | — | Forces vanilla Vulkan on every launch (overrides the dirty-shutdown OpenGL fallback). |
-| — | Render optimizations: precise FPS cap, empty particle pass skip. |
-| — | Fullscreen auto-iconify so the window minimizes on Alt+Tab / focus loss. |
+| — | Render optimizations: precise FPS cap. |
+| — | Free cursor — the mouse is never confined to the fullscreen window, so in menus it can move to other monitors. |
 | `M` (toggle) | Rotating top-right minimap with team-colored player heads. On by default. |
 | `O` (toggle) | Block texture outlines — darkens each `block/` sprite's rim a bit so the edge matches that block's color. On by default; toggling reloads resources. |
 | — | TNT hologram — primed TNT shows remaining fuse as `2.4s` / `2.3s` above it (green / yellow / red). On by default. |
 | — | Removes useless title/options screen buttons, CubeCraft auto-gg, ender pearl trajectory preview. |
-| — | Account switcher — extra icon in the title screen icon row that lists the accounts stored by Prism Launcher and swaps the running session to the one you pick. |
+| — | Account switcher — extra icon in the title screen icon row that lists the accounts stored by TxLauncher or Prism Launcher and swaps the running session to the one you pick. |
 | — (unbound) | Anti-AFK nudge — while a title or subtitle mentions "AFK", twitches you once a second (one tick forward, one tick back, sneaking, with a 3° yaw wobble) until the title clears. On by default. |
 
 All keybinds are rebindable in **Options → Controls** under the single **TxMods** category.
 
 ## Account switcher
 
-The switcher reads Prism Launcher's `accounts.json` — it never writes to it and never asks for credentials. Prism refreshes every stored session when it starts, and those sessions are valid for 24 hours, so accounts stay usable as long as you launched the game through Prism that day. Accounts whose session has run out are listed as expired; restart Prism to refresh them.
+The switcher reads the launcher's `accounts.json` — TxLauncher's or Prism Launcher's, telling them apart by their fields. It never writes to it and never asks for credentials. Both launchers refresh every stored Microsoft session when they start (TxLauncher also whenever it launches a game), and those sessions are valid for 24 hours, so accounts stay usable as long as you launched the game through the launcher that day. Accounts whose session has run out are listed as expired; restart the launcher to refresh them.
 
-The switcher finds Prism's `accounts.json` from the running instance folder (walks up from the game directory), then the OS default Prism data dir. Override only if you did not launch through Prism:
+The switcher finds `accounts.json` from the running instance folder (walks up from the game directory), then TxLauncher's `LAUNCHER_HOME`, then the OS default data dirs (`TxLauncher`, then `PrismLauncher`). Override only if you did not launch through either:
 
 ```json
 {
   "accountSwitcher": {
-    "prismDirectory": ""
+    "launcherDirectory": ""
   }
 }
 ```
@@ -49,7 +49,7 @@ Switching is only possible from the title screen, and it replaces the session, p
 gradlew build
 ```
 
-Produces the mod JAR at `build/libs/txmods-26.2-1.0.0.jar` and copies it to `dist/` (via the `collectJars` task).
+Produces the mod JAR at `build/libs/txmods-26.3-1.0.0.jar` and copies it to `dist/` (via the `collectJars` task).
 
 To produce just the JAR without running checks:
 
@@ -65,13 +65,13 @@ gradlew clean
 
 ## Install
 
-Drop `dist/txmods-26.2-1.0.0.jar` into your Minecraft `mods/` folder.
+Drop `dist/txmods-26.3-1.0.0.jar` into your Minecraft `mods/` folder.
 
 Requires:
 
-- Fabric Loader `>= 0.19.3`
-- Fabric API `>= 0.153.0+26.2`
-- Minecraft `26.2`
+- Fabric Loader `>= 0.19.5`
+- Fabric API `>= 0.161.0+26.3`
+- Minecraft `26.3`
 - Java `25`
 
 ## Layout

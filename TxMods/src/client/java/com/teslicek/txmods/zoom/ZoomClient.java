@@ -1,11 +1,11 @@
 package com.teslicek.txmods.zoom;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.teslicek.txmods.TxModsClient;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import org.lwjgl.glfw.GLFW;
 
 public final class ZoomClient {
 
@@ -16,7 +16,7 @@ public final class ZoomClient {
     private static boolean smoothCameraAtTickStart;
 
     public static void register() {
-        zoomKey = TxModsClient.key("key.txmods.zoom", GLFW.GLFW_KEY_C);
+        zoomKey = TxModsClient.key("key.txmods.zoom", InputConstants.KEY_C);
         ClientTickEvents.START_CLIENT_TICK.register(c -> {
             smoothCameraAtTickStart = c.options.smoothCamera;
         });

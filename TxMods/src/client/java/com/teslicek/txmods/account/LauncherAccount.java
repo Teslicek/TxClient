@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.client.User;
 
-public record PrismAccount(
+public record LauncherAccount(
     String name,
     UUID profileId,
     String type,

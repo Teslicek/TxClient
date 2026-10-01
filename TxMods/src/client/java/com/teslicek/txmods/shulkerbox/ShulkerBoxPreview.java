@@ -6,10 +6,8 @@ import com.teslicek.txmods.mixin.KeyMappingAccessor;
 import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 public final class ShulkerBoxPreview {
 
@@ -22,7 +20,7 @@ public final class ShulkerBoxPreview {
     }
 
     public static void register() {
-        lockKey = TxModsClient.key("key.txmods.shulker_lock_tooltip", GLFW.GLFW_KEY_LEFT_CONTROL);
+        lockKey = TxModsClient.key("key.txmods.shulker_lock_tooltip", InputConstants.KEY_LCONTROL);
 
         ClientTooltipComponentCallback.EVENT.register(data -> {
             if (data instanceof TooltipData component)
@@ -38,11 +36,9 @@ public final class ShulkerBoxPreview {
 
         InputConstants.Key key = ((KeyMappingAccessor) (Object) lockKey).txmods$getBoundKey();
 
-        if (key.getType() != InputConstants.Type.KEYSYM || key.getValue() == InputConstants.UNKNOWN.getValue())
+        if (key.getType() != InputConstants.Type.KEYBOARD || key.getValue() == InputConstants.UNKNOWN.getValue())
             return false;
 
-        long handle = Minecraft.getInstance().getWindow().handle();
-
-        return GLFW.glfwGetKey(handle, key.getValue()) == GLFW.GLFW_PRESS;
+        return InputConstants.isKeyDown(key.getValue());
     }
 }

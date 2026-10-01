@@ -2,8 +2,8 @@ package com.teslicek.txmods.account;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.UserApiService;
-import com.mojang.authlib.yggdrasil.ProfileResult;
-import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
+import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+import com.mojang.authlib.services.ProfileResult;
 import com.teslicek.txmods.mixin.MinecraftAccountAccessor;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
@@ -15,7 +15,7 @@ public final class AccountSwitcher {
     private AccountSwitcher() {
     }
 
-    public static void apply(Minecraft client, PrismAccount account) {
+    public static void apply(Minecraft client, LauncherAccount account) {
         if (client.level != null)
             throw new IllegalStateException("Cannot switch account while a world is loaded");
 
@@ -23,7 +23,7 @@ public final class AccountSwitcher {
 
         UserApiService apiService = account.offline()
             ? UserApiService.OFFLINE
-            : new YggdrasilAuthenticationService(client.getProxy()).createUserApiService(user.getAccessToken());
+            : MinecraftServicesDiscoveryService.create(client.getProxy(), true).createUserApiService(user.getAccessToken());
 
         ProfileKeyPairManager keyPairManager = account.offline()
             ? ProfileKeyPairManager.EMPTY_KEY_MANAGER

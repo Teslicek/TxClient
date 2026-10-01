@@ -48,7 +48,7 @@ public final class AccountSwitcherScreen extends Screen {
 
     private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this);
 
-    private final List<PrismAccount> accounts;
+    private final List<LauncherAccount> accounts;
 
     private final @Nullable Component loadError;
 
@@ -60,14 +60,14 @@ public final class AccountSwitcherScreen extends Screen {
         super(TITLE);
         this.parent = parent;
 
-        List<PrismAccount> loaded = List.of();
+        List<LauncherAccount> loaded = List.of();
         Component error = null;
 
         try {
-            loaded = PrismAccounts.read(TxModsConfig.prismAccountsFile());
+            loaded = LauncherAccounts.read(TxModsConfig.launcherAccountsFile());
         }
         catch (RuntimeException failure) {
-            LOGGER.error("TxMods account switcher could not read the Prism accounts file", failure);
+            LOGGER.error("TxMods account switcher could not read the launcher accounts file", failure);
             error = Component.literal(failure.toString()).withStyle(ChatFormatting.RED);
         }
 
@@ -138,7 +138,7 @@ public final class AccountSwitcherScreen extends Screen {
         if (list == null || list.getSelected() == null)
             throw new IllegalStateException("Account switcher confirmed without a selected account");
 
-        PrismAccount account = list.getSelected().account;
+        LauncherAccount account = list.getSelected().account;
 
         AccountSwitcher.apply(minecraft, account);
 
@@ -159,7 +159,7 @@ public final class AccountSwitcherScreen extends Screen {
             User user   = client.getUser();
             Instant now = Instant.now();
 
-            for (PrismAccount account : accounts) {
+            for (LauncherAccount account : accounts) {
                 AccountEntry entry = new AccountEntry(account, user, now);
 
                 addEntry(entry);
@@ -180,7 +180,7 @@ public final class AccountSwitcherScreen extends Screen {
 
     private final class AccountEntry extends ObjectSelectionList.Entry<AccountEntry> {
 
-        private final PrismAccount account;
+        private final LauncherAccount account;
 
         private final Component name;
 
@@ -190,7 +190,7 @@ public final class AccountSwitcherScreen extends Screen {
 
         private final int statusColor;
 
-        AccountEntry(PrismAccount account, User user, Instant now) {
+        AccountEntry(LauncherAccount account, User user, Instant now) {
             this.account   = account;
             this.name      = Component.literal(account.name());
             this.nameColor = account.isCurrent(user) ? COLOR_CURRENT : COLOR_NAME;

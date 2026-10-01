@@ -40,7 +40,7 @@ public class ItemStackShulkerPreviewMixin {
         cir.setReturnValue(Optional.of(new ShulkerBoxPreview.TooltipData(inv)));
     }
 
-    @Inject(method = "addToTooltip", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "addToTooltip(Lnet/minecraft/core/component/DataComponentType;Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/item/component/TooltipDisplay;Ljava/util/function/Consumer;Lnet/minecraft/world/item/TooltipFlag;)V", at = @At("HEAD"), cancellable = true)
     private <T extends TooltipProvider> void txmods$skipShulkerContainerLines(DataComponentType<T> type, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> consumer, TooltipFlag flag, CallbackInfo ci) {
         if (type != DataComponents.CONTAINER)
             return;

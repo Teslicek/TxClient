@@ -1,5 +1,6 @@
 package com.teslicek.txmods.offhandplace;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.freecam.Freecam;
@@ -13,7 +14,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import org.lwjgl.glfw.GLFW;
 
 public final class OffhandPlaceClicker {
 
@@ -26,7 +26,7 @@ public final class OffhandPlaceClicker {
     }
 
     public static void register() {
-        configKey = TxModsClient.key("key.txmods.offhand_place_clicker", GLFW.GLFW_KEY_UNKNOWN);
+        configKey = TxModsClient.key("key.txmods.offhand_place_clicker", InputConstants.UNKNOWN.getValue());
         ClientTickEvents.START_CLIENT_TICK.register(OffhandPlaceClicker::onStartClientTick);
         ClientTickEvents.END_CLIENT_TICK.register(OffhandPlaceClicker::onEndClientTick);
     }

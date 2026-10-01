@@ -1,5 +1,6 @@
 package com.teslicek.txmods;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -18,7 +19,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
-import org.lwjgl.glfw.GLFW;
 
 public final class TxMinimapHud {
 
@@ -42,7 +42,7 @@ public final class TxMinimapHud {
     private static KeyMapping toggleKey;
 
     public static void register() {
-        toggleKey = TxModsClient.key("key.txmods.minimap", GLFW.GLFW_KEY_M);
+        toggleKey = TxModsClient.key("key.txmods.minimap", InputConstants.KEY_M);
         ClientTickEvents.END_CLIENT_TICK.register(TxMinimapHud::onEndClientTick);
     }
 

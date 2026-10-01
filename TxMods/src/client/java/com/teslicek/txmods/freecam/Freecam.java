@@ -1,5 +1,6 @@
 package com.teslicek.txmods.freecam;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.teslicek.txmods.TxModsClient;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
@@ -9,7 +10,6 @@ import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 public final class Freecam {
 
@@ -35,7 +35,7 @@ public final class Freecam {
     private static float            lastHealth;
 
     public static void register() {
-        toggleKey = TxModsClient.key("key.txmods.freecam", GLFW.GLFW_KEY_F4);
+        toggleKey = TxModsClient.key("key.txmods.freecam", InputConstants.KEY_F4);
         ClientTickEvents.END_CLIENT_TICK.register(Freecam::onEndClientTick);
     }
 

@@ -14,15 +14,31 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class PrismAccounts {
+/**
+ * Reads the accounts stored by TxLauncher or Prism Launcher. Both keep an {@code accounts.json} in
+ * their data folder; each account in it is recognised by its own fields.
+ */
+public final class LauncherAccounts {
 
     public static final String FILE_NAME = "accounts.json";
+
+    /** Data folder names of the launchers, in the order they're looked for. */
+    private static final List<String> LAUNCHERS = List.of("TxLauncher", "PrismLauncher");
+
+    /** TxLauncher's data folder when it runs portable; the game inherits it from the launcher. */
+    private static final String TXLAUNCHER_HOME = "LAUNCHER_HOME";
+
+    private static final String TXLAUNCHER_MICROSOFT = "microsoft";
+
+    private static final String TXLAUNCHER_OFFLINE = "offline";
+
+    private static final String MICROSOFT_TYPE = "MSA";
 
     private static final Gson GSON = new Gson();
 
     private static final int UNDASHED_UUID_LENGTH = 32;
 
-    private PrismAccounts() {
+    private LauncherAccounts() {
     }
 
     public static Path locate(Path configuredDirectory, Path gameDirectory) {
@@ -46,10 +62,11 @@ public final class PrismAccounts {
         }
 
         throw new IllegalStateException(
-            "Prism accounts.json not found (configured=" + configuredDirectory + ", gameDir=" + gameDirectory + ")"
+            "Launcher accounts.json not found (configured=" + configuredDirectory + ", gameDir=" + gameDirectory + ")"
         );
     }
 
+    /** Both launchers keep instances inside their data folder, so it's a few levels up. */
     private static Path findNearGameDir(Path gameDirectory) {
         Path dir = gameDirectory.toAbsolutePath().normalize();
 
@@ -69,34 +86,50 @@ public final class PrismAccounts {
     }
 
     private static List<Path> standardRoots() {
-        String home = System.getProperty("user.home");
-        String os   = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        List<Path> roots = new ArrayList<>(2);
+        List<Path> roots = new ArrayList<>();
+        String txHome = System.getenv(TXLAUNCHER_HOME);
 
-        if (os.contains("win")) {
-            String appData = System.getenv("APPDATA");
+        if (txHome != null && !txHome.isBlank())
+            roots.add(Path.of(txHome));
 
-            if (appData != null && !appData.isBlank())
-                roots.add(Path.of(appData, "PrismLauncher"));
-        }
-        else if (os.contains("mac")) {
-            roots.add(Path.of(home, "Library", "Application Support", "PrismLauncher"));
-        }
-        else {
-            String xdg = System.getenv("XDG_DATA_HOME");
-
-            if (xdg != null && !xdg.isBlank())
-                roots.add(Path.of(xdg, "PrismLauncher"));
-
-            roots.add(Path.of(home, ".local", "share", "PrismLauncher"));
+        for (Path dataDir : dataDirs()) {
+            for (String launcher : LAUNCHERS) {
+                roots.add(dataDir.resolve(launcher));
+            }
         }
 
         return roots;
     }
 
-    public static List<PrismAccount> read(Path file) {
+    private static List<Path> dataDirs() {
+        String home = System.getProperty("user.home");
+        String os   = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        List<Path> dirs = new ArrayList<>(2);
+
+        if (os.contains("win")) {
+            String appData = System.getenv("APPDATA");
+
+            if (appData != null && !appData.isBlank())
+                dirs.add(Path.of(appData));
+        }
+        else if (os.contains("mac")) {
+            dirs.add(Path.of(home, "Library", "Application Support"));
+        }
+        else {
+            String xdg = System.getenv("XDG_DATA_HOME");
+
+            if (xdg != null && !xdg.isBlank())
+                dirs.add(Path.of(xdg));
+
+            dirs.add(Path.of(home, ".local", "share"));
+        }
+
+        return dirs;
+    }
+
+    public static List<LauncherAccount> read(Path file) {
         if (!Files.isRegularFile(file))
-            throw new IllegalStateException("Prism accounts file not found: " + file);
+            throw new IllegalStateException("Launcher accounts file not found: " + file);
 
         AccountsFile parsed;
 
@@ -104,27 +137,72 @@ public final class PrismAccounts {
             parsed = GSON.fromJson(reader, AccountsFile.class);
         }
         catch (IOException | JsonSyntaxException error) {
-            throw new IllegalStateException("Failed to read Prism accounts file: " + file, error);
+            throw new IllegalStateException("Failed to read launcher accounts file: " + file, error);
         }
 
         if (parsed == null || parsed.accounts == null)
-            throw new IllegalStateException("Prism accounts file has no accounts array: " + file);
+            throw new IllegalStateException("Launcher accounts file has no accounts array: " + file);
 
-        List<PrismAccount> accounts = new ArrayList<>(parsed.accounts.size());
+        List<LauncherAccount> accounts = new ArrayList<>(parsed.accounts.size());
 
         for (int index = 0; index < parsed.accounts.size(); index++) {
-            accounts.add(convert(parsed.accounts.get(index), index, file));
+            RawAccount raw   = parsed.accounts.get(index);
+            String     where = "Account #" + index + " in " + file;
+
+            if (raw == null)
+                throw new IllegalStateException(where + " is null");
+
+            accounts.add(raw.kind != null ? fromTxLauncher(raw, where) : fromPrism(raw, where));
         }
 
         return List.copyOf(accounts);
     }
 
-    private static PrismAccount convert(RawAccount raw, int index, Path file) {
-        String where = "Prism account #" + index + " in " + file;
+    /** TxLauncher: {@code uuid}, {@code name} and a {@code kind} holding the session. */
+    private static LauncherAccount fromTxLauncher(RawAccount raw, String where) {
+        if (raw.name == null || raw.name.isBlank())
+            throw new IllegalStateException(where + " has no name");
 
-        if (raw == null)
-            throw new IllegalStateException(where + " is null");
+        if (raw.uuid == null || raw.uuid.isBlank())
+            throw new IllegalStateException(where + " (" + raw.name + ") has no uuid");
 
+        UUID id = parseProfileId(raw.uuid, where);
+
+        return switch (raw.kind.type == null ? "" : raw.kind.type) {
+            case TXLAUNCHER_MICROSOFT -> {
+                if (raw.kind.accessToken == null || raw.kind.accessToken.isBlank())
+                    throw new IllegalStateException(where + " (" + raw.name + ") has no session token");
+
+                if (raw.kind.expiresAt == null)
+                    throw new IllegalStateException(where + " (" + raw.name + ") has no token expiry");
+
+                yield new LauncherAccount(
+                    raw.name,
+                    id,
+                    MICROSOFT_TYPE,
+                    raw.kind.accessToken,
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.of(Instant.ofEpochSecond(raw.kind.expiresAt))
+                );
+            }
+            // TxLauncher starts offline accounts with the token "0", as vanilla does.
+            case TXLAUNCHER_OFFLINE -> new LauncherAccount(
+                raw.name,
+                id,
+                LauncherAccount.OFFLINE_TYPE,
+                "0",
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty()
+            );
+            default -> throw new IllegalStateException(
+                where + " (" + raw.name + ") has an unknown account type: " + raw.kind.type);
+        };
+    }
+
+    /** Prism Launcher: {@code type}, {@code profile} and the session in {@code ygg}. */
+    private static LauncherAccount fromPrism(RawAccount raw, String where) {
         if (raw.type == null || raw.type.isBlank())
             throw new IllegalStateException(where + " has no type");
 
@@ -137,7 +215,7 @@ public final class PrismAccounts {
         if (raw.ygg == null || raw.ygg.token == null || raw.ygg.token.isBlank())
             throw new IllegalStateException(where + " (" + raw.profile.name + ") has no session token");
 
-        return new PrismAccount(
+        return new LauncherAccount(
             raw.profile.name,
             parseProfileId(raw.profile.id, where),
             raw.type,
@@ -165,7 +243,12 @@ public final class PrismAccounts {
         private List<RawAccount> accounts;
     }
 
+    /** The fields of both launchers' accounts; a TxLauncher account is the one with {@code kind}. */
     private static final class RawAccount {
+        private String     uuid;
+        private String     name;
+        private RawTxKind  kind;
+
         private String     type;
         private RawProfile profile;
         private RawYgg     ygg;
@@ -175,6 +258,16 @@ public final class PrismAccounts {
 
         @SerializedName("xrp-main")
         private RawXboxToken xrpMain;
+    }
+
+    private static final class RawTxKind {
+        private String type;
+
+        @SerializedName("access_token")
+        private String accessToken;
+
+        @SerializedName("expires_at")
+        private Long expiresAt;
     }
 
     private static final class RawProfile {

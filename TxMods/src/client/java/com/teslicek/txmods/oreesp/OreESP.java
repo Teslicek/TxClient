@@ -1,5 +1,6 @@
 package com.teslicek.txmods.oreesp;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,7 +24,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 public final class OreESP {
 
@@ -43,7 +43,7 @@ public final class OreESP {
     private record GroupKey(int axis, int transA, int transB) {}
 
     public static void register() {
-        toggleKey = TxModsClient.key("key.txmods.ore_esp", GLFW.GLFW_KEY_X);
+        toggleKey = TxModsClient.key("key.txmods.ore_esp", InputConstants.KEY_X);
         ClientTickEvents.END_CLIENT_TICK.register(OreESP::onEndClientTick);
     }
 
