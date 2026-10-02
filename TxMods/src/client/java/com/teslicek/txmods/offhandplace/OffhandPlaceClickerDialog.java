@@ -25,7 +25,6 @@ import net.minecraft.server.dialog.MultiActionDialog;
 import net.minecraft.server.dialog.action.CustomAll;
 import net.minecraft.server.dialog.input.BooleanInput;
 import net.minecraft.server.dialog.input.NumberRangeInput;
-import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
 public final class OffhandPlaceClickerDialog {
@@ -110,11 +109,8 @@ public final class OffhandPlaceClickerDialog {
             throw new IllegalStateException("Offhand place clicker dialog payload was not a compound tag: " + payload);
 
         boolean enabled = tag.getBooleanOr("enabled", TxModsConfig.offhandPlaceClickerEnabled());
-        int minCps = Math.round(tag.getFloatOr("min_cps", TxModsConfig.offhandPlaceClickerMinCps()));
-        int maxCps = Math.round(tag.getFloatOr("max_cps", TxModsConfig.offhandPlaceClickerMaxCps()));
-
-        minCps = Mth.clamp(minCps, TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS);
-        maxCps = Mth.clamp(maxCps, TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS);
+        int     minCps  = Math.round(tag.getFloatOr("min_cps", TxModsConfig.offhandPlaceClickerMinCps()));
+        int     maxCps  = Math.round(tag.getFloatOr("max_cps", TxModsConfig.offhandPlaceClickerMaxCps()));
 
         TxModsConfig.applyOffhandPlaceClicker(enabled, minCps, maxCps);
         OffhandPlaceClicker.onConfigChanged();
@@ -128,6 +124,7 @@ public final class OffhandPlaceClickerDialog {
 
         @Override
         public void runCommand(String command, @Nullable Screen activeScreen) {
+            throw new UnsupportedOperationException("Offhand place clicker dialog has no command actions: " + command);
         }
 
         @Override

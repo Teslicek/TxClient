@@ -26,7 +26,6 @@ public final class TxMinimapHud {
     private static final int   MAP_MARGIN         = 8;
     private static final int   EFFECTS_GAP        = 4;
     private static final int   MAP_INSET          = 3;
-    private static final int   RADIUS_BLOCKS      = 128;
     private static final int   HEAD_SIZE          = 8;
     private static final int   MAP_BACKGROUND     = 0xA0101010;
     private static final int   MAP_BORDER         = 0xFF606060;
@@ -36,6 +35,8 @@ public final class TxMinimapHud {
     private static final double TIER_STICKY       = 3.0;
     private static final int   DEFAULT_OUTLINE    = 0xFFFFFFFF;
     private static final int   SKIN_TEX           = 64;
+
+    private static final Comparator<Blip> BY_DISTANCE = Comparator.comparingDouble(Blip::distance);
 
     private static double displayedScaleRadius = SCALE_TIERS[0];
     private static int    heldTierIndex        = 0;
@@ -54,11 +55,7 @@ public final class TxMinimapHud {
     }
 
     public static int effectsRowLeft(int screenWidth, int rowWidth, Minecraft mc) {
-        return canShow(mc) ? screenWidth - MAP_MARGIN - rowWidth : screenWidth - 6 - rowWidth;
-    }
-
-    public static boolean isMinimapShowing(Minecraft mc) {
-        return canShow(mc);
+        return canShow(mc) ? screenWidth - MAP_MARGIN - rowWidth : screenWidth - TxEffectsHud.EFFECTS_MARGIN - rowWidth;
     }
 
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
@@ -100,22 +97,10 @@ public final class TxMinimapHud {
     }
 
     private static boolean canShow(Minecraft mc) {
-        if (!TxModsConfig.minimap())
-            return false;
-
-        if (mc.gui.hud.isHidden() || mc.player == null)
-            return false;
-
-        if (mc.gui.screen() != null && mc.level == null)
-            return false;
-
-        return mc.level != null;
+        return TxModsConfig.minimap() && TxModsClient.isHudVisible(mc);
     }
 
     private static void onEndClientTick(Minecraft client) {
-        if (toggleKey == null)
-            return;
-
         while (toggleKey.consumeClick()) {
             boolean enabled = !TxModsConfig.minimap();
             TxModsConfig.setMinimap(enabled);
@@ -129,36 +114,27 @@ public final class TxMinimapHud {
             return SCALE_TIERS[0];
         }
 
+        double closest = blips.getFirst().distance();
+
         for (int i = 0; i < heldTierIndex; i++) {
-            if (anyWithin(blips, i, 0.0)) {
+            if (closest <= SCALE_TIERS[i]) {
                 heldTierIndex = i;
                 return SCALE_TIERS[i];
             }
         }
 
-        if (anyWithin(blips, heldTierIndex, TIER_STICKY))
+        if (closest <= SCALE_TIERS[heldTierIndex] + TIER_STICKY)
             return SCALE_TIERS[heldTierIndex];
 
         for (int i = heldTierIndex + 1; i < SCALE_TIERS.length; i++) {
-            if (anyWithin(blips, i, 0.0)) {
+            if (closest <= SCALE_TIERS[i]) {
                 heldTierIndex = i;
                 return SCALE_TIERS[i];
             }
         }
 
         heldTierIndex = SCALE_TIERS.length - 1;
-        return RADIUS_BLOCKS;
-    }
-
-    private static boolean anyWithin(List<Blip> blips, int tierIndex, double extraBlocks) {
-        double limit = SCALE_TIERS[tierIndex] + extraBlocks;
-
-        for (Blip blip : blips) {
-            if (blip.distance() <= limit)
-                return true;
-        }
-
-        return false;
+        return SCALE_TIERS[heldTierIndex];
     }
 
     private static float scaleLerp(DeltaTracker deltaTracker) {
@@ -180,18 +156,16 @@ public final class TxMinimapHud {
             if (!(candidate instanceof AbstractClientPlayer client))
                 continue;
 
-            Vec3 pos = client.getPosition(partialTick);
-            double dx = pos.x - selfPos.x;
-            double dz = pos.z - selfPos.z;
+            Vec3   pos     = client.getPosition(partialTick);
+            double dx      = pos.x - selfPos.x;
+            double dz      = pos.z - selfPos.z;
+            float  forward = (float) (-dx * sinYaw + dz * cosYaw);
+            float  right   = (float) (-dx * cosYaw - dz * sinYaw);
 
-            blips.add(new Blip(
-                client,
-                (float) (-dx * sinYaw + dz * cosYaw),
-                (float) (-dx * cosYaw - dz * sinYaw)
-            ));
+            blips.add(new Blip(client, forward, right, Math.hypot(forward, right)));
         }
 
-        blips.sort(Comparator.comparingDouble(Blip::distance));
+        blips.sort(BY_DISTANCE);
         return blips;
     }
 
@@ -224,10 +198,7 @@ public final class TxMinimapHud {
         graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, HEAD_SIZE, HEAD_SIZE, SKIN_TEX, SKIN_TEX);
     }
 
-    private record Blip(AbstractClientPlayer player, float forward, float right) {
-        double distance() {
-            return Math.hypot(forward, right);
-        }
+    private record Blip(AbstractClientPlayer player, float forward, float right, double distance) {
     }
 
     private record MapRect(int left, int top, int right, int bottom, int centerX, int centerY, int headMinX, int headMaxX, int headMinY, int headMaxY, double plotRadiusPx) {

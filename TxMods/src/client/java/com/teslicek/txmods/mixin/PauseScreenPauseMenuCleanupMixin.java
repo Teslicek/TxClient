@@ -1,11 +1,9 @@
 package com.teslicek.txmods.mixin;
 
-import java.util.ArrayList;
-import java.util.List;
+import com.teslicek.txmods.ui.ScreenWidgets;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.FriendsButton;
 import net.minecraft.client.gui.components.SpriteIconButton;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,39 +13,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(PauseScreen.class)
 public class PauseScreenPauseMenuCleanupMixin {
 
-    @Inject(method = "createPauseMenu", at = @At("RETURN"))
-    private void txmods$removeStrayPauseMenuButtonsAfterBuild(CallbackInfo ci) {
-        txmods$removeStrayPauseMenuButtons();
-    }
-
     @Inject(method = "init", at = @At("TAIL"))
-    private void txmods$removeStrayPauseMenuButtonsOnInit(CallbackInfo ci) {
-        txmods$removeStrayPauseMenuButtons();
-    }
-
-    private void txmods$removeStrayPauseMenuButtons() {
+    private void txmods$removeStrayPauseMenuButtons(CallbackInfo ci) {
         PauseScreen screen = (PauseScreen) (Object) this;
 
         if (!screen.showsPauseMenu())
             return;
 
-        ScreenRemoveInvoker remove = (ScreenRemoveInvoker) screen;
-        List<GuiEventListener> toRemove = new ArrayList<>();
-
-        for (GuiEventListener child : screen.children()) {
-            if (child instanceof SpriteIconButton || child instanceof FriendsButton) {
-                toRemove.add(child);
-                continue;
-            }
-
-            if (!(child instanceof AbstractWidget))
-                continue;
-
-            if (child.getClass().getName().contains("modmenu"))
-                toRemove.add(child);
-        }
-
-        for (GuiEventListener child : toRemove)
-            remove.txmods$invokeRemove(child);
+        ScreenWidgets.removeIf(screen, child -> child instanceof SpriteIconButton
+            || child instanceof FriendsButton
+            || child instanceof AbstractWidget && child.getClass().getName().contains("modmenu"));
     }
 }

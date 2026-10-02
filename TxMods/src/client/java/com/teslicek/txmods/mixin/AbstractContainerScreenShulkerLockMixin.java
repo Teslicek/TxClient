@@ -42,8 +42,8 @@ public abstract class AbstractContainerScreenShulkerLockMixin {
     @Unique
     private int txmods$lockedY = 0;
 
-    @Inject(method = "isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z", at = @At("HEAD"), cancellable = true)
-    private void txmods$forceFocusLockedSlot(Slot slot, double pointX, double pointY, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "getHoveredSlot(DD)Lnet/minecraft/world/inventory/Slot;", at = @At("HEAD"), cancellable = true)
+    private void txmods$forceFocusLockedSlot(double pointX, double pointY, CallbackInfoReturnable<Slot> cir) {
         Slot locked = this.txmods$lockedSlot;
 
         if (locked == null)
@@ -54,7 +54,7 @@ public abstract class AbstractContainerScreenShulkerLockMixin {
             return;
         }
 
-        cir.setReturnValue(slot == locked);
+        cir.setReturnValue(locked.isActive() ? locked : null);
     }
 
     @Redirect(method = "extractTooltip", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;Z)V"))

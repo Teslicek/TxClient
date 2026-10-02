@@ -1,7 +1,6 @@
 package com.teslicek.txmods.tnt;
 
 import com.teslicek.txmods.TxModsConfig;
-import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.gizmos.Gizmos;
@@ -12,11 +11,11 @@ import net.minecraft.world.phys.Vec3;
 
 public final class TntHologram {
 
-    private static final int   COLOR_OK      = 0xFF55FF55;
-    private static final int   COLOR_WARN    = 0xFFFFFF55;
-    private static final int   COLOR_DANGER  = 0xFFFF5555;
-    private static final float TEXT_SCALE    = 0.5F;
-    private static final float TEXT_Y_OFFSET = 0.35F;
+    private static final float           TEXT_SCALE    = 0.5F;
+    private static final float           TEXT_Y_OFFSET = 0.35F;
+    private static final TextGizmo.Style STYLE_OK      = TextGizmo.Style.forColorAndCentered(0xFF55FF55).withScale(TEXT_SCALE);
+    private static final TextGizmo.Style STYLE_WARN    = TextGizmo.Style.forColorAndCentered(0xFFFFFF55).withScale(TEXT_SCALE);
+    private static final TextGizmo.Style STYLE_DANGER  = TextGizmo.Style.forColorAndCentered(0xFFFF5555).withScale(TEXT_SCALE);
 
     private TntHologram() {
     }
@@ -37,20 +36,17 @@ public final class TntHologram {
             if (!frustum.isVisible(tnt.getBoundingBox()))
                 continue;
 
-            float seconds = Math.max(0.0F, (tnt.getFuse() - partialTicks + 1.0F) / 20.0F);
-            Vec3  pos     = tnt.getPosition(partialTicks).add(0.0, tnt.getBbHeight() + TEXT_Y_OFFSET, 0.0);
-            int   color   = COLOR_DANGER;
+            float           seconds = Math.max(0.0F, (tnt.getFuse() - partialTicks + 1.0F) / 20.0F);
+            long            tenths  = Math.round(seconds * 10.0);
+            Vec3            pos     = tnt.getPosition(partialTicks).add(0.0, tnt.getBbHeight() + TEXT_Y_OFFSET, 0.0);
+            TextGizmo.Style style   = STYLE_DANGER;
 
             if (seconds >= 2.0F)
-                color = COLOR_OK;
+                style = STYLE_OK;
             else if (seconds >= 1.0F)
-                color = COLOR_WARN;
+                style = STYLE_WARN;
 
-            Gizmos.billboardText(
-                    String.format(Locale.ROOT, "%.1fs", seconds),
-                    pos,
-                    TextGizmo.Style.forColorAndCentered(color).withScale(TEXT_SCALE))
-                .setAlwaysOnTop();
+            Gizmos.billboardText(tenths / 10 + "." + tenths % 10 + "s", pos, style).setAlwaysOnTop();
         }
     }
 }

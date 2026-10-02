@@ -29,7 +29,7 @@ public final class CubeCraftAutoGG {
 
             String text = message.getString();
 
-            if (text == null || text.isEmpty())
+            if (text.isEmpty())
                 return;
 
             if (!text.contains(TRIGGER))
@@ -57,7 +57,7 @@ public final class CubeCraftAutoGG {
 
         LocalPlayer player = client.player;
 
-        if (player == null || player.connection == null)
+        if (player == null)
             return;
 
         player.connection.sendChat(GG_MESSAGE);

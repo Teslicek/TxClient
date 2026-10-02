@@ -42,7 +42,7 @@ public final class WeaponMeleeTooltipPostProcessor {
 
             if (keys.contains(MAINHAND_HEADER_KEY) || keys.contains(HAND_HEADER_KEY))
                 zone = Zone.MAINHAND;
-            else if (keys.stream().anyMatch(k -> k.startsWith("item.modifiers.")))
+            else if (anyStartsWith(keys, "item.modifiers."))
                 zone = Zone.NONE;
 
             if (zone != Zone.MAINHAND || !isMeleeAttackDamageAttributeLine(keys))
@@ -64,7 +64,7 @@ public final class WeaponMeleeTooltipPostProcessor {
         if (line.getContents() instanceof TranslatableContents contents
             && contents.getKey().startsWith("attribute.modifier.")
             && isAttackDamageModifierLine(contents)) {
-            return Component.translatable(contents.getKey(), rebuildArgs(contents, totalFormatted))
+            return Component.translatable(contents.getKey(), rebuildArgs(contents, totalFormatted, true))
                 .withStyle(line.getStyle());
         }
 
@@ -74,7 +74,7 @@ public final class WeaponMeleeTooltipPostProcessor {
         MutableComponent rebuilt = Component.empty().withStyle(line.getStyle());
 
         if (line.getContents() instanceof TranslatableContents contents)
-            rebuilt.append(rebuildTranslatableArgs(contents, totalFormatted));
+            rebuilt.append(Component.translatable(contents.getKey(), rebuildArgs(contents, totalFormatted, false)));
         else
             rebuilt.append(line.plainCopy().withStyle(line.getStyle()));
 
@@ -84,16 +84,12 @@ public final class WeaponMeleeTooltipPostProcessor {
         return rebuilt;
     }
 
-    private static Component rebuildTranslatableArgs(TranslatableContents contents, String totalFormatted) {
-        return Component.translatable(contents.getKey(), rebuildArgs(contents, totalFormatted));
-    }
-
-    private static Object[] rebuildArgs(TranslatableContents contents, String totalFormatted) {
+    private static Object[] rebuildArgs(TranslatableContents contents, String totalFormatted, boolean replaceAmount) {
         Object[] args    = contents.getArgs();
         Object[] rebuilt = new Object[args.length];
 
         for (int i = 0; i < args.length; i++) {
-            if (i == 0 && contents.getKey().startsWith("attribute.modifier.") && isAttackDamageModifierLine(contents))
+            if (i == 0 && replaceAmount)
                 rebuilt[i] = totalFormatted;
             else if (args[i] instanceof Component component)
                 rebuilt[i] = replaceAttackDamageAmount(component, totalFormatted);
@@ -111,7 +107,21 @@ public final class WeaponMeleeTooltipPostProcessor {
     }
 
     private static boolean isMeleeAttackDamageAttributeLine(Set<String> keys) {
-        return keys.stream().anyMatch(k -> k.startsWith("attribute.") && k.contains("attack_damage"));
+        for (String key : keys) {
+            if (key.startsWith("attribute.") && key.contains("attack_damage"))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static boolean anyStartsWith(Set<String> keys, String prefix) {
+        for (String key : keys) {
+            if (key.startsWith(prefix))
+                return true;
+        }
+
+        return false;
     }
 
     private static boolean isAttackDamageModifierLine(TranslatableContents contents) {

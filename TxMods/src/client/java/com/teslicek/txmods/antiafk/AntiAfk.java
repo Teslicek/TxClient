@@ -27,6 +27,14 @@ public final class AntiAfk {
 
     private static final float YAW_STEP = 3.0F;
 
+    private static final Input FORWARD_INPUT = new Input(true, false, false, false, false, true, false);
+
+    private static final Input BACKWARD_INPUT = new Input(false, true, false, false, false, true, false);
+
+    private static final Vec2 FORWARD_VECTOR = new Vec2(0.0F, 1.0F);
+
+    private static final Vec2 BACKWARD_VECTOR = new Vec2(0.0F, -1.0F);
+
     private static KeyMapping toggleKey;
 
     private static int phase = -1;
@@ -57,8 +65,8 @@ public final class AntiAfk {
 
         boolean forward = impulse > 0.0F;
 
-        input.txmods$setKeyPresses(new Input(forward, !forward, false, false, false, true, false));
-        input.txmods$setMoveVector(new Vec2(0.0F, impulse));
+        input.txmods$setKeyPresses(forward ? FORWARD_INPUT : BACKWARD_INPUT);
+        input.txmods$setMoveVector(forward ? FORWARD_VECTOR : BACKWARD_VECTOR);
     }
 
     private static void onStartClientTick(Minecraft client) {
@@ -79,9 +87,6 @@ public final class AntiAfk {
     }
 
     private static void onEndClientTick(Minecraft client) {
-        if (toggleKey == null)
-            return;
-
         while (toggleKey.consumeClick()) {
             boolean enabled = !TxModsConfig.antiAfk();
 

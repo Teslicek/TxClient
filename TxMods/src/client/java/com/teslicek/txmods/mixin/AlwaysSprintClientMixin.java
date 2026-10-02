@@ -1,28 +1,27 @@
 package com.teslicek.txmods.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(KeyMapping.class)
 public abstract class AlwaysSprintClientMixin {
 
-    @Inject(method = "isDown", at = @At("HEAD"), cancellable = true)
-    private void txmods$forceSprintHeld(CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "isDown", at = @At("RETURN"))
+    private boolean txmods$forceSprintHeld(boolean original) {
         Minecraft mc = Minecraft.getInstance();
 
         if (mc == null)
-            return;
+            return original;
 
         if (mc.options == null)
-            return;
+            return original;
 
         if ((Object) this != mc.options.keySprint)
-            return;
+            return original;
 
-        cir.setReturnValue(true);
+        return true;
     }
 }

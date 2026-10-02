@@ -30,7 +30,7 @@ import net.minecraft.world.item.enchantment.effects.EnchantmentValueEffect;
 import org.apache.commons.lang3.mutable.MutableFloat;
 import org.jspecify.annotations.Nullable;
 
-public record WeaponMeleeDamageComputation(float base, float total) {
+public record WeaponMeleeDamageComputation(float total) {
 
     public static WeaponMeleeDamageComputation compute(
         ItemStack stack,
@@ -64,7 +64,7 @@ public record WeaponMeleeDamageComputation(float base, float total) {
 
         applyUnconditionalEnchantmentDamage(stack, context, random, aggregate);
 
-        return new WeaponMeleeDamageComputation((float) attackDamage.getValue(), aggregate.floatValue());
+        return new WeaponMeleeDamageComputation(aggregate.floatValue());
     }
 
     public static Item.TooltipContext resolveTooltipContext(@Nullable Player player) {

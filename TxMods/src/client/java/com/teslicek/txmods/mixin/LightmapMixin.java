@@ -3,6 +3,7 @@ package com.teslicek.txmods.mixin;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.teslicek.txmods.TxFullbrightClient;
+import com.teslicek.txmods.TxModsConfig;
 import net.minecraft.client.renderer.Lightmap;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 import org.spongepowered.asm.mixin.Final;
@@ -22,7 +23,7 @@ public class LightmapMixin {
 
     @Inject(at = @At("HEAD"), method = "render", cancellable = true)
     private void txmods$disableLightUpdate(LightmapRenderState renderState, CallbackInfo info) {
-        if (!TxFullbrightClient.isEnabled())
+        if (!TxModsConfig.fullbright())
             return;
 
         if (TxFullbrightClient.consumeRefillRequest())

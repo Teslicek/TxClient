@@ -34,9 +34,9 @@ public final class OreESP {
     private static final Map<Block, Integer>   ORE_COLORS    = buildColorMap();
     private static final Predicate<BlockState> ORE_PREDICATE = state -> ORE_COLORS.containsKey(state.getBlock());
 
-    private static KeyMapping          toggleKey;
-    private static volatile List<Edge> cache = List.of();
-    private static boolean             wasDown;
+    private static KeyMapping toggleKey;
+    private static List<Edge> cache = List.of();
+    private static boolean    wasDown;
 
     public record Edge(Vec3 from, Vec3 to, AABB bounds, int argb) {}
 
@@ -48,7 +48,7 @@ public final class OreESP {
     }
 
     public static boolean isHeld() {
-        return toggleKey != null && toggleKey.isDown();
+        return toggleKey.isDown();
     }
 
     public static List<Edge> getCache() {
@@ -61,9 +61,6 @@ public final class OreESP {
     }
 
     private static void onEndClientTick(Minecraft client) {
-        if (toggleKey == null)
-            return;
-
         boolean isDown = toggleKey.isDown();
 
         if (isDown == wasDown)

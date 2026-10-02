@@ -26,10 +26,6 @@ public final class ZoomClient {
     public static boolean isZoomActive() {
         Minecraft client = Minecraft.getInstance();
 
-        if (zoomKey == null) {
-            return false;
-        }
-
         return zoomKey.isDown()
             && client.level != null
             && client.player != null;
@@ -44,10 +40,6 @@ public final class ZoomClient {
     }
 
     private static void onEndClientTick(Minecraft client) {
-        if (zoomKey == null) {
-            return;
-        }
-
         Options options = client.options;
         boolean held = isZoomActive();
 

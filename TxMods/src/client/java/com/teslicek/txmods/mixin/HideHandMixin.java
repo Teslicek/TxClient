@@ -1,6 +1,7 @@
 package com.teslicek.txmods.mixin;
 
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.teslicek.txmods.freecam.Freecam;
 import com.teslicek.txmods.zoom.ZoomClient;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -11,13 +12,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
-public class ZoomGameRendererMixin {
+public class HideHandMixin {
 
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
-    private void txmods$hideHandWhileZooming(CameraRenderState cameraState, PlayerRenderState playerState, GpuTextureView colorTarget, CallbackInfo ci) {
-        if (!ZoomClient.isZoomActive())
-            return;
-
-        ci.cancel();
+    private void txmods$hideHandInFreecamOrZoom(CameraRenderState cameraState, PlayerRenderState playerState, GpuTextureView colorTarget, CallbackInfo ci) {
+        if (Freecam.isActive() || ZoomClient.isZoomActive())
+            ci.cancel();
     }
 }

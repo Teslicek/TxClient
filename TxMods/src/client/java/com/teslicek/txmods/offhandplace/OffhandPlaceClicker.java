@@ -32,9 +32,6 @@ public final class OffhandPlaceClicker {
     }
 
     private static void onEndClientTick(Minecraft client) {
-        if (configKey == null)
-            return;
-
         while (configKey.consumeClick())
             OffhandPlaceClickerDialog.open(client.gui.screen());
     }

@@ -14,18 +14,12 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Reads the accounts stored by TxLauncher or Prism Launcher. Both keep an {@code accounts.json} in
- * their data folder; each account in it is recognised by its own fields.
- */
 public final class LauncherAccounts {
 
     public static final String FILE_NAME = "accounts.json";
 
-    /** Data folder names of the launchers, in the order they're looked for. */
     private static final List<String> LAUNCHERS = List.of("TxLauncher", "PrismLauncher");
 
-    /** TxLauncher's data folder when it runs portable; the game inherits it from the launcher. */
     private static final String TXLAUNCHER_HOME = "LAUNCHER_HOME";
 
     private static final String TXLAUNCHER_MICROSOFT = "microsoft";
@@ -66,7 +60,6 @@ public final class LauncherAccounts {
         );
     }
 
-    /** Both launchers keep instances inside their data folder, so it's a few levels up. */
     private static Path findNearGameDir(Path gameDirectory) {
         Path dir = gameDirectory.toAbsolutePath().normalize();
 
@@ -158,7 +151,6 @@ public final class LauncherAccounts {
         return List.copyOf(accounts);
     }
 
-    /** TxLauncher: {@code uuid}, {@code name} and a {@code kind} holding the session. */
     private static LauncherAccount fromTxLauncher(RawAccount raw, String where) {
         if (raw.name == null || raw.name.isBlank())
             throw new IllegalStateException(where + " has no name");
@@ -186,7 +178,6 @@ public final class LauncherAccounts {
                     Optional.of(Instant.ofEpochSecond(raw.kind.expiresAt))
                 );
             }
-            // TxLauncher starts offline accounts with the token "0", as vanilla does.
             case TXLAUNCHER_OFFLINE -> new LauncherAccount(
                 raw.name,
                 id,
@@ -201,7 +192,6 @@ public final class LauncherAccounts {
         };
     }
 
-    /** Prism Launcher: {@code type}, {@code profile} and the session in {@code ygg}. */
     private static LauncherAccount fromPrism(RawAccount raw, String where) {
         if (raw.type == null || raw.type.isBlank())
             throw new IllegalStateException(where + " has no type");
@@ -243,7 +233,6 @@ public final class LauncherAccounts {
         private List<RawAccount> accounts;
     }
 
-    /** The fields of both launchers' accounts; a TxLauncher account is the one with {@code kind}. */
     private static final class RawAccount {
         private String     uuid;
         private String     name;

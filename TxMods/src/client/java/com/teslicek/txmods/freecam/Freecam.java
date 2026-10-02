@@ -18,21 +18,21 @@ public final class Freecam {
     private static final double FRICTION_XZ    = 0.91;
     private static final double FLYING_Y_DAMP  = 0.6;
 
-    private static KeyMapping       toggleKey;
-    private static volatile boolean active;
-    private static volatile double  camX;
-    private static volatile double  camY;
-    private static volatile double  camZ;
-    private static volatile double  prevCamX;
-    private static volatile double  prevCamY;
-    private static volatile double  prevCamZ;
-    private static volatile double  velX;
-    private static volatile double  velY;
-    private static volatile double  velZ;
-    private static volatile float   camYaw;
-    private static volatile float   camPitch;
-    private static CameraType       savedCameraType;
-    private static float            lastHealth;
+    private static KeyMapping toggleKey;
+    private static boolean    active;
+    private static double     camX;
+    private static double     camY;
+    private static double     camZ;
+    private static double     prevCamX;
+    private static double     prevCamY;
+    private static double     prevCamZ;
+    private static double     velX;
+    private static double     velY;
+    private static double     velZ;
+    private static float      camYaw;
+    private static float      camPitch;
+    private static CameraType savedCameraType;
+    private static float      lastHealth;
 
     public static void register() {
         toggleKey = TxModsClient.key("key.txmods.freecam", InputConstants.KEY_F4);
@@ -74,9 +74,6 @@ public final class Freecam {
     }
 
     private static void onEndClientTick(Minecraft client) {
-        if (toggleKey == null)
-            return;
-
         while (toggleKey.consumeClick()) {
             if (active)
                 disable(client);

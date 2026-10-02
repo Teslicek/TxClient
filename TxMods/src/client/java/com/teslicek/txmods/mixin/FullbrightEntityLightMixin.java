@@ -1,6 +1,6 @@
 package com.teslicek.txmods.mixin;
 
-import com.teslicek.txmods.TxFullbrightClient;
+import com.teslicek.txmods.TxModsConfig;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
@@ -14,7 +14,7 @@ public class FullbrightEntityLightMixin {
 
     @Inject(method = "getPackedLightCoords", at = @At("HEAD"), cancellable = true)
     private void txmods$skipEntityLightLookup(Entity entity, float partialTick, CallbackInfoReturnable<Integer> cir) {
-        if (TxFullbrightClient.isEnabled())
+        if (TxModsConfig.fullbright())
             cir.setReturnValue(LightCoordsUtil.FULL_BRIGHT);
     }
 }

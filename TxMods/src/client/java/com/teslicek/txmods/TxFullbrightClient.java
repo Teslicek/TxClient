@@ -7,14 +7,10 @@ import net.minecraft.client.Minecraft;
 
 public final class TxFullbrightClient {
 
-    private static KeyMapping       toggleKey;
-    private static volatile boolean refillRequested = false;
+    private static KeyMapping toggleKey;
+    private static boolean    refillRequested = false;
 
     private TxFullbrightClient() {
-    }
-
-    public static boolean isEnabled() {
-        return TxModsConfig.fullbright();
     }
 
     public static boolean consumeRefillRequest() {
@@ -34,9 +30,6 @@ public final class TxFullbrightClient {
     }
 
     private static void onEndClientTick(Minecraft client) {
-        if (toggleKey == null)
-            return;
-
         while (toggleKey.consumeClick()) {
             boolean enabled = !TxModsConfig.fullbright();
             TxModsConfig.setFullbright(enabled);

@@ -23,6 +23,16 @@ public final class EnderPearlTrajectoryPreview {
     private static final double DRAG_AIR                   = 0.99;
     private static final double DRAG_WATER                 = 0.8;
 
+    private static Level     cachedLevel;
+    private static ItemStack cachedStack;
+    private static long      cachedGameTime;
+    private static double    cachedX;
+    private static double    cachedY;
+    private static double    cachedZ;
+    private static float     cachedPitch;
+    private static float     cachedYaw;
+    private static Vec3      cachedLanding;
+
     private EnderPearlTrajectoryPreview() {
     }
 
@@ -39,24 +49,45 @@ public final class EnderPearlTrajectoryPreview {
         return mc.player.isHolding(Items.ENDER_PEARL);
     }
 
+    public static void clearCache() {
+        cachedLevel   = null;
+        cachedStack   = null;
+        cachedLanding = null;
+    }
+
     public static Vec3 predictLandingPosition(Level level, Player player, float partialTicks) {
-        if (!player.isHolding(Items.ENDER_PEARL))
-            return null;
+        ItemStack stack    = pearlStackHeldBy(player);
+        long      gameTime = level.getGameTime();
+        double    x        = player.getX();
+        double    y        = player.getY();
+        double    z        = player.getZ();
+        float     pitch    = player.getViewXRot(partialTicks);
+        float     yaw      = player.getViewYRot(partialTicks);
 
-        ItemStack stack = pearlStackHeldBy(player);
+        if (level == cachedLevel && stack == cachedStack && gameTime == cachedGameTime && x == cachedX && y == cachedY && z == cachedZ && pitch == cachedPitch && yaw == cachedYaw)
+            return cachedLanding;
 
-        if (stack.isEmpty())
-            return null;
+        cachedLevel    = level;
+        cachedStack    = stack;
+        cachedGameTime = gameTime;
+        cachedX        = x;
+        cachedY        = y;
+        cachedZ        = z;
+        cachedPitch    = pitch;
+        cachedYaw      = yaw;
+        cachedLanding  = simulateLanding(level, player, stack, pitch, yaw);
 
-        ThrownEnderpearl pearl = new ThrownEnderpearl(level, player, stack.copyWithCount(1));
+        return cachedLanding;
+    }
 
-        float pitch = player.getViewXRot(partialTicks);
-        float yaw   = player.getViewYRot(partialTicks);
+    private static Vec3 simulateLanding(Level level, Player player, ItemStack stack, float pitch, float yaw) {
+        ThrownEnderpearl pearl = new ThrownEnderpearl(level, player, stack);
 
         pearl.shootFromRotation(player, pitch, yaw, 0.0F, EnderpearlItem.PROJECTILE_SHOOT_POWER, 0.0F);
 
-        Vec3 pos    = pearl.position();
-        Vec3 motion = pearl.getDeltaMovement();
+        Vec3                     pos    = pearl.position();
+        Vec3                     motion = pearl.getDeltaMovement();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         Predicate<Entity> projectileHitPredicate = target -> {
             if (!target.isPickable() || target.isRemoved() || target == player)
@@ -68,8 +99,8 @@ public final class EnderPearlTrajectoryPreview {
         for (int tick = 0; tick < MAX_SIMULATION_TICKS; tick++) {
             motion = motion.add(0.0, -THROWABLE_GRAVITY_PER_TICK, 0.0);
 
-            boolean inWater = level.getFluidState(BlockPos.containing(pos)).is(FluidTags.WATER);
-            double drag      = inWater ? DRAG_WATER : DRAG_AIR;
+            boolean inWater = level.getFluidState(cursor.set(pos.x, pos.y, pos.z)).is(FluidTags.WATER);
+            double  drag    = inWater ? DRAG_WATER : DRAG_AIR;
 
             motion = motion.scale(drag);
 
@@ -78,17 +109,10 @@ public final class EnderPearlTrajectoryPreview {
 
             HitResult hit = ProjectileUtil.getHitResultOnMoveVector(pearl, projectileHitPredicate);
 
-            Vec3 nextPos;
-
-            if (hit.getType() == HitResult.Type.MISS)
-                nextPos = pos.add(motion);
-            else
-                nextPos = hit.getLocation();
-
-            pos = nextPos;
-
             if (hit.getType() != HitResult.Type.MISS)
-                return pos;
+                return hit.getLocation();
+
+            pos = pos.add(motion);
         }
 
         return pos;
@@ -97,14 +121,6 @@ public final class EnderPearlTrajectoryPreview {
     private static ItemStack pearlStackHeldBy(Player player) {
         ItemStack main = player.getMainHandItem();
 
-        if (main.is(Items.ENDER_PEARL.builtInRegistryHolder()))
-            return main;
-
-        ItemStack off = player.getOffhandItem();
-
-        if (off.is(Items.ENDER_PEARL.builtInRegistryHolder()))
-            return off;
-
-        return ItemStack.EMPTY;
+        return main.is(Items.ENDER_PEARL) ? main : player.getOffhandItem();
     }
 }

@@ -1,7 +1,6 @@
 package com.teslicek.txmods.mixin;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.blockoutline.BlockOutlines;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.resources.Identifier;
@@ -36,8 +35,6 @@ public abstract class SpriteContentsOutlineMixin {
         at = @At("TAIL")
     )
     private void txmods$outlineBlockSprite(CallbackInfo ci) {
-        TxModsConfig.load();
-
         if (!BlockOutlines.shouldOutline(this.name))
             return;
 

@@ -65,9 +65,6 @@ public final class BlockOutlines {
     }
 
     private static void onEndClientTick(Minecraft client) {
-        if (toggleKey == null)
-            return;
-
         while (toggleKey.consumeClick()) {
             boolean enabled = !TxModsConfig.blockOutlines();
             TxModsConfig.setBlockOutlines(enabled);

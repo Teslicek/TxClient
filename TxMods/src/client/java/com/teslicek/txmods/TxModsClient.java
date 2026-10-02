@@ -60,6 +60,10 @@ public final class TxModsClient implements ClientModInitializer {
         client.gui.hud.setOverlayMessage(message, false);
     }
 
+    static boolean isHudVisible(Minecraft mc) {
+        return !mc.gui.hud.isHidden() && mc.player != null && mc.level != null;
+    }
+
     private static void onDisconnect(Object handler, Minecraft client) {
         AntiAfk.onSessionEnd();
         Freecam.onSessionEnd(client);

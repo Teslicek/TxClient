@@ -76,8 +76,7 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
 
             this.sortedPaths = paths.toArray(new String[0]);
 
-            if (this.sortedPaths.length > 1)
-                Arrays.sort(this.sortedPaths);
+            Arrays.sort(this.sortedPaths);
 
             this.fileTreeIndexed = true;
         }
@@ -188,8 +187,8 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
             String dirPrefix = namespacePrefix + path + "/";
             String endExclusive = dirPrefix + Character.MAX_VALUE;
 
-            int lo = lowerBound(paths, paths.length, dirPrefix);
-            int hi = lowerBound(paths, paths.length, endExclusive);
+            int lo = lowerBound(paths, dirPrefix);
+            int hi = lowerBound(paths, endExclusive);
 
             for (int q = lo; q < hi; q++) {
                 String filePath = paths[q];
@@ -209,13 +208,9 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
     }
 
     private void txmods$emitRangePaths(String[] paths, String dirPrefix, String endExclusive, String namespacePrefix, String namespace, ResourceOutput resourceOutput) {
-        int lo = lowerBound(paths, paths.length, dirPrefix);
-        int hi = lowerBound(paths, paths.length, endExclusive);
+        int lo = lowerBound(paths, dirPrefix);
+        int hi = lowerBound(paths, endExclusive);
         ZipFile zf = this.zipFile;
-
-        if (zf == null)
-            return;
-
         int nsPrefixLen = namespacePrefix.length();
 
         for (int q = lo; q < hi; q++) {
@@ -237,9 +232,9 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
         }
     }
 
-    static int lowerBound(String[] sorted, int limit, String key) {
+    static int lowerBound(String[] sorted, String key) {
         int lo = 0;
-        int hi = limit;
+        int hi = sorted.length;
 
         while (lo < hi) {
             int mid = (lo + hi) >>> 1;

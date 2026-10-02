@@ -1,7 +1,5 @@
 package com.teslicek.txmods;
 
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -38,6 +36,8 @@ public final class TxArmorHud {
         EquipmentSlot.FEET
     };
 
+    private static final ItemStack[] WORN = new ItemStack[ARMOR_ORDER.length];
+
     private static void drawSlotOuterOutline(GuiGraphicsExtractor graphics, int slotLeft, int barTop, boolean drawLeftEdge) {
         int l = slotLeft;
         int t = barTop;
@@ -65,35 +65,25 @@ public final class TxArmorHud {
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
 
-        if (mc.gui.hud.isHidden())
-            return;
-
-        if (mc.player == null)
-            return;
-
-        if (mc.gui.screen() != null && mc.level == null)
-            return;
-
-        if (mc.level == null)
+        if (!TxModsClient.isHudVisible(mc))
             return;
 
         Player player = mc.player;
-        List<ItemStack> worn = new ArrayList<>();
+        int    n      = 0;
 
         for (EquipmentSlot slot : ARMOR_ORDER) {
             ItemStack piece = player.getItemBySlot(slot);
 
             if (!piece.isEmpty())
-                worn.add(piece);
+                WORN[n++] = piece;
         }
 
-        if (worn.isEmpty())
+        if (n == 0)
             return;
 
-        int              n            = worn.size();
-        int              screenCenter = graphics.guiWidth() / 2;
-        HumanoidArm      offhandSide  = player.getMainArm().getOpposite();
-        int              helmetLeft;
+        int         screenCenter = graphics.guiWidth() / 2;
+        HumanoidArm offhandSide  = player.getMainArm().getOpposite();
+        int         helmetLeft;
 
         if (offhandSide == HumanoidArm.LEFT) {
             int offhandSpriteLeft = screenCenter - HOTBAR_LEFT_FROM_CENTER - OFFHAND_LEFT_SLOT_WIDTH;
@@ -128,7 +118,7 @@ public final class TxArmorHud {
             );
             drawSlotOuterOutline(graphics, slotLeft, barTop, i == 0);
 
-            ItemStack stack = worn.get(i);
+            ItemStack stack = WORN[i];
             float     pop    = stack.getPopTime() - deltaTracker.getGameTimeDeltaPartialTick(false);
 
             if (pop > 0.0F) {

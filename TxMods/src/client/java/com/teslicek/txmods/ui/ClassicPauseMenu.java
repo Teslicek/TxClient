@@ -24,9 +24,9 @@ import net.minecraft.util.CommonLinks;
 
 public final class ClassicPauseMenu {
 
-    private static final int HALF_BUTTON_WIDTH = 98;
+    static final int HALF_BUTTON_WIDTH = 98;
 
-    private static final int FULL_BUTTON_WIDTH = 204;
+    static final int FULL_BUTTON_WIDTH = 204;
 
     private ClassicPauseMenu() {
     }

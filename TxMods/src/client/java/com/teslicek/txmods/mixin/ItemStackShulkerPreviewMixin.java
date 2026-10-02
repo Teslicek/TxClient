@@ -3,7 +3,6 @@ package com.teslicek.txmods.mixin;
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
 import java.util.Optional;
 import java.util.function.Consumer;
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -35,9 +34,7 @@ public class ItemStackShulkerPreviewMixin {
         if (container == null)
             return;
 
-        NonNullList<ItemStack> inv = NonNullList.withSize(27, ItemStack.EMPTY);
-        container.copyInto(inv);
-        cir.setReturnValue(Optional.of(new ShulkerBoxPreview.TooltipData(inv)));
+        cir.setReturnValue(ShulkerBoxPreview.tooltipImage(container));
     }
 
     @Inject(method = "addToTooltip(Lnet/minecraft/core/component/DataComponentType;Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/item/component/TooltipDisplay;Ljava/util/function/Consumer;Lnet/minecraft/world/item/TooltipFlag;)V", at = @At("HEAD"), cancellable = true)

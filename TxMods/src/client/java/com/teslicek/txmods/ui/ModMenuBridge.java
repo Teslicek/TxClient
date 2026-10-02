@@ -13,10 +13,6 @@ public final class ModMenuBridge {
 
     private static final String MODMENU_API = "com.terraformersmc.modmenu.api.ModMenuApi";
 
-    private static final int HALF_BUTTON_WIDTH = 98;
-
-    private static final int FULL_BUTTON_WIDTH = 204;
-
     private ModMenuBridge() {
     }
 
@@ -25,11 +21,11 @@ public final class ModMenuBridge {
     }
 
     public static boolean addModsButton(PauseScreen screen, GridLayout.RowHelper rows) {
-        return addModsButton(screen, rows, HALF_BUTTON_WIDTH);
+        return addModsButton(screen, rows, ClassicPauseMenu.HALF_BUTTON_WIDTH);
     }
 
     public static boolean addFullWidthModsButton(PauseScreen screen, GridLayout.RowHelper rows) {
-        return addModsButton(screen, rows, FULL_BUTTON_WIDTH);
+        return addModsButton(screen, rows, ClassicPauseMenu.FULL_BUTTON_WIDTH);
     }
 
     private static boolean addModsButton(PauseScreen screen, GridLayout.RowHelper rows, int width) {
@@ -43,7 +39,7 @@ public final class ModMenuBridge {
             Component text = (Component) createText.invoke(null);
             Button button = Button.builder(text, b -> openModsScreen(createScreen, screen)).width(width).build();
 
-            if (width >= FULL_BUTTON_WIDTH)
+            if (width >= ClassicPauseMenu.FULL_BUTTON_WIDTH)
                 rows.addChild(button, 2);
             else
                 rows.addChild(button);
