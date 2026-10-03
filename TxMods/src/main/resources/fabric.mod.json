@@ -5,7 +5,6 @@
   "name": "TxMods",
   "description": "All TxMods client tweaks merged into one: armor/effects HUD and melee tooltip, sword PvP crosshair coach, cheat utils (player highlight, ore ESP), fast load, fullbright, anti darkness, free cursor, minimap, shulker box tooltip preview, always sprint, offhand place clicker, title/options cleanup with CubeCraft auto gg and ender pearl trajectory preview, and hold-to-zoom.",
   "authors": ["txslx"],
-  "license": "MIT",
   "icon": "assets/txmods/icon.png",
   "environment": "client",
   "entrypoints": {
