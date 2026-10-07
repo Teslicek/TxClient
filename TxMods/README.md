@@ -14,7 +14,6 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | — | Anti darkness (blindness/darkness fog and darkness scale cleared). |
 | — | Armor HUD, custom status-effect list, and main-hand melee attack tooltip (total damage). |
 | — | Player highlight. |
-| — | Fast load: hides level loading / reload overlays and disables the title screen fade. |
 | — | Forces vanilla Vulkan on every launch (overrides the dirty-shutdown OpenGL fallback). |
 | — | Free cursor — the mouse is never confined to the fullscreen window, so in menus it can move to other monitors. |
 | `M` (toggle) | Rotating top-right minimap with team-colored player heads. On by default. |
