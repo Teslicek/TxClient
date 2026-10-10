@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "txmovementfix",
+  "version": "${version}",
+  "name": "TxMovementFix",
+  "description": "Restores 26.2 behavior on 26.3: 26.2 movement smoothing for players and mobs, splash potion break sounds on pre-26.3 servers, and first-person swing poses that follow the item in hand.",
+  "authors": ["txslx"],
+  "license": "MIT",
+  "environment": "client",
+  "mixins": [
+    {
+      "config": "txmovementfix.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25"
+  }
+}
