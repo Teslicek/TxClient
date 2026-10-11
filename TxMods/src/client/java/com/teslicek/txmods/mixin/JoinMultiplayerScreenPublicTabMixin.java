@@ -1,7 +1,7 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.serverlist.PublicServerList;
 import com.teslicek.txmods.serverlist.PublicServers;
-import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -10,7 +10,6 @@ import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
-import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,6 +35,8 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
     private static final int SEARCH_WIDTH = 150;
     @Unique
     private static final int ROW_HEIGHT = 20;
+    @Unique
+    private static final int FLUSH_INTERVAL_TICKS = 20;
 
     @Shadow
     protected ServerSelectionList serverSelectionList;
@@ -43,14 +44,14 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
     @Shadow
     private ServerList servers;
 
-    @Shadow
-    private Button editButton;
-
-    @Shadow
-    private Button deleteButton;
+    @Unique
+    private ServerList txmods$yourServers;
 
     @Unique
-    private List<ServerData> txmods$publicServers;
+    private boolean txmods$publicPingsReset;
+
+    @Unique
+    private int txmods$ticksSinceFlush;
 
     @Unique
     private Button txmods$yourServersTab;
@@ -67,6 +68,8 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
 
     @Redirect(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/layouts/HeaderAndFooterLayout;addTitleHeader(Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;)V"))
     private void txmods$addTabHeader(HeaderAndFooterLayout layout, Component title, Font font) {
+        PublicServers.preload();
+
         LinearLayout row = layout.addToHeader(LinearLayout.horizontal().spacing(4));
 
         this.txmods$yourServersTab = row.addChild(Button.builder(YOUR_SERVERS, button -> this.txmods$showTab(false)).width(TAB_WIDTH).build());
@@ -80,16 +83,24 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
 
     @Inject(method = "init", at = @At("TAIL"))
     private void txmods$applyTab(CallbackInfo ci) {
+        this.txmods$yourServers = this.servers;
         this.txmods$showTab(PublicServers.isShowingAll());
     }
 
-    @Inject(method = "onSelectedChange", at = @At("TAIL"))
-    private void txmods$lockPublicServers(CallbackInfo ci) {
-        if (!PublicServers.isShowingAll())
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void txmods$flushPublicServers(CallbackInfo ci) {
+        this.txmods$ticksSinceFlush ++;
+
+        if (this.txmods$ticksSinceFlush < FLUSH_INTERVAL_TICKS)
             return;
 
-        this.editButton.active   = false;
-        this.deleteButton.active = false;
+        this.txmods$ticksSinceFlush = 0;
+        PublicServers.flush();
+    }
+
+    @Inject(method = "removed", at = @At("TAIL"))
+    private void txmods$flushOnClose(CallbackInfo ci) {
+        PublicServers.flush();
     }
 
     @Unique
@@ -99,10 +110,9 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
         this.txmods$yourServersTab.active = showAll;
         this.txmods$allServersTab.active  = !showAll;
         this.txmods$search.visible        = showAll;
+        this.servers                      = showAll ? this.txmods$publicServers() : this.txmods$yourServers;
 
-        this.serverSelectionList.setSelected(null);
-        this.serverSelectionList.updateOnlineServers(showAll ? this.txmods$matchingPublicServers() : this.servers);
-        this.serverSelectionList.setScrollAmount(0.0);
+        this.txmods$refreshList();
     }
 
     @Unique
@@ -112,16 +122,25 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
         if (!PublicServers.isShowingAll())
             return;
 
+        this.txmods$refreshList();
+    }
+
+    @Unique
+    private void txmods$refreshList() {
         this.serverSelectionList.setSelected(null);
-        this.serverSelectionList.updateOnlineServers(this.txmods$matchingPublicServers());
+        this.serverSelectionList.updateOnlineServers(PublicServers.isShowingAll() ? PublicServers.matching(this.servers) : this.servers);
         this.serverSelectionList.setScrollAmount(0.0);
     }
 
     @Unique
-    private ServerList txmods$matchingPublicServers() {
-        if (this.txmods$publicServers == null)
-            this.txmods$publicServers = PublicServers.createServerData();
+    private PublicServerList txmods$publicServers() {
+        PublicServerList publicServers = PublicServers.list();
 
-        return PublicServers.matching(this.txmods$publicServers);
+        if (!this.txmods$publicPingsReset) {
+            PublicServers.resetPings(publicServers);
+            this.txmods$publicPingsReset = true;
+        }
+
+        return publicServers;
     }
 }

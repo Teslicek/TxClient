@@ -30,6 +30,7 @@
     "TitleScreenAccountAccess",
     "JoinMultiplayerScreenPublicTabMixin",
     "OnlineServerEntryPublicOrderMixin",
+    "ServerSelectionListPingerPoolMixin",
     "TitleScreenAccountSwitcherMixin",
     "MinecraftAccountAccessor",
     "ZoomCameraMixin",

@@ -23,13 +23,13 @@ public abstract class OnlineServerEntryPublicOrderMixin {
         Identifier.withDefaultNamespace("server_list/move_down_highlighted"));
 
     @Inject(method = "swap", at = @At("HEAD"), cancellable = true)
-    private void txmods$keepPublicOrder(int currentIndex, int newIndex, CallbackInfo ci) {
-        if (PublicServers.isShowingAll())
+    private void txmods$keepFilteredOrder(int currentIndex, int newIndex, CallbackInfo ci) {
+        if (PublicServers.isFiltering())
             ci.cancel();
     }
 
     @WrapWithCondition(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
-    private boolean txmods$hidePublicMoveArrows(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height) {
-        return !PublicServers.isShowingAll() || !MOVE_SPRITES.contains(sprite);
+    private boolean txmods$hideFilteredMoveArrows(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height) {
+        return !PublicServers.isFiltering() || !MOVE_SPRITES.contains(sprite);
     }
 }
