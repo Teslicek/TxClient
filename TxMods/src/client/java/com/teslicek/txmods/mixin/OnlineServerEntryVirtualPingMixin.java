@@ -1,6 +1,7 @@
 package com.teslicek.txmods.mixin;
 
 import com.mojang.logging.LogUtils;
+import com.teslicek.txmods.serverlist.PingSlots;
 import com.teslicek.txmods.serverlist.ServerPing;
 import java.net.UnknownHostException;
 import java.util.concurrent.ThreadFactory;
@@ -68,11 +69,26 @@ public abstract class OnlineServerEntryVirtualPingMixin implements ServerPing {
         this.serverData.motd   = CommonComponents.EMPTY;
         this.serverData.status = CommonComponents.EMPTY;
 
-        PINGERS.newThread(this::txmods$ping).start();
+        int generation = PingSlots.generation();
+
+        PINGERS.newThread(() -> this.txmods$ping(generation)).start();
     }
 
     @Unique
-    private void txmods$ping() {
+    private void txmods$ping(int generation) {
+        if (!PingSlots.acquire(generation))
+            return;
+
+        try {
+            this.txmods$sendPing();
+            PingSlots.awaitResult(this.serverData, generation);
+        } finally {
+            PingSlots.release();
+        }
+    }
+
+    @Unique
+    private void txmods$sendPing() {
         try {
             this.screen.getPinger().pingServer(this.serverData, () -> this.minecraft.execute(this::updateServerList), () -> {
                 this.serverData.setState(this.serverData.protocol == SharedConstants.getCurrentVersion().protocolVersion() ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
