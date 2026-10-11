@@ -1,9 +1,12 @@
 package com.teslicek.txmods.serverlist;
 
+import com.teslicek.txmods.mixin.ServerDataAccessor;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
@@ -60,18 +63,24 @@ public final class PublicServerList extends ServerList {
 
         this.dirty = false;
 
-        ListTag servers = new ListTag();
+        List<ServerData> snapshot = new ArrayList<>(this.size());
 
         for (int index = 0; index < this.size(); index ++)
-            servers.add(this.get(index).write());
+            snapshot.add(copy(this.get(index)));
+
+        IO_EXECUTOR.schedule(() -> this.write(snapshot));
+    }
+
+    private void write(List<ServerData> snapshot) {
+        ListTag servers = new ListTag();
+
+        for (ServerData server : snapshot)
+            servers.add(server.write());
 
         CompoundTag tag = new CompoundTag();
 
         tag.put("servers", servers);
-        IO_EXECUTOR.schedule(() -> this.write(tag));
-    }
 
-    private void write(CompoundTag tag) {
         try {
             Path directory = this.file.getParent();
             Path temporary = Files.createTempFile(directory, "servers_public", ".dat");
@@ -81,5 +90,14 @@ public final class PublicServerList extends ServerList {
         } catch (IOException exception) {
             throw new UncheckedIOException("Failed to write public server list " + this.file, exception);
         }
+    }
+
+    private static ServerData copy(ServerData server) {
+        ServerData copy = new ServerData(server.name, server.ip, ServerData.Type.OTHER);
+
+        copy.copyFrom(server);
+        ((ServerDataAccessor) copy).txmods$setAcceptedCodeOfConduct(((ServerDataAccessor) server).txmods$getAcceptedCodeOfConduct());
+
+        return copy;
     }
 }

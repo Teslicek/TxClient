@@ -33,6 +33,7 @@
     "OnlineServerEntryVirtualPingMixin",
     "ServerSelectionListPingAllMixin",
     "ServerNameResolverConcurrentSrvMixin",
+    "ServerDataAccessor",
     "TitleScreenAccountSwitcherMixin",
     "MinecraftAccountAccessor",
     "ZoomCameraMixin",
