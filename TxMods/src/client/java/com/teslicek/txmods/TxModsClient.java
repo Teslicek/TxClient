@@ -6,9 +6,11 @@ import com.teslicek.txmods.autogg.CubeCraftAutoGG;
 import com.teslicek.txmods.freecam.Freecam;
 import com.teslicek.txmods.offhandplace.OffhandPlaceClicker;
 import com.teslicek.txmods.oreesp.OreESP;
+import com.teslicek.txmods.serverlist.PublicServers;
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
 import com.teslicek.txmods.zoom.ZoomClient;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientLoginConnectionEvents;
@@ -39,6 +41,7 @@ public final class TxModsClient implements ClientModInitializer {
         TxMinimapHud.register();
         AntiAfk.register();
 
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> PublicServers.preload());
         ClientPlayConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
         ClientConfigurationConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
         ClientLoginConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
