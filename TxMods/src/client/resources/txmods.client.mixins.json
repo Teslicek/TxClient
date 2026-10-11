@@ -28,6 +28,8 @@
     "RemoveUselessButtonsOptionsScreenMixin",
     "RemoveUselessButtonsTitleScreenMixin",
     "TitleScreenAccountAccess",
+    "JoinMultiplayerScreenPublicTabMixin",
+    "OnlineServerEntryPublicOrderMixin",
     "TitleScreenAccountSwitcherMixin",
     "MinecraftAccountAccessor",
     "ZoomCameraMixin",

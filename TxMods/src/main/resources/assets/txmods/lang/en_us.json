@@ -20,5 +20,8 @@
   "txmods.offhand_place_clicker.dialog.title": "Offhand Place Clicker",
   "txmods.offhand_place_clicker.dialog.enabled": "Enabled",
   "txmods.offhand_place_clicker.dialog.min_cps": "Min CPS",
-  "txmods.offhand_place_clicker.dialog.max_cps": "Max CPS"
+  "txmods.offhand_place_clicker.dialog.max_cps": "Max CPS",
+  "txmods.multiplayer.your_servers": "Your Servers",
+  "txmods.multiplayer.all_servers": "All Servers",
+  "txmods.multiplayer.search": "Search servers"
 }

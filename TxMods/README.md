@@ -20,6 +20,7 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | `O` (toggle) | Block texture outlines — darkens each `block/` sprite's rim a bit so the edge matches that block's color. On by default; toggling reloads resources. |
 | — | TNT hologram — primed TNT shows remaining fuse as `2.4s` / `2.3s` above it (green / yellow / red). On by default. |
 | — | Removes useless title/options screen buttons, CubeCraft auto-gg, ender pearl trajectory preview. |
+| — | Public server list — the multiplayer screen gets `Your Servers` and `All Servers` tabs plus a search box. `All Servers` lists 5,489 public servers in alphabetical order, one entry per server, collected once from serverlist.cc, the Lunar Client server mappings, Minehut and the server pages of minecraftservers.org, minecraft-mp.com, minecraft-server-list.com, topg.org and other list sites (scraped addresses were kept only if they answered a Minecraft status ping). Your own server list is never changed by that tab: editing, deleting and reordering are disabled there, and adding a server still adds it to your own list. |
 | — | Account switcher — extra icon in the title screen icon row that lists the accounts stored by TxLauncher or Prism Launcher and swaps the running session to the one you pick. |
 | — (unbound) | Anti-AFK nudge — while a title or subtitle mentions "AFK", twitches you once a second (one tick forward, one tick back, sneaking, with a 3° yaw wobble) until the title clears. On by default. |
 
