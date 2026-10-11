@@ -1,6 +1,10 @@
 package com.teslicek.txmods.serverlist;
 
+import net.minecraft.client.multiplayer.ServerData;
+
 public interface ServerPing {
 
-    void txmods$startPing();
+    ServerData txmods$serverData();
+
+    void txmods$sendPing();
 }

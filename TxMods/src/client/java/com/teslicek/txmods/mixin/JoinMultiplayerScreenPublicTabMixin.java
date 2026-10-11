@@ -1,6 +1,6 @@
 package com.teslicek.txmods.mixin;
 
-import com.teslicek.txmods.serverlist.PingSlots;
+import com.teslicek.txmods.serverlist.PingScheduler;
 import com.teslicek.txmods.serverlist.PublicServerList;
 import com.teslicek.txmods.serverlist.PublicServers;
 import net.minecraft.client.gui.Font;
@@ -101,7 +101,7 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
 
     @Inject(method = "removed", at = @At("TAIL"))
     private void txmods$flushOnClose(CallbackInfo ci) {
-        PingSlots.cancelWaiting();
+        PingScheduler.cancelBackground();
         this.txmods$publicPingsReset = false;
         PublicServers.flush();
     }

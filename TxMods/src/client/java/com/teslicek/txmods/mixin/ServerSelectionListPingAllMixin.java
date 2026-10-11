@@ -1,5 +1,6 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.serverlist.PingScheduler;
 import com.teslicek.txmods.serverlist.ServerPing;
 import java.util.List;
 import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
@@ -19,8 +20,7 @@ public abstract class ServerSelectionListPingAllMixin {
     private List<? extends ServerPing> onlineServers;
 
     @Inject(method = "updateOnlineServers", at = @At("TAIL"))
-    private void txmods$pingEveryServer(ServerList servers, CallbackInfo ci) {
-        for (ServerPing entry : this.onlineServers)
-            entry.txmods$startPing();
+    private void txmods$pingRestInBackground(ServerList servers, CallbackInfo ci) {
+        PingScheduler.pingInBackground(this.onlineServers);
     }
 }

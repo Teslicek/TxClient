@@ -1,17 +1,14 @@
 package com.teslicek.txmods.mixin;
 
-import com.mojang.logging.LogUtils;
-import com.teslicek.txmods.serverlist.PingSlots;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.teslicek.txmods.serverlist.PingScheduler;
 import com.teslicek.txmods.serverlist.ServerPing;
 import java.net.UnknownHostException;
-import java.util.concurrent.ThreadFactory;
-import net.minecraft.DefaultUncaughtExceptionHandler;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import org.spongepowered.asm.mixin.Final;
@@ -25,11 +22,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "net.minecraft.client.gui.screens.multiplayer.ServerSelectionList$OnlineServerEntry")
 public abstract class OnlineServerEntryVirtualPingMixin implements ServerPing {
 
-    @Unique
-    private static final ThreadFactory PINGERS = Thread.ofVirtual()
-        .name("Server Pinger #", 0)
-        .uncaughtExceptionHandler(new DefaultUncaughtExceptionHandler(LogUtils.getLogger()))
-        .factory();
     @Unique
     private static final Component CANT_RESOLVE_TEXT = Component.translatable("multiplayer.status.cannot_resolve").withColor(-65536);
     @Unique
@@ -56,39 +48,22 @@ public abstract class OnlineServerEntryVirtualPingMixin implements ServerPing {
     }
 
     @Inject(method = "extractContent", at = @At("HEAD"))
-    private void txmods$pingBeforeVanilla(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick, CallbackInfo ci) {
-        this.txmods$startPing();
+    private void txmods$pingWhenShown(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick, CallbackInfo ci) {
+        PingScheduler.pingNow(this);
+    }
+
+    @ModifyExpressionValue(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ServerData;state()Lnet/minecraft/client/multiplayer/ServerData$State;", ordinal = 0))
+    private ServerData.State txmods$skipVanillaPing(ServerData.State state) {
+        return ServerData.State.PINGING;
     }
 
     @Override
-    public void txmods$startPing() {
-        if (this.serverData.state() != ServerData.State.INITIAL)
-            return;
-
-        this.serverData.setState(ServerData.State.PINGING);
-        this.serverData.motd   = CommonComponents.EMPTY;
-        this.serverData.status = CommonComponents.EMPTY;
-
-        int generation = PingSlots.generation();
-
-        PINGERS.newThread(() -> this.txmods$ping(generation)).start();
+    public ServerData txmods$serverData() {
+        return this.serverData;
     }
 
-    @Unique
-    private void txmods$ping(int generation) {
-        if (!PingSlots.acquire(generation))
-            return;
-
-        try {
-            this.txmods$sendPing();
-            PingSlots.awaitResult(this.serverData, generation);
-        } finally {
-            PingSlots.release();
-        }
-    }
-
-    @Unique
-    private void txmods$sendPing() {
+    @Override
+    public void txmods$sendPing() {
         try {
             this.screen.getPinger().pingServer(this.serverData, () -> this.minecraft.execute(this::updateServerList), () -> {
                 this.serverData.setState(this.serverData.protocol == SharedConstants.getCurrentVersion().protocolVersion() ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
