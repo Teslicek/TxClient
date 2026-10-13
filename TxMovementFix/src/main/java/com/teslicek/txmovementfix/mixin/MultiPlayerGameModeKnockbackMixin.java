@@ -15,8 +15,6 @@ public abstract class MultiPlayerGameModeKnockbackMixin {
 
     @Inject(method = "attack", at = @At("HEAD"))
     private void txmovementfix$recordAttack(Player player, Entity target, CallbackInfo ci) {
-        LocalPlayer localPlayer = (LocalPlayer) player;
-
-        KnockbackRecorder.onAttack(localPlayer, target, ((LocalPlayerSprintAccessor) localPlayer).txmovementfix$wasSprinting());
+        KnockbackRecorder.onAttack((LocalPlayer) player, target);
     }
 }

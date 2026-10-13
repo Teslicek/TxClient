@@ -7,7 +7,7 @@
     "LevelEventHandlerMixin",
     "LivingEntityInterpolationMixin",
     "LivingEntitySwingMixin",
-    "LocalPlayerSprintAccessor",
+    "LocalPlayerSprintSentMixin",
     "MinecraftKnockbackTickMixin",
     "MinecraftSwingKindMixin",
     "MultiPlayerGameModeKnockbackMixin",

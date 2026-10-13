@@ -28,7 +28,8 @@ In 26.2, level events 2002 (splash potion) and 2007 (instant potion) played both
 
 Every hit you land on a player or mob is reported in chat one second later and appended to `txmovementfix-knockback.csv` in the game folder. For each hit it records:
 
-- Expected: sprint knockback when the server last heard you were sprinting and your swing was over 90% charged (vanilla's rule), otherwise normal knockback, with the reason.
+- Expected: sprint knockback when the server thinks you are sprinting and your swing was over 90% charged (vanilla's rule), otherwise normal knockback, with the reason. The server's sprint state is followed from every sprint start and stop your client sends, and is switched off after each sprint hit, because the server stops your sprint there without telling your client; holding sprint does not start it again until your client sends a new sprint start (a sprint reset). The log also shows how many ticks before the hit your last sprint start was sent.
+- The target's movement for jump resets: whether it was standing on the ground when you hit, and how high it went afterwards.
 - Whether the server registered the hit (its damage packet for the target), and whether the target was still invulnerable from damage less than 10 ticks earlier.
 - How the target really moved, from the positions the server sent: its speed away from you before the hit, its knockback speed worked back from how far it flew over 6 ticks with vanilla's air drag, and the farthest it got from where it stood within one second.
 - The knockback velocity, when the server sends it to you: the push your hit added along the hit direction (vanilla keeps half of the target's previous velocity, so that half is taken out). Normal knockback adds 0.40, a sprint hit about 0.70. Many servers only send it to the player who was hit; there, sprint versus normal is not judged.
