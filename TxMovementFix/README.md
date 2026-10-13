@@ -26,15 +26,16 @@ In 26.2, level events 2002 (splash potion) and 2007 (instant potion) played both
 
 ## Knockback recorder
 
-Every hit you land on a player or mob is checked and reported in chat one second later, and appended to `txmovementfix-knockback.csv` in the game folder. For each hit it records what the server should do and what it actually did:
+Every hit you land on a player or mob is reported in chat one second later and appended to `txmovementfix-knockback.csv` in the game folder. For each hit it records:
 
 - Expected: sprint knockback when the server last heard you were sprinting and your swing was over 90% charged (vanilla's rule), otherwise normal knockback, with the reason.
 - Whether the server registered the hit (its damage packet for the target), and whether the target was still invulnerable from damage less than 10 ticks earlier.
-- The knockback the server sent for the target, along the direction of the hit: the push your hit added (vanilla keeps half of the target's previous velocity, so that half is taken out), the raw velocity, and the upward push. Normal knockback adds 0.40, a sprint hit about 0.70.
-- How far the target really moved away from you over the next second, from the positions the server sent.
+- How the target really moved, from the positions the server sent: its speed away from you before the hit, its knockback speed worked back from how far it flew over 6 ticks with vanilla's air drag, and the farthest it got from where it stood within one second.
+- The knockback velocity, when the server sends it to you: the push your hit added along the hit direction (vanilla keeps half of the target's previous velocity, so that half is taken out). Normal knockback adds 0.40, a sprint hit about 0.70. Many servers only send it to the player who was hit; there, sprint versus normal is not judged.
 
-The chat line is green when the result matches, red for a hit that was ignored, a hit with damage but no knockback, or a sprint hit that only got normal knockback, and yellow for sprint-sized knockback without a sprint hit.
+Red lines are hits the server ignored, registered hits after which the target moved less than 0.5 blocks away and never faster than 0.2 blocks per tick, and sprint hits for which the server sent only normal knockback.
 
+## Build
 ## Build
 
 ```
