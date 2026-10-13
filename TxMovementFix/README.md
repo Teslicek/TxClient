@@ -24,6 +24,17 @@ In 26.2, level events 2002 (splash potion) and 2007 (instant potion) played both
 
 26.2 took the swing pose and the swing length from the item currently in your hand. 26.3 stores both from the item you swung when the swing starts, so switching items mid-swing plays the old item's swing (for example the spear's stab and its longer timing) on the new item. TxMovementFix remembers whether your last swing was an attack or a use, and every tick refreshes your own swing from the item you are holding now (its pose and its length with Haste and Mining Fatigue), like 26.2. Progress is kept, as in 26.2. Only your own player is affected.
 
+## Knockback recorder
+
+Every hit you land on a player or mob is checked and reported in chat one second later, and appended to `txmovementfix-knockback.csv` in the game folder. For each hit it records what the server should do and what it actually did:
+
+- Expected: sprint knockback when the server last heard you were sprinting and your swing was over 90% charged (vanilla's rule), otherwise normal knockback, with the reason.
+- Whether the server registered the hit (its damage packet for the target), and whether the target was still invulnerable from damage less than 10 ticks earlier.
+- The knockback the server sent for the target, along the direction of the hit: the push your hit added (vanilla keeps half of the target's previous velocity, so that half is taken out), the raw velocity, and the upward push. Normal knockback adds 0.40, a sprint hit about 0.70.
+- How far the target really moved away from you over the next second, from the positions the server sent.
+
+The chat line is green when the result matches, red for a hit that was ignored, a hit with damage but no knockback, or a sprint hit that only got normal knockback, and yellow for sprint-sized knockback without a sprint hit.
+
 ## Build
 
 ```
