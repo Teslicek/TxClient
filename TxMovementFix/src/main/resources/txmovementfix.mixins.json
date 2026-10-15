@@ -3,15 +3,10 @@
   "package": "com.teslicek.txmovementfix.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "ClientCommonPacketListenerSendMixin",
-    "ClientPacketListenerKnockbackMixin",
     "LevelEventHandlerMixin",
     "LivingEntityInterpolationMixin",
     "LivingEntitySwingMixin",
-    "LocalPlayerSprintSentMixin",
-    "MinecraftKnockbackTickMixin",
     "MinecraftSwingKindMixin",
-    "MultiPlayerGameModeKnockbackMixin",
     "SwingStateAccessor"
   ],
   "injectors": {
