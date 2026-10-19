@@ -12,6 +12,7 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | `LCtrl` (hold) | Locks the shulker box / container tooltip preview on the current item. |
 | — | Always-sprint (sprint key reads as held). |
 | — | Anti darkness (blindness/darkness fog and darkness scale cleared). |
+| — | No fog — removes the normal outdoor distance fog, the fog at the edge of the render distance and rain fog, like turning fog off in Sodium's settings. Water, lava, powder snow and the boss fight world fog stay as in vanilla, and so does the sky and cloud fade at the horizon. On by default (`noFog` in `txmods.json`). |
 | — | Armor HUD, custom status-effect list, and main-hand melee attack tooltip (total damage). |
 | — | Player highlight. |
 | — | Forces vanilla Vulkan on every launch (overrides the dirty-shutdown OpenGL fallback). |

@@ -108,6 +108,10 @@ public final class TxModsConfig {
         return data.tntHologram;
     }
 
+    public static boolean noFog() {
+        return data.noFog;
+    }
+
     public static boolean offhandPlaceClickerEnabled() {
         return data.offhandPlaceClicker.enabled;
     }
@@ -153,6 +157,7 @@ public final class TxModsConfig {
         public boolean                     antiAfk             = true;
         public boolean                     blockOutlines       = true;
         public boolean                     tntHologram         = true;
+        public boolean                     noFog               = true;
         public boolean                     minimap             = true;
         public OffhandPlaceClickerSettings offhandPlaceClicker = new OffhandPlaceClickerSettings();
         public AccountSwitcherSettings     accountSwitcher     = new AccountSwitcherSettings();
