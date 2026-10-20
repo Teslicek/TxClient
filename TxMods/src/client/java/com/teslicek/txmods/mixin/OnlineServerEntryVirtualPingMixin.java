@@ -39,6 +39,9 @@ public abstract class OnlineServerEntryVirtualPingMixin implements ServerPing {
     @Final
     private ServerData serverData;
 
+    @Unique
+    private boolean txmods$pingAnimationShown;
+
     @Shadow
     public abstract void updateServerList();
 
@@ -50,6 +53,18 @@ public abstract class OnlineServerEntryVirtualPingMixin implements ServerPing {
     @Inject(method = "extractContent", at = @At("HEAD"))
     private void txmods$pingWhenShown(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick, CallbackInfo ci) {
         PingScheduler.pingNow(this);
+
+        if (this.serverData.state() == ServerData.State.PINGING) {
+            this.txmods$pingAnimationShown = true;
+
+            return;
+        }
+
+        if (!this.txmods$pingAnimationShown)
+            return;
+
+        this.txmods$pingAnimationShown = false;
+        this.refreshStatus();
     }
 
     @ModifyExpressionValue(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ServerData;state()Lnet/minecraft/client/multiplayer/ServerData$State;", ordinal = 0))
