@@ -3,6 +3,7 @@ package com.teslicek.txmods.mixin;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.fog.FogData;
@@ -24,7 +25,7 @@ public class FogRendererNoFogMixin {
 
     @Inject(method = "setupFog", at = @At("RETURN"))
     private void txmods$removeAtmosphericFog(CallbackInfoReturnable<FogData> cir, @Share("atmospheric") LocalBooleanRef atmospheric) {
-        if (!TxModsConfig.noFog() || !atmospheric.get() || Minecraft.getInstance().gui.hud.getBossOverlay().shouldCreateWorldFog())
+        if (!TxModsConfig.enabled(Tweak.NO_FOG) || !atmospheric.get() || Minecraft.getInstance().gui.hud.getBossOverlay().shouldCreateWorldFog())
             return;
 
         FogData fog = cir.getReturnValue();

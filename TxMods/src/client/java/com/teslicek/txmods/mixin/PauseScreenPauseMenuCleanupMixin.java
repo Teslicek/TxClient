@@ -1,5 +1,7 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.ui.ScreenWidgets;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.FriendsButton;
@@ -15,6 +17,9 @@ public class PauseScreenPauseMenuCleanupMixin {
 
     @Inject(method = "init", at = @At("TAIL"))
     private void txmods$removeStrayPauseMenuButtons(CallbackInfo ci) {
+        if (!TxModsConfig.enabled(Tweak.CLASSIC_PAUSE_MENU))
+            return;
+
         PauseScreen screen = (PauseScreen) (Object) this;
 
         if (!screen.showsPauseMenu())

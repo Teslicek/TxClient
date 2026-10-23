@@ -1,5 +1,7 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.ui.ClassicPauseMenu;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -28,6 +30,9 @@ public class PauseScreenClassicMenuMixin {
         int columns,
         LayoutSettings settings
     ) {
+        if (!TxModsConfig.enabled(Tweak.CLASSIC_PAUSE_MENU))
+            return rowHelper.addChild(element, columns, settings);
+
         return ClassicPauseMenu.replaceIconRow(
             (PauseScreen) (Object) this,
             (PauseScreenAccess) (Object) this,
@@ -44,7 +49,10 @@ public class PauseScreenClassicMenuMixin {
             ordinal = 0
         )
     )
+    @SuppressWarnings("unchecked")
     private void txmods$skipDuplicatePauseMenuAddition(Optional<?> optional, Consumer<?> consumer) {
+        if (!TxModsConfig.enabled(Tweak.CLASSIC_PAUSE_MENU))
+            ((Optional<Object>) optional).ifPresent((Consumer<Object>) consumer);
     }
 
     @Redirect(
@@ -59,7 +67,7 @@ public class PauseScreenClassicMenuMixin {
         LayoutElement element,
         int columns
     ) {
-        if (!ClassicPauseMenu.isVanillaFullWidthOptionsButton(element))
+        if (!TxModsConfig.enabled(Tweak.CLASSIC_PAUSE_MENU) || !ClassicPauseMenu.isVanillaFullWidthOptionsButton(element))
             return rowHelper.addChild(element, columns);
 
         ClassicPauseMenu.addMultiplayerOptionsRow(

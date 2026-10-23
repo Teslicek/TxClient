@@ -1,5 +1,6 @@
 package com.teslicek.txmods.tnt;
 
+import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -21,7 +22,7 @@ public final class TntHologram {
     }
 
     public static void emit(Frustum frustum, float partialTicks) {
-        if (!TxModsConfig.tntHologram())
+        if (!TxModsConfig.enabled(Tweak.TNT_HOLOGRAM))
             return;
 
         Minecraft client = Minecraft.getInstance();

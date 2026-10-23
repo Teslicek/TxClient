@@ -1,6 +1,8 @@
 package com.teslicek.txmods.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,6 +13,9 @@ public abstract class AlwaysSprintClientMixin {
 
     @ModifyReturnValue(method = "isDown", at = @At("RETURN"))
     private boolean txmods$forceSprintHeld(boolean original) {
+        if (!TxModsConfig.enabled(Tweak.ALWAYS_SPRINT))
+            return original;
+
         Minecraft mc = Minecraft.getInstance();
 
         if (mc == null)

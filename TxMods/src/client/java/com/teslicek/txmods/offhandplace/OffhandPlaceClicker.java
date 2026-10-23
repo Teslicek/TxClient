@@ -1,13 +1,11 @@
 package com.teslicek.txmods.offhandplace;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import com.teslicek.txmods.TxModsClient;
+import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.freecam.Freecam;
 import com.teslicek.txmods.mixin.MinecraftRightClickDelayAccessor;
 import java.util.concurrent.ThreadLocalRandom;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
@@ -17,23 +15,15 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class OffhandPlaceClicker {
 
-    private static KeyMapping configKey;
-    private static boolean    wasActive = false;
-    private static long       nextClickAtNanos;
+    private static boolean wasActive = false;
+    private static long    nextClickAtNanos;
 
     public static void onConfigChanged() {
         wasActive = false;
     }
 
     public static void register() {
-        configKey = TxModsClient.key("key.txmods.offhand_place_clicker", InputConstants.UNKNOWN.getValue());
         ClientTickEvents.START_CLIENT_TICK.register(OffhandPlaceClicker::onStartClientTick);
-        ClientTickEvents.END_CLIENT_TICK.register(OffhandPlaceClicker::onEndClientTick);
-    }
-
-    private static void onEndClientTick(Minecraft client) {
-        while (configKey.consumeClick())
-            OffhandPlaceClickerDialog.open(client.gui.screen());
     }
 
     private static void onStartClientTick(Minecraft client) {
@@ -62,7 +52,7 @@ public final class OffhandPlaceClicker {
     }
 
     private static boolean shouldDriveClicks(Minecraft client) {
-        if (!TxModsConfig.offhandPlaceClickerEnabled())
+        if (!TxModsConfig.enabled(Tweak.OFFHAND_PLACE_CLICKER))
             return false;
 
         if (Freecam.isActive())

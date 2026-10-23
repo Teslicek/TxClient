@@ -1,6 +1,7 @@
 package com.teslicek.txmods.antiafk;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.freecam.Freecam;
@@ -88,6 +89,9 @@ public final class AntiAfk {
 
     private static void onEndClientTick(Minecraft client) {
         while (toggleKey.consumeClick()) {
+            if (!TxModsConfig.enabled(Tweak.ANTI_AFK))
+                continue;
+
             boolean enabled = !TxModsConfig.antiAfk();
 
             TxModsConfig.setAntiAfk(enabled);

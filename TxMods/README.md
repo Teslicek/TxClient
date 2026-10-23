@@ -12,7 +12,7 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | `LCtrl` (hold) | Locks the shulker box / container tooltip preview on the current item. |
 | — | Always-sprint (sprint key reads as held). |
 | — | Anti darkness (blindness/darkness fog and darkness scale cleared). |
-| — | No fog — removes the normal outdoor distance fog, the fog at the edge of the render distance and rain fog, like turning fog off in Sodium's settings. Water, lava, powder snow and the boss fight world fog stay as in vanilla, and so does the sky and cloud fade at the horizon. On by default (`noFog` in `txmods.json`). |
+| — | No fog — removes the normal outdoor distance fog, the fog at the edge of the render distance and rain fog, like turning fog off in Sodium's settings. Water, lava, powder snow and the boss fight world fog stay as in vanilla, and so does the sky and cloud fade at the horizon. On by default. |
 | — | Armor HUD, custom status-effect list, and main-hand melee attack tooltip (total damage). |
 | — | Player highlight. |
 | — | Forces vanilla Vulkan on every launch (overrides the dirty-shutdown OpenGL fallback). |
@@ -26,6 +26,12 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | — (unbound) | Anti-AFK nudge — while a title or subtitle mentions "AFK", twitches you once a second (one tick forward, one tick back, sneaking, with a 3° yaw wobble) until the title clears. On by default. |
 
 All keybinds are rebindable in **Options → Controls** under the single **TxMods** category.
+
+## Settings menu
+
+Every tweak has its own switch in the TxMods settings menu, opened with the **TxMods settings** key (unbound by default; set it under **Options → Controls → TxMods**). A tweak that is switched off does nothing at all: its key is ignored and its hooks behave like vanilla. That includes the separate switches for the invisible player and crosshair target outlines and the spectator outline key, which share the debug renderer with ore ESP, the pearl preview and the TNT hologram. Switches apply when you press **Done**: switching block outlines reloads resources, switching off freecam leaves it, and Force Vulkan applies from the next launch. The fullbright (`B`), minimap (`M`), block outline (`O`) and anti-AFK keys still turn their tweak on and off while its switch is on. The menu also holds the offhand place clicker's minimum and maximum CPS. The server list ping fixes (concurrent pings, SRV lookups and the skipped status flushes) are always on, also for your own servers.
+
+The switches are stored in `txmods.json` under `tweaks`; a tweak that is not listed there is on.
 
 ## Account switcher
 

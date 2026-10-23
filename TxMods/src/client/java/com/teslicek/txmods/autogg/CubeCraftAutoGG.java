@@ -1,5 +1,7 @@
 package com.teslicek.txmods.autogg;
 
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
@@ -21,6 +23,9 @@ public final class CubeCraftAutoGG {
 
     public static void register() {
         ClientReceiveMessageEvents.GAME.register((Component message, boolean overlay) -> {
+            if (!TxModsConfig.enabled(Tweak.AUTO_GG))
+                return;
+
             if (overlay)
                 return;
 

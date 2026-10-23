@@ -1,5 +1,7 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -29,6 +31,9 @@ public class ItemStackShulkerPreviewMixin {
 
     @Inject(method = "getTooltipImage()Ljava/util/Optional;", at = @At("HEAD"), cancellable = true)
     private void txmods$shulkerBoxPreview(CallbackInfoReturnable<Optional<TooltipComponent>> cir) {
+        if (!TxModsConfig.enabled(Tweak.CONTAINER_PREVIEW))
+            return;
+
         ItemContainerContents container = txmods$shulkerContainer((ItemStack) (Object) this);
 
         if (container == null)
@@ -39,7 +44,7 @@ public class ItemStackShulkerPreviewMixin {
 
     @Inject(method = "addToTooltip(Lnet/minecraft/core/component/DataComponentType;Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/item/component/TooltipDisplay;Ljava/util/function/Consumer;Lnet/minecraft/world/item/TooltipFlag;)V", at = @At("HEAD"), cancellable = true)
     private <T extends TooltipProvider> void txmods$skipShulkerContainerLines(DataComponentType<T> type, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> consumer, TooltipFlag flag, CallbackInfo ci) {
-        if (type != DataComponents.CONTAINER)
+        if (type != DataComponents.CONTAINER || !TxModsConfig.enabled(Tweak.CONTAINER_PREVIEW))
             return;
 
         if (txmods$shulkerContainer((ItemStack) (Object) this) != null)

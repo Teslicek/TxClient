@@ -1,6 +1,8 @@
 package com.teslicek.txmods.oreesp;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,7 +50,7 @@ public final class OreESP {
     }
 
     public static boolean isHeld() {
-        return toggleKey.isDown();
+        return TxModsConfig.enabled(Tweak.ORE_ESP) && toggleKey.isDown();
     }
 
     public static List<Edge> getCache() {
@@ -61,7 +63,7 @@ public final class OreESP {
     }
 
     private static void onEndClientTick(Minecraft client) {
-        boolean isDown = toggleKey.isDown();
+        boolean isDown = isHeld();
 
         if (isDown == wasDown)
             return;

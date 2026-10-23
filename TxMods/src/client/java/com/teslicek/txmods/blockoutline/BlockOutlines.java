@@ -2,6 +2,7 @@ package com.teslicek.txmods.blockoutline;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -66,6 +67,9 @@ public final class BlockOutlines {
 
     private static void onEndClientTick(Minecraft client) {
         while (toggleKey.consumeClick()) {
+            if (!TxModsConfig.enabled(Tweak.BLOCK_OUTLINES))
+                continue;
+
             boolean enabled = !TxModsConfig.blockOutlines();
             TxModsConfig.setBlockOutlines(enabled);
             TxModsClient.overlayToggle(client, "Block outlines", enabled);

@@ -1,7 +1,9 @@
 package com.teslicek.txmods.shulkerbox;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
+import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.mixin.KeyMappingAccessor;
 import java.util.List;
 import java.util.Optional;
@@ -55,6 +57,9 @@ public final class ShulkerBoxPreview {
     }
 
     public static boolean isLockKeyPressed() {
+        if (!TxModsConfig.enabled(Tweak.CONTAINER_PREVIEW))
+            return false;
+
         InputConstants.Key key = ((KeyMappingAccessor) (Object) lockKey).txmods$getBoundKey();
 
         if (key.getType() != InputConstants.Type.KEYBOARD || key.getValue() == InputConstants.UNKNOWN.getValue())

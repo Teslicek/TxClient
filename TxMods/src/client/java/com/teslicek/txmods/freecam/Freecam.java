@@ -1,7 +1,9 @@
 package com.teslicek.txmods.freecam;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
+import com.teslicek.txmods.TxModsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
@@ -75,6 +77,9 @@ public final class Freecam {
 
     private static void onEndClientTick(Minecraft client) {
         while (toggleKey.consumeClick()) {
+            if (!TxModsConfig.enabled(Tweak.FREECAM))
+                continue;
+
             if (active)
                 disable(client);
             else

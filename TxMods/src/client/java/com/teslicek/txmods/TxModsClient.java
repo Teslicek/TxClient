@@ -8,6 +8,7 @@ import com.teslicek.txmods.offhandplace.OffhandPlaceClicker;
 import com.teslicek.txmods.oreesp.OreESP;
 import com.teslicek.txmods.serverlist.PublicServers;
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
+import com.teslicek.txmods.ui.TxModsSettingsDialog;
 import com.teslicek.txmods.zoom.ZoomClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -40,8 +41,12 @@ public final class TxModsClient implements ClientModInitializer {
         OffhandPlaceClicker.register();
         TxMinimapHud.register();
         AntiAfk.register();
+        TxModsSettingsDialog.register();
 
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> PublicServers.preload());
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            if (TxModsConfig.enabled(Tweak.PUBLIC_SERVER_LIST))
+                PublicServers.preload();
+        });
         ClientPlayConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
         ClientConfigurationConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
         ClientLoginConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);

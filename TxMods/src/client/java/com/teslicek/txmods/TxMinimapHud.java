@@ -102,6 +102,9 @@ public final class TxMinimapHud {
 
     private static void onEndClientTick(Minecraft client) {
         while (toggleKey.consumeClick()) {
+            if (!TxModsConfig.enabled(Tweak.MINIMAP))
+                continue;
+
             boolean enabled = !TxModsConfig.minimap();
             TxModsConfig.setMinimap(enabled);
             TxModsClient.overlayToggle(client, "Minimap", enabled);

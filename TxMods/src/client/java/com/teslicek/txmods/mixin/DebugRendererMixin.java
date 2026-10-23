@@ -1,5 +1,7 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.enderpearl.EnderPearlTrajectoryPreview;
 import com.teslicek.txmods.oreesp.OreESP;
 import com.teslicek.txmods.tnt.TntHologram;
@@ -54,9 +56,15 @@ public class DebugRendererMixin {
     private void txmods$addonsAfterVanilla(Frustum frustum, double cameraX, double cameraY, double cameraZ,
             float partialTicks, CallbackInfo ci) {
 
-        txmods$drawInvisiblePlayers(frustum, partialTicks);
-        txmods$drawMeleeCrosshairPlayer(frustum, partialTicks);
-        txmods$drawPearlLanding(frustum, partialTicks);
+        if (TxModsConfig.enabled(Tweak.INVISIBLE_PLAYERS))
+            txmods$drawInvisiblePlayers(frustum, partialTicks);
+
+        if (TxModsConfig.enabled(Tweak.CROSSHAIR_TARGET_OUTLINE))
+            txmods$drawMeleeCrosshairPlayer(frustum, partialTicks);
+
+        if (TxModsConfig.enabled(Tweak.PEARL_PREVIEW))
+            txmods$drawPearlLanding(frustum, partialTicks);
+
         TntHologram.emit(frustum, partialTicks);
 
         if (OreESP.isHeld())

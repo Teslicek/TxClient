@@ -1,6 +1,8 @@
 package com.teslicek.txmods.mixin;
 
 import com.mojang.renderpearl.api.device.GpuBackend;
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.PreferredGraphicsApi;
@@ -22,7 +24,12 @@ public abstract class ForceVulkanBackendMixin {
             target = "Lnet/minecraft/client/PreferredGraphicsApi;getBackendsToTry()[Lcom/mojang/renderpearl/api/device/GpuBackend;"
         )
     )
-    private GpuBackend[] txmods$forceVulkan(PreferredGraphicsApi ignored) {
+    private GpuBackend[] txmods$forceVulkan(PreferredGraphicsApi preferred) {
+        TxModsConfig.load();
+
+        if (!TxModsConfig.enabled(Tweak.FORCE_VULKAN))
+            return preferred.getBackendsToTry();
+
         if (this.options.preferredGraphicsBackend().get() != PreferredGraphicsApi.VULKAN) {
             this.options.preferredGraphicsBackend().set(PreferredGraphicsApi.VULKAN);
             this.options.save();

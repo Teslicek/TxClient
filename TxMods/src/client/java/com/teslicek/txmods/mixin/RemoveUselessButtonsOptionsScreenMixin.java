@@ -1,5 +1,7 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.ui.ScreenWidgets;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -15,6 +17,9 @@ public class RemoveUselessButtonsOptionsScreenMixin {
 
     @Inject(method = "init", at = @At("TAIL"))
     private void txmods$stripTelemetryAndCredits(CallbackInfo ci) {
+        if (!TxModsConfig.enabled(Tweak.CLEAN_SCREENS))
+            return;
+
         Component telemetry = Component.translatable("options.telemetry");
         Component credits   = Component.translatable("options.credits_and_attribution");
 

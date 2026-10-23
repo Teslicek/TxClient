@@ -1,0 +1,42 @@
+package com.teslicek.txmods;
+
+import java.util.Locale;
+import net.minecraft.network.chat.Component;
+
+public enum Tweak {
+    ZOOM,
+    FULLBRIGHT,
+    ORE_ESP,
+    CONTAINER_PREVIEW,
+    ALWAYS_SPRINT,
+    ANTI_DARKNESS,
+    NO_FOG,
+    ARMOR_HUD,
+    EFFECTS_HUD,
+    MELEE_TOOLTIP,
+    SPECTATOR_OUTLINES,
+    INVISIBLE_PLAYERS,
+    CROSSHAIR_TARGET_OUTLINE,
+    PEARL_PREVIEW,
+    TNT_HOLOGRAM,
+    MINIMAP,
+    BLOCK_OUTLINES,
+    FREECAM,
+    ANTI_AFK,
+    OFFHAND_PLACE_CLICKER,
+    AUTO_GG,
+    CLEAN_SCREENS,
+    CLASSIC_PAUSE_MENU,
+    PUBLIC_SERVER_LIST,
+    ACCOUNT_SWITCHER,
+    FORCE_VULKAN,
+    FREE_CURSOR;
+
+    public String id() {
+        return this.name().toLowerCase(Locale.ROOT);
+    }
+
+    public Component label() {
+        return Component.translatable("txmods.tweak." + this.id());
+    }
+}

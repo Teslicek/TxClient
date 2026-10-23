@@ -1,5 +1,7 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.weapon.WeaponMeleeTooltipPostProcessor;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -20,6 +22,9 @@ public class ScreenMeleeWeaponTooltipMixin {
         ItemStack itemStack,
         CallbackInfoReturnable<List<Component>> cir
     ) {
+        if (!TxModsConfig.enabled(Tweak.MELEE_TOOLTIP))
+            return;
+
         cir.setReturnValue(WeaponMeleeTooltipPostProcessor.process(itemStack, minecraft.player, cir.getReturnValue()));
     }
 }

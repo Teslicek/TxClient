@@ -14,6 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
@@ -63,6 +65,7 @@ public final class TxModsConfig {
         }
 
         data.offhandPlaceClicker.clamp();
+        completeTweaks();
     }
 
     public static void save() {
@@ -103,8 +106,17 @@ public final class TxModsConfig {
         return text.chars().mapToObj(character -> character < 0x20 && character != '\n' ? String.format("\\u%04x", character) : String.valueOf((char) character)).collect(Collectors.joining());
     }
 
+    public static boolean enabled(Tweak tweak) {
+        Boolean enabled = data.tweaks.get(tweak);
+
+        if (enabled == null)
+            throw new IllegalStateException("TxMods config has no switch for tweak " + tweak);
+
+        return enabled;
+    }
+
     public static boolean fullbright() {
-        return data.fullbright;
+        return enabled(Tweak.FULLBRIGHT) && data.fullbright;
     }
 
     public static void setFullbright(boolean enabled) {
@@ -113,7 +125,7 @@ public final class TxModsConfig {
     }
 
     public static boolean antiAfk() {
-        return data.antiAfk;
+        return enabled(Tweak.ANTI_AFK) && data.antiAfk;
     }
 
     public static void setAntiAfk(boolean enabled) {
@@ -122,7 +134,7 @@ public final class TxModsConfig {
     }
 
     public static boolean minimap() {
-        return data.minimap;
+        return enabled(Tweak.MINIMAP) && data.minimap;
     }
 
     public static void setMinimap(boolean enabled) {
@@ -131,24 +143,12 @@ public final class TxModsConfig {
     }
 
     public static boolean blockOutlines() {
-        return data.blockOutlines;
+        return enabled(Tweak.BLOCK_OUTLINES) && data.blockOutlines;
     }
 
     public static void setBlockOutlines(boolean enabled) {
         data.blockOutlines = enabled;
         save();
-    }
-
-    public static boolean tntHologram() {
-        return data.tntHologram;
-    }
-
-    public static boolean noFog() {
-        return data.noFog;
-    }
-
-    public static boolean offhandPlaceClickerEnabled() {
-        return data.offhandPlaceClicker.enabled;
     }
 
     public static int offhandPlaceClickerMinCps() {
@@ -169,11 +169,26 @@ public final class TxModsConfig {
         return LauncherAccounts.locate(configuredDir, Minecraft.getInstance().gameDirectory.toPath());
     }
 
-    public static void applyOffhandPlaceClicker(boolean enabled, int minCps, int maxCps) {
-        data.offhandPlaceClicker.enabled = enabled;
-        data.offhandPlaceClicker.minCps  = minCps;
-        data.offhandPlaceClicker.maxCps  = maxCps;
+    public static void applySettings(Map<Tweak, Boolean> tweaks, int minCps, int maxCps) {
+        if (tweaks.size() != Tweak.values().length)
+            throw new IllegalStateException("TxMods settings must switch every tweak, got " + tweaks);
+
+        data.tweaks.putAll(tweaks);
+        data.offhandPlaceClicker.minCps = minCps;
+        data.offhandPlaceClicker.maxCps = maxCps;
         save();
+    }
+
+    private static void completeTweaks() {
+        if (data.tweaks.containsKey(null))
+            throw new IllegalStateException("TxMods config " + PATH + " switches a tweak that does not exist: " + data.tweaks.keySet() + "; known tweaks are " + Arrays.toString(Tweak.values()));
+
+        Map<Tweak, Boolean> complete = new EnumMap<>(Tweak.class);
+
+        for (Tweak tweak : Tweak.values())
+            complete.put(tweak, data.tweaks.getOrDefault(tweak, true));
+
+        data.tweaks = complete;
     }
 
     private static void rejectNulls(JsonElement element, String path) {
@@ -188,11 +203,10 @@ public final class TxModsConfig {
     }
 
     public static final class Data {
+        public Map<Tweak, Boolean>         tweaks              = new EnumMap<>(Tweak.class);
         public boolean                     fullbright          = true;
         public boolean                     antiAfk             = true;
         public boolean                     blockOutlines       = true;
-        public boolean                     tntHologram         = true;
-        public boolean                     noFog               = true;
         public boolean                     minimap             = true;
         public OffhandPlaceClickerSettings offhandPlaceClicker = new OffhandPlaceClickerSettings();
         public AccountSwitcherSettings     accountSwitcher     = new AccountSwitcherSettings();
@@ -203,9 +217,8 @@ public final class TxModsConfig {
     }
 
     public static final class OffhandPlaceClickerSettings {
-        public boolean enabled = true;
-        public int     minCps  = 4;
-        public int     maxCps  = 50;
+        public int minCps = 4;
+        public int maxCps = 50;
 
         public void clamp() {
             minCps = Mth.clamp(minCps, OFFHAND_MIN_CPS, OFFHAND_MAX_CPS);

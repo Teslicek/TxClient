@@ -21,6 +21,10 @@ public final class TxFullbrightClient {
         return true;
     }
 
+    public static void requestRefill() {
+        refillRequested = true;
+    }
+
     public static void register() {
         if (TxModsConfig.fullbright())
             refillRequested = true;
@@ -31,6 +35,9 @@ public final class TxFullbrightClient {
 
     private static void onEndClientTick(Minecraft client) {
         while (toggleKey.consumeClick()) {
+            if (!TxModsConfig.enabled(Tweak.FULLBRIGHT))
+                continue;
+
             boolean enabled = !TxModsConfig.fullbright();
             TxModsConfig.setFullbright(enabled);
 

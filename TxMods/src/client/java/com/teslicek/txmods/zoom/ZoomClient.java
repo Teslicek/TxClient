@@ -1,7 +1,9 @@
 package com.teslicek.txmods.zoom;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
+import com.teslicek.txmods.TxModsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -26,7 +28,8 @@ public final class ZoomClient {
     public static boolean isZoomActive() {
         Minecraft client = Minecraft.getInstance();
 
-        return zoomKey.isDown()
+        return TxModsConfig.enabled(Tweak.ZOOM)
+            && zoomKey.isDown()
             && client.level != null
             && client.player != null;
     }

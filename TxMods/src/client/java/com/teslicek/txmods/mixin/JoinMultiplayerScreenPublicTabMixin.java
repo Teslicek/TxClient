@@ -1,5 +1,7 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.Tweak;
+import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.serverlist.PingScheduler;
 import com.teslicek.txmods.serverlist.PublicServerList;
 import com.teslicek.txmods.serverlist.PublicServers;
@@ -52,6 +54,9 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
     private boolean txmods$publicPingsReset;
 
     @Unique
+    private boolean txmods$tabs;
+
+    @Unique
     private int txmods$ticksSinceFlush;
 
     @Unique
@@ -69,6 +74,13 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
 
     @Redirect(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/layouts/HeaderAndFooterLayout;addTitleHeader(Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;)V"))
     private void txmods$addTabHeader(HeaderAndFooterLayout layout, Component title, Font font) {
+        this.txmods$tabs = TxModsConfig.enabled(Tweak.PUBLIC_SERVER_LIST);
+
+        if (!this.txmods$tabs) {
+            layout.addTitleHeader(title, font);
+            return;
+        }
+
         PublicServers.preload();
 
         LinearLayout row = layout.addToHeader(LinearLayout.horizontal().spacing(4));
@@ -84,12 +96,18 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
 
     @Inject(method = "init", at = @At("TAIL"))
     private void txmods$applyTab(CallbackInfo ci) {
+        if (!this.txmods$tabs)
+            return;
+
         this.txmods$yourServers = this.servers;
         this.txmods$showTab(PublicServers.isShowingAll());
     }
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void txmods$flushPublicServers(CallbackInfo ci) {
+        if (!this.txmods$tabs)
+            return;
+
         this.txmods$ticksSinceFlush ++;
 
         if (this.txmods$ticksSinceFlush < FLUSH_INTERVAL_TICKS)
@@ -102,6 +120,10 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
     @Inject(method = "removed", at = @At("TAIL"))
     private void txmods$flushOnClose(CallbackInfo ci) {
         PingScheduler.cancelBackground();
+
+        if (!this.txmods$tabs)
+            return;
+
         this.txmods$publicPingsReset = false;
         PublicServers.flush();
     }
