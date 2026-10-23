@@ -8,9 +8,7 @@ import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.freecam.Freecam;
 import com.teslicek.txmods.offhandplace.OffhandPlaceClicker;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.IntConsumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
@@ -18,7 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,28 +27,20 @@ import org.jspecify.annotations.Nullable;
 
 public final class TxModsSettingsScreen extends Screen {
 
-    private static final int BUTTON_WIDTH  = 150;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int GAP           = 4;
-    private static final int SECTION_GAP   = 10;
-    private static final int MAX_COLUMNS   = 4;
-    private static final int MARGIN        = 8;
+    private static final int CELL_WIDTH  = 150;
+    private static final int CELL_HEIGHT = 20;
+    private static final int GAP         = 4;
+    private static final int SECTION_GAP = 10;
+    private static final int MAX_COLUMNS = 4;
+    private static final int MARGIN      = 8;
 
     private static KeyMapping settingsKey;
 
-    private final @Nullable Screen      previous;
-    private final Map<Tweak, Boolean>   pending = new EnumMap<>(Tweak.class);
-    private int                         minCps;
-    private int                         maxCps;
+    private final @Nullable Screen previous;
 
     private TxModsSettingsScreen(@Nullable Screen previous) {
         super(Component.translatable("txmods.settings.title"));
         this.previous = previous;
-        this.minCps   = TxModsConfig.offhandPlaceClickerMinCps();
-        this.maxCps   = TxModsConfig.offhandPlaceClickerMaxCps();
-
-        for (Tweak tweak : Tweak.values())
-            this.pending.put(tweak, TxModsConfig.enabled(tweak));
     }
 
     public static void register() {
@@ -67,29 +57,28 @@ public final class TxModsSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        int columns   = Mth.clamp((this.width - 2 * MARGIN + GAP) / (BUTTON_WIDTH + GAP), 1, MAX_COLUMNS);
-        int gridWidth = columns * BUTTON_WIDTH + (columns - 1) * GAP;
+        int columns   = Mth.clamp((this.width - 2 * MARGIN + GAP) / (CELL_WIDTH + GAP), 1, MAX_COLUMNS);
+        int gridWidth = columns * CELL_WIDTH + (columns - 1) * GAP;
         int left      = (this.width - gridWidth) / 2;
 
         List<AbstractWidget> clicker = List.of(
-                this.toggle(Tweak.OFFHAND_PLACE_CLICKER),
-                new CpsSlider("txmods.settings.min_cps", this.minCps, value -> this.minCps = value),
-                new CpsSlider("txmods.settings.max_cps", this.maxCps, value -> this.maxCps = value)
+                this.checkbox(Tweak.OFFHAND_PLACE_CLICKER),
+                new CpsSlider("txmods.settings.min_cps", TxModsConfig.offhandPlaceClickerMinCps(), value -> saveCps(value, TxModsConfig.offhandPlaceClickerMaxCps())),
+                new CpsSlider("txmods.settings.max_cps", TxModsConfig.offhandPlaceClickerMaxCps(), value -> saveCps(TxModsConfig.offhandPlaceClickerMinCps(), value))
         );
         List<AbstractWidget> tweaks = new ArrayList<>();
 
         for (Tweak tweak : Tweak.values()) {
             if (tweak != Tweak.OFFHAND_PLACE_CLICKER)
-                tweaks.add(this.toggle(tweak));
+                tweaks.add(this.checkbox(tweak));
         }
 
         int titleHeight   = this.font.lineHeight + SECTION_GAP;
         int clickerHeight = gridHeight(clicker.size(), columns);
         int tweaksHeight  = gridHeight(tweaks.size(), columns);
-        int total         = titleHeight + clickerHeight + SECTION_GAP + tweaksHeight + SECTION_GAP + BUTTON_HEIGHT;
+        int total         = titleHeight + clickerHeight + SECTION_GAP + tweaksHeight + SECTION_GAP + CELL_HEIGHT;
         int top           = Math.max(MARGIN, (this.height - total) / 2);
-
-        int titleWidth = this.font.width(this.title);
+        int titleWidth    = this.font.width(this.title);
 
         this.addRenderableWidget(new StringWidget((this.width - titleWidth) / 2, top, titleWidth, this.font.lineHeight, this.title, this.font));
         top += titleHeight;
@@ -97,11 +86,7 @@ public final class TxModsSettingsScreen extends Screen {
         top += clickerHeight + SECTION_GAP;
         this.place(tweaks, left, top, columns);
         top += tweaksHeight + SECTION_GAP;
-
-        int buttonsLeft = (this.width - (2 * BUTTON_WIDTH + GAP)) / 2;
-
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.save()).bounds(buttonsLeft, top, BUTTON_WIDTH, BUTTON_HEIGHT).build());
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose()).bounds(buttonsLeft + BUTTON_WIDTH + GAP, top, BUTTON_WIDTH, BUTTON_HEIGHT).build());
+        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).bounds((this.width - CELL_WIDTH) / 2, top, CELL_WIDTH, CELL_HEIGHT).build());
     }
 
     @Override
@@ -109,47 +94,52 @@ public final class TxModsSettingsScreen extends Screen {
         this.minecraft.gui.setScreen(this.previous);
     }
 
-    private CycleButton<Boolean> toggle(Tweak tweak) {
-        CycleButton<Boolean> button = CycleButton.onOffBuilder(this.pending.get(tweak)).create(0, 0, BUTTON_WIDTH, BUTTON_HEIGHT, tweak.label(), (cycle, value) -> this.pending.put(tweak, value));
-
-        button.setTooltip(Tooltip.create(Component.translatable("txmods.tweak." + tweak.id() + ".description")));
-
-        return button;
+    private Checkbox checkbox(Tweak tweak) {
+        return Checkbox.builder(tweak.label(), this.font)
+                .selected(TxModsConfig.enabled(tweak))
+                .maxWidth(CELL_WIDTH)
+                .tooltip(Tooltip.create(Component.translatable("txmods.tweak." + tweak.id() + ".description")))
+                .onValueChange((checkbox, enabled) -> switchTweak(this.minecraft, tweak, enabled))
+                .build();
     }
 
     private void place(List<AbstractWidget> widgets, int left, int top, int columns) {
         for (int index = 0; index < widgets.size(); index ++) {
             AbstractWidget widget = widgets.get(index);
 
-            widget.setPosition(left + (index % columns) * (BUTTON_WIDTH + GAP), top + (index / columns) * (BUTTON_HEIGHT + GAP));
+            widget.setPosition(left + (index % columns) * (CELL_WIDTH + GAP), top + (index / columns) * (CELL_HEIGHT + GAP) + (CELL_HEIGHT - widget.getHeight()) / 2);
             this.addRenderableWidget(widget);
         }
     }
 
-    private void save() {
-        Minecraft client             = this.minecraft;
-        boolean   fullbrightBefore   = TxModsConfig.fullbright();
-        boolean   blockOutlineBefore = TxModsConfig.blockOutlines();
+    private static void switchTweak(Minecraft client, Tweak tweak, boolean enabled) {
+        boolean fullbrightBefore   = TxModsConfig.fullbright();
+        boolean blockOutlineBefore = TxModsConfig.blockOutlines();
 
-        TxModsConfig.applySettings(this.pending, this.minCps, this.maxCps);
-        OffhandPlaceClicker.onConfigChanged();
+        TxModsConfig.setTweak(tweak, enabled);
+
+        if (tweak == Tweak.OFFHAND_PLACE_CLICKER)
+            OffhandPlaceClicker.onConfigChanged();
+
+        if (tweak == Tweak.FREECAM && !enabled)
+            Freecam.onSessionEnd(client);
 
         if (!fullbrightBefore && TxModsConfig.fullbright())
             TxFullbrightClient.requestRefill();
-
-        if (!TxModsConfig.enabled(Tweak.FREECAM))
-            Freecam.onSessionEnd(client);
-
-        this.onClose();
 
         if (blockOutlineBefore != TxModsConfig.blockOutlines())
             client.reloadResourcePacks();
     }
 
+    private static void saveCps(int minCps, int maxCps) {
+        TxModsConfig.setOffhandPlaceClickerCps(minCps, maxCps);
+        OffhandPlaceClicker.onConfigChanged();
+    }
+
     private static int gridHeight(int count, int columns) {
         int rows = (count + columns - 1) / columns;
 
-        return rows * BUTTON_HEIGHT + (rows - 1) * GAP;
+        return rows * CELL_HEIGHT + (rows - 1) * GAP;
     }
 
     private static final class CpsSlider extends AbstractSliderButton {
@@ -157,12 +147,14 @@ public final class TxModsSettingsScreen extends Screen {
         private static final int RANGE = TxModsConfig.OFFHAND_MAX_CPS - TxModsConfig.OFFHAND_MIN_CPS;
 
         private final String      label;
-        private final IntConsumer target;
+        private final IntConsumer save;
+        private int               saved;
 
-        private CpsSlider(String label, int value, IntConsumer target) {
-            super(0, 0, BUTTON_WIDTH, BUTTON_HEIGHT, Component.empty(), (double) (value - TxModsConfig.OFFHAND_MIN_CPS) / RANGE);
-            this.label  = label;
-            this.target = target;
+        private CpsSlider(String label, int value, IntConsumer save) {
+            super(0, 0, CELL_WIDTH, CELL_HEIGHT, Component.empty(), (double) (value - TxModsConfig.OFFHAND_MIN_CPS) / RANGE);
+            this.label = label;
+            this.save  = save;
+            this.saved = value;
             this.updateMessage();
         }
 
@@ -173,7 +165,13 @@ public final class TxModsSettingsScreen extends Screen {
 
         @Override
         protected void applyValue() {
-            this.target.accept(this.cps());
+            int cps = this.cps();
+
+            if (cps == this.saved)
+                return;
+
+            this.saved = cps;
+            this.save.accept(cps);
         }
 
         private int cps() {

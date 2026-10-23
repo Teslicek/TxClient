@@ -22,15 +22,15 @@ public enum Tweak {
     MINIMAP,
     BLOCK_OUTLINES,
     FREECAM,
-    ANTI_AFK,
     OFFHAND_PLACE_CLICKER,
-    AUTO_GG,
     CLEAN_SCREENS,
     CLASSIC_PAUSE_MENU,
     PUBLIC_SERVER_LIST,
     ACCOUNT_SWITCHER,
     FORCE_VULKAN,
-    FREE_CURSOR;
+    FREE_CURSOR,
+    AUTO_GG,
+    ANTI_AFK;
 
     public String id() {
         return this.name().toLowerCase(Locale.ROOT);

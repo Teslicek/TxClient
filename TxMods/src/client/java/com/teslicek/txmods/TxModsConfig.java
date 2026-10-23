@@ -169,11 +169,12 @@ public final class TxModsConfig {
         return LauncherAccounts.locate(configuredDir, Minecraft.getInstance().gameDirectory.toPath());
     }
 
-    public static void applySettings(Map<Tweak, Boolean> tweaks, int minCps, int maxCps) {
-        if (tweaks.size() != Tweak.values().length)
-            throw new IllegalStateException("TxMods settings must switch every tweak, got " + tweaks);
+    public static void setTweak(Tweak tweak, boolean enabled) {
+        data.tweaks.put(tweak, enabled);
+        save();
+    }
 
-        data.tweaks.putAll(tweaks);
+    public static void setOffhandPlaceClickerCps(int minCps, int maxCps) {
         data.offhandPlaceClicker.minCps = minCps;
         data.offhandPlaceClicker.maxCps = maxCps;
         save();
