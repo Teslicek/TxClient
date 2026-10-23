@@ -95,12 +95,15 @@ public final class TxModsSettingsScreen extends Screen {
     }
 
     private Checkbox checkbox(Tweak tweak) {
-        return Checkbox.builder(tweak.label(), this.font)
+        Checkbox checkbox = Checkbox.builder(tweak.label(), this.font)
                 .selected(TxModsConfig.enabled(tweak))
                 .maxWidth(CELL_WIDTH)
-                .tooltip(Tooltip.create(Component.translatable("txmods.tweak." + tweak.id() + ".description")))
-                .onValueChange((checkbox, enabled) -> switchTweak(this.minecraft, tweak, enabled))
+                .onValueChange((box, enabled) -> switchTweak(this.minecraft, tweak, enabled))
                 .build();
+
+        checkbox.setTooltip(Tooltip.create(Component.translatable("txmods.tweak." + tweak.id() + ".description")));
+
+        return checkbox;
     }
 
     private void place(List<AbstractWidget> widgets, int left, int top, int columns) {
