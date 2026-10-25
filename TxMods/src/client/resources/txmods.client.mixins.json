@@ -19,6 +19,7 @@
     "AntiDarknessCameraMixin",
     "WindowFreeCursorMixin",
     "GuiGraphicsExtractorAccessor",
+    "BufferBuilderGuiQuadMixin",
     "KeyMappingAccessor",
     "MinecraftRightClickDelayAccessor",
     "AbstractContainerScreenShulkerLockMixin",

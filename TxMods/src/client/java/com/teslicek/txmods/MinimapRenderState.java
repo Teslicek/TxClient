@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
+import org.joml.Vector2f;
 
 final class MinimapRenderState implements GuiElementRenderState {
 
@@ -17,6 +18,7 @@ final class MinimapRenderState implements GuiElementRenderState {
     private static final int WHITE       = 0xFFFFFFFF;
 
     private final Matrix3x2fc     pose;
+    private final Vector2f        corner = new Vector2f();
     private final ScreenRectangle bounds;
     private int[]                 rects;
     private float[]               uvs;
@@ -49,6 +51,9 @@ final class MinimapRenderState implements GuiElementRenderState {
 
     @Override
     public void buildVertices(VertexConsumer vertices) {
+        if (!(vertices instanceof GuiQuadWriter writer))
+            throw new IllegalStateException("The minimap writes its quads straight into a buffer builder, but got " + vertices.getClass().getName());
+
         for (int quad = 0; quad < this.quads; quad ++) {
             int   rect  = quad * RECT_VALUES;
             int   uv    = quad * UV_VALUES;
@@ -62,10 +67,7 @@ final class MinimapRenderState implements GuiElementRenderState {
             float v0    = this.uvs[uv + 2];
             float v1    = this.uvs[uv + 3];
 
-            vertices.addVertexWith2DPose(this.pose, x0, y0).setUv(u0, v0).setColor(color);
-            vertices.addVertexWith2DPose(this.pose, x0, y1).setUv(u0, v1).setColor(color);
-            vertices.addVertexWith2DPose(this.pose, x1, y1).setUv(u1, v1).setColor(color);
-            vertices.addVertexWith2DPose(this.pose, x1, y0).setUv(u1, v0).setColor(color);
+            writer.txmods$addGuiQuad(this.pose, this.corner, x0, y0, x1, y1, u0, u1, v0, v1, color);
         }
     }
 
