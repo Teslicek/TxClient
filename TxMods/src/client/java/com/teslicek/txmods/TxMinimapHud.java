@@ -2,9 +2,8 @@ package com.teslicek.txmods;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.teslicek.txmods.mixin.GuiGraphicsExtractorAccessor;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.Arrays;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.DeltaTracker;
@@ -20,6 +19,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.TeamColor;
 
 public final class TxMinimapHud {
 
@@ -38,10 +38,12 @@ public final class TxMinimapHud {
     private static final int   FRAME_QUADS        = 7;
     private static final int   HEAD_QUADS         = 6;
 
-    private static final Comparator<Blip> BY_DISTANCE = Comparator.comparingDouble(Blip::distance);
+    private static final MinimapRenderState MINIMAP = new MinimapRenderState();
 
     private static double displayedScaleRadius = SCALE_TIERS[0];
     private static int    heldTierIndex        = 0;
+    private static Blip[] blips                = new Blip[0];
+    private static int    blipCount;
     private static KeyMapping toggleKey;
 
     public static void register() {
@@ -75,27 +77,29 @@ public final class TxMinimapHud {
         float cosYaw        = Mth.cos(yaw * Mth.DEG_TO_RAD);
 
         MapRect map = MapRect.from(graphics.guiWidth());
-        List<Blip> blips = collectBlips(level, mc.player, selfPos, partialTick, sinYaw, cosYaw);
 
-        double targetRadius = targetScaleRadius(blips);
+        collectBlips(level, mc.player, selfPos, partialTick, sinYaw, cosYaw);
+
+        double targetRadius = targetScaleRadius();
         float  lerp         = scaleLerp(deltaTracker);
 
         displayedScaleRadius = Mth.lerp(lerp, displayedScaleRadius, targetRadius);
 
         double pxPerBlock = map.plotRadiusPx / displayedScaleRadius;
 
-        MinimapRenderState minimap = new MinimapRenderState(graphics.pose(), new ScreenRectangle(map.left, map.top, MAP_SIZE, MAP_SIZE), FRAME_QUADS + blips.size() * HEAD_QUADS);
+        MinimapRenderState minimap = MINIMAP.begin(graphics.pose(), new ScreenRectangle(map.left, map.top, MAP_SIZE, MAP_SIZE), FRAME_QUADS + blipCount * HEAD_QUADS);
 
         requireUnclipped(graphics, minimap.bounds());
-        MinimapHeads.reserve(blips.size());
+        MinimapHeads.reserve(blipCount);
         minimap.fill(map.left, map.top, map.right, map.bottom, MAP_BACKGROUND);
         minimap.outline(map.left, map.top, MAP_SIZE, MAP_SIZE, MAP_BORDER);
 
         Scoreboard scoreboard = level.getScoreboard();
 
-        for (Blip blip : blips) {
-            int x = map.centerX + Math.round(blip.right * (float) pxPerBlock) - HEAD_SIZE / 2;
-            int y = map.centerY - Math.round(blip.forward * (float) pxPerBlock) - HEAD_SIZE / 2;
+        for (int index = 0; index < blipCount; index ++) {
+            Blip blip = blips[index];
+            int  x    = map.centerX + Math.round(blip.right * (float) pxPerBlock) - HEAD_SIZE / 2;
+            int  y    = map.centerY - Math.round(blip.forward * (float) pxPerBlock) - HEAD_SIZE / 2;
 
             drawPlayerHead(minimap, blip.player.getSkin(), map.clampX(x), map.clampY(y), outlineColor(scoreboard, blip.player));
         }
@@ -127,13 +131,13 @@ public final class TxMinimapHud {
         }
     }
 
-    private static double targetScaleRadius(List<Blip> blips) {
-        if (blips.isEmpty()) {
+    private static double targetScaleRadius() {
+        if (blipCount == 0) {
             heldTierIndex = 0;
             return SCALE_TIERS[0];
         }
 
-        double closest = blips.getFirst().distance();
+        double closest = blips[0].distance;
 
         for (int i = 0; i < heldTierIndex; i++) {
             if (closest <= SCALE_TIERS[i]) {
@@ -165,8 +169,10 @@ public final class TxMinimapHud {
         return 1.0F - (float) Math.pow(1.0F - SCALE_LERP, tickDelta);
     }
 
-    private static List<Blip> collectBlips(Level level, Player self, Vec3 selfPos, float partialTick, float sinYaw, float cosYaw) {
-        List<Blip> blips = new ArrayList<>();
+    private static void collectBlips(Level level, Player self, Vec3 selfPos, float partialTick, float sinYaw, float cosYaw) {
+        int previousCount = blipCount;
+
+        blipCount = 0;
 
         for (Player candidate : level.players()) {
             if (candidate == self || candidate.isSpectator() || candidate.isRemoved())
@@ -181,11 +187,35 @@ public final class TxMinimapHud {
             float  forward = (float) (-dx * sinYaw + dz * cosYaw);
             float  right   = (float) (-dx * cosYaw - dz * sinYaw);
 
-            blips.add(new Blip(client, forward, right, Math.hypot(forward, right)));
+            addBlip(client, forward, right, Math.hypot(forward, right));
         }
 
-        blips.sort(BY_DISTANCE);
-        return blips;
+        for (int index = blipCount; index < previousCount; index ++)
+            blips[index].player = null;
+    }
+
+    private static void addBlip(AbstractClientPlayer player, float forward, float right, double distance) {
+        if (blipCount == blips.length) {
+            blips = Arrays.copyOf(blips, Math.max(1, blipCount * 2));
+
+            for (int index = blipCount; index < blips.length; index ++)
+                blips[index] = new Blip();
+        }
+
+        int  slot = blipCount ++;
+        Blip blip = blips[slot];
+
+        blip.player   = player;
+        blip.forward  = forward;
+        blip.right    = right;
+        blip.distance = distance;
+
+        while (slot > 0 && blips[slot - 1].distance > distance) {
+            blips[slot] = blips[slot - 1];
+            slot --;
+        }
+
+        blips[slot] = blip;
     }
 
     private static int outlineColor(Scoreboard scoreboard, Player player) {
@@ -194,9 +224,12 @@ public final class TxMinimapHud {
         if (team == null)
             return DEFAULT_OUTLINE;
 
-        return team.getColor()
-            .map(color -> 0xFF000000 | color.rgb())
-            .orElse(DEFAULT_OUTLINE);
+        Optional<TeamColor> color = team.getColor();
+
+        if (color.isEmpty())
+            return DEFAULT_OUTLINE;
+
+        return 0xFF000000 | color.get().rgb();
     }
 
     private static void drawCrosshair(MinimapRenderState minimap, int centerX, int centerY) {
@@ -213,7 +246,12 @@ public final class TxMinimapHud {
         minimap.blit(x, y, HEAD_SIZE, MinimapHeads.hatU(slot), MinimapHeads.headV(slot));
     }
 
-    private record Blip(AbstractClientPlayer player, float forward, float right, double distance) {
+    private static final class Blip {
+
+        private AbstractClientPlayer player;
+        private float                forward;
+        private float                right;
+        private double               distance;
     }
 
     private record MapRect(int left, int top, int right, int bottom, int centerX, int centerY, int headMinX, int headMaxX, int headMinY, int headMaxY, double plotRadiusPx) {

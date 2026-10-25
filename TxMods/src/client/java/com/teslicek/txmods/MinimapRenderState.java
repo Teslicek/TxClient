@@ -17,18 +17,24 @@ final class MinimapRenderState implements GuiElementRenderState {
     private static final int UV_VALUES   = 4;
     private static final int WHITE       = 0xFFFFFFFF;
 
-    private final Matrix3x2fc     pose;
-    private final Vector2f        corner = new Vector2f();
-    private final ScreenRectangle bounds;
-    private int[]                 rects;
-    private float[]               uvs;
-    private int                   quads;
+    private final Matrix3x2f pose   = new Matrix3x2f();
+    private final Vector2f   corner = new Vector2f();
+    private ScreenRectangle  bounds;
+    private int[]            rects  = new int[0];
+    private float[]          uvs    = new float[0];
+    private int              quads;
 
-    MinimapRenderState(Matrix3x2fc pose, ScreenRectangle area, int expectedQuads) {
-        this.pose   = new Matrix3x2f(pose);
+    MinimapRenderState begin(Matrix3x2fc pose, ScreenRectangle area, int expectedQuads) {
+        this.pose.set(pose);
         this.bounds = area.transformMaxBounds(this.pose);
-        this.rects  = new int[expectedQuads * RECT_VALUES];
-        this.uvs    = new float[expectedQuads * UV_VALUES];
+        this.quads  = 0;
+
+        if (this.rects.length < expectedQuads * RECT_VALUES) {
+            this.rects = new int[expectedQuads * RECT_VALUES];
+            this.uvs   = new float[expectedQuads * UV_VALUES];
+        }
+
+        return this;
     }
 
     void fill(int x0, int y0, int x1, int y1, int color) {
