@@ -1,17 +1,18 @@
 package com.teslicek.txmods;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.mixin.GuiGraphicsExtractorAccessor;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -34,7 +35,8 @@ public final class TxMinimapHud {
     private static final float SCALE_LERP         = 0.14F;
     private static final double TIER_STICKY       = 3.0;
     private static final int   DEFAULT_OUTLINE    = 0xFFFFFFFF;
-    private static final int   SKIN_TEX           = 64;
+    private static final int   FRAME_QUADS        = 7;
+    private static final int   HEAD_QUADS         = 6;
 
     private static final Comparator<Blip> BY_DISTANCE = Comparator.comparingDouble(Blip::distance);
 
@@ -45,6 +47,7 @@ public final class TxMinimapHud {
     public static void register() {
         toggleKey = TxModsClient.key("key.txmods.minimap", InputConstants.KEY_M);
         ClientTickEvents.END_CLIENT_TICK.register(TxMinimapHud::onEndClientTick);
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> MinimapHeads.create());
     }
 
     public static int effectsColumnStartY(Minecraft mc) {
@@ -81,8 +84,12 @@ public final class TxMinimapHud {
 
         double pxPerBlock = map.plotRadiusPx / displayedScaleRadius;
 
-        graphics.fill(map.left, map.top, map.right, map.bottom, MAP_BACKGROUND);
-        graphics.outline(map.left, map.top, MAP_SIZE, MAP_SIZE, MAP_BORDER);
+        MinimapRenderState minimap = new MinimapRenderState(graphics.pose(), new ScreenRectangle(map.left, map.top, MAP_SIZE, MAP_SIZE), FRAME_QUADS + blips.size() * HEAD_QUADS);
+
+        requireUnclipped(graphics, minimap.bounds());
+        MinimapHeads.reserve(blips.size());
+        minimap.fill(map.left, map.top, map.right, map.bottom, MAP_BACKGROUND);
+        minimap.outline(map.left, map.top, MAP_SIZE, MAP_SIZE, MAP_BORDER);
 
         Scoreboard scoreboard = level.getScoreboard();
 
@@ -90,10 +97,19 @@ public final class TxMinimapHud {
             int x = map.centerX + Math.round(blip.right * (float) pxPerBlock) - HEAD_SIZE / 2;
             int y = map.centerY - Math.round(blip.forward * (float) pxPerBlock) - HEAD_SIZE / 2;
 
-            drawPlayerHead(graphics, blip.player.getSkin(), map.clampX(x), map.clampY(y), outlineColor(scoreboard, blip.player));
+            drawPlayerHead(minimap, blip.player.getSkin(), map.clampX(x), map.clampY(y), outlineColor(scoreboard, blip.player));
         }
 
-        drawCrosshair(graphics, map.centerX, map.centerY);
+        drawCrosshair(minimap, map.centerX, map.centerY);
+        ((GuiGraphicsExtractorAccessor) graphics).txmods$getGuiRenderState().addGuiElement(minimap);
+    }
+
+    private static void requireUnclipped(GuiGraphicsExtractor graphics, ScreenRectangle bounds) {
+        int right  = bounds.right() - 1;
+        int bottom = bounds.bottom() - 1;
+
+        if (!graphics.containsPointInScissor(bounds.left(), bounds.top()) || !graphics.containsPointInScissor(right, bounds.top()) || !graphics.containsPointInScissor(bounds.left(), bottom) || !graphics.containsPointInScissor(right, bottom))
+            throw new IllegalStateException("A scissor area clips the minimap at " + bounds);
     }
 
     private static boolean canShow(Minecraft mc) {
@@ -183,22 +199,18 @@ public final class TxMinimapHud {
             .orElse(DEFAULT_OUTLINE);
     }
 
-    private static void drawCrosshair(GuiGraphicsExtractor graphics, int centerX, int centerY) {
-        graphics.fill(centerX - CROSSHAIR_ARM, centerY, centerX + CROSSHAIR_ARM + 1, centerY + 1, MAP_BORDER);
-        graphics.fill(centerX, centerY - CROSSHAIR_ARM, centerX + 1, centerY + CROSSHAIR_ARM + 1, MAP_BORDER);
+    private static void drawCrosshair(MinimapRenderState minimap, int centerX, int centerY) {
+        minimap.fill(centerX - CROSSHAIR_ARM, centerY, centerX + CROSSHAIR_ARM + 1, centerY + 1, MAP_BORDER);
+        minimap.fill(centerX, centerY - CROSSHAIR_ARM, centerX + 1, centerY + CROSSHAIR_ARM + 1, MAP_BORDER);
     }
 
-    private static void drawPlayerHead(GuiGraphicsExtractor graphics, PlayerSkin skin, int x, int y, int outlineColor) {
-        graphics.outline(x - 1, y - 1, HEAD_SIZE + 2, HEAD_SIZE + 2, outlineColor);
+    private static void drawPlayerHead(MinimapRenderState minimap, PlayerSkin skin, int x, int y, int outlineColor) {
+        minimap.outline(x - 1, y - 1, HEAD_SIZE + 2, HEAD_SIZE + 2, outlineColor);
 
-        Identifier texture = skin.body().texturePath();
+        int slot = MinimapHeads.slot(skin.body().texturePath());
 
-        blitFace(graphics, texture, x, y, 8.0F, 8.0F);
-        blitFace(graphics, texture, x, y, 40.0F, 8.0F);
-    }
-
-    private static void blitFace(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, float u, float v) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, HEAD_SIZE, HEAD_SIZE, SKIN_TEX, SKIN_TEX);
+        minimap.blit(x, y, HEAD_SIZE, MinimapHeads.faceU(slot), MinimapHeads.headV(slot));
+        minimap.blit(x, y, HEAD_SIZE, MinimapHeads.hatU(slot), MinimapHeads.headV(slot));
     }
 
     private record Blip(AbstractClientPlayer player, float forward, float right, double distance) {
