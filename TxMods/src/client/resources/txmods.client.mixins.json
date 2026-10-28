@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "GuiHudMixin",
+    "FontManagerEffectsHudMixin",
     "DebugRendererMixin",
     "ScreenMeleeWeaponTooltipMixin",
     "PauseScreenClassicMenuMixin",

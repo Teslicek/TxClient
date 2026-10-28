@@ -38,6 +38,8 @@ public final class TxEffectsHud {
     private static final Map<Holder<MobEffect>, EffectVisuals> VISUALS                = new IdentityHashMap<>();
     private static final Comparator<MobEffectInstance>         BY_REGISTERED_NAME     = Comparator.comparing(inst -> visuals(inst.getEffect()).registeredName());
 
+    private static int fontGeneration;
+
     private TxEffectsHud() {
     }
 
@@ -63,18 +65,22 @@ public final class TxEffectsHud {
 
         int y = EFFECTS_MARGIN + TxMinimapHud.effectsColumnStartY(mc);
 
+        Language language = Language.getInstance();
+
         for (MobEffectInstance inst : list) {
-            EffectVisuals         visuals  = visuals(inst.getEffect());
-            FormattedCharSequence name     = fit(font, nameLine(visuals.name(), inst.getAmplifier()), textRoom);
-            FormattedCharSequence duration = fit(font, MobEffectUtil.formatDuration(inst, 1.0F, tickRate), textRoom);
-            int                   textW    = Math.max(font.width(name), font.width(duration));
-            int                   rowW     = TEXT_X + textW + TEXT_RIGHT_PADDING;
-            int                   x0       = TxMinimapHud.effectsRowLeft(sw, rowW, mc);
-            Identifier            bg       = inst.isAmbient() ? EFFECT_BG_AMBIENT : EFFECT_BG;
+            EffectVisuals visuals = visuals(inst.getEffect());
+            EffectText    text    = visuals.text();
+
+            text.prepare(font, language, textRoom, visuals.name(), inst.getAmplifier(), MobEffectUtil.formatDuration(inst, 1.0F, tickRate));
+
+            int        textW = Math.max(text.nameWidth, text.durationWidth);
+            int        rowW  = TEXT_X + textW + TEXT_RIGHT_PADDING;
+            int        x0    = TxMinimapHud.effectsRowLeft(sw, rowW, mc);
+            Identifier bg    = inst.isAmbient() ? EFFECT_BG_AMBIENT : EFFECT_BG;
 
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, bg, x0, y, rowW, ROW_HEIGHT);
-            graphics.text(font, name, x0 + TEXT_X, y + TEXT_Y_NAME, 0xFFFFFFFF, true);
-            graphics.text(font, duration, x0 + TEXT_X, y + TEXT_Y_NAME + font.lineHeight + TEXT_GAP, 0xFFC6C6C6, true);
+            graphics.text(font, text.name, x0 + TEXT_X, y + TEXT_Y_NAME, 0xFFFFFFFF, true);
+            graphics.text(font, text.duration, x0 + TEXT_X, y + TEXT_Y_NAME + font.lineHeight + TEXT_GAP, 0xFFC6C6C6, true);
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, visuals.sprite(), x0 + 7, y + 7, 18, 18);
 
             y += ROW_VERTICAL_STEP;
@@ -85,8 +91,12 @@ public final class TxEffectsHud {
         return VISUALS.computeIfAbsent(effect, TxEffectsHud::createVisuals);
     }
 
+    public static void fontsChanged() {
+        fontGeneration ++;
+    }
+
     private static EffectVisuals createVisuals(Holder<MobEffect> effect) {
-        return new EffectVisuals(effect.getRegisteredName(), effect.value().getDisplayName(), Hud.getMobEffectSprite(effect));
+        return new EffectVisuals(effect.getRegisteredName(), effect.value().getDisplayName(), Hud.getMobEffectSprite(effect), new EffectText());
     }
 
     private static Component nameLine(Component displayName, int amp) {
@@ -105,10 +115,47 @@ public final class TxEffectsHud {
         return labels;
     }
 
-    private static FormattedCharSequence fit(Font font, Component text, int width) {
-        return Language.getInstance().getVisualOrder(font.substrByWidth(text, width));
+    private static FormattedCharSequence fit(Font font, Language language, Component text, int width) {
+        return language.getVisualOrder(font.substrByWidth(text, width));
     }
 
-    private record EffectVisuals(String registeredName, Component name, Identifier sprite) {
+    private record EffectVisuals(String registeredName, Component name, Identifier sprite, EffectText text) {
+    }
+
+    private static final class EffectText {
+
+        private Font                  font;
+        private Language              language;
+        private int                   room;
+        private int                   generation;
+        private int                   amplifier;
+        private Component             durationSource;
+        private FormattedCharSequence name;
+        private int                   nameWidth;
+        private FormattedCharSequence duration;
+        private int                   durationWidth;
+
+        private void prepare(Font font, Language language, int room, Component displayName, int amplifier, Component durationSource) {
+            boolean layoutChanged = this.font != font || this.language != language || this.room != room || this.generation != fontGeneration;
+
+            if (layoutChanged) {
+                this.font       = font;
+                this.language   = language;
+                this.room       = room;
+                this.generation = fontGeneration;
+            }
+
+            if (layoutChanged || this.name == null || this.amplifier != amplifier) {
+                this.name      = fit(font, language, nameLine(displayName, amplifier), room);
+                this.nameWidth = font.width(this.name);
+                this.amplifier = amplifier;
+            }
+
+            if (layoutChanged || !durationSource.equals(this.durationSource)) {
+                this.duration       = fit(font, language, durationSource, room);
+                this.durationWidth  = font.width(this.duration);
+                this.durationSource = durationSource;
+            }
+        }
     }
 }
