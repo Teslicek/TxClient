@@ -16,6 +16,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -34,6 +35,8 @@ public final class TxEffectsHud {
     private static final int                                   TEXT_GAP               = 2;
     private static final int                                   TEXT_RIGHT_PADDING     = 10;
     private static final int                                   MAX_NUMBERED_AMPLIFIER = 9;
+    private static final float                                 DURATION_SCALE         = 1.0F;
+    private static final long                                  INFINITE_DURATION      = Long.MIN_VALUE;
     private static final Component[]                           LEVEL_LABELS           = levelLabels();
     private static final Map<Holder<MobEffect>, EffectVisuals> VISUALS                = new IdentityHashMap<>();
     private static final Comparator<MobEffectInstance>         BY_REGISTERED_NAME     = Comparator.comparing(inst -> visuals(inst.getEffect()).registeredName());
@@ -71,7 +74,7 @@ public final class TxEffectsHud {
             EffectVisuals visuals = visuals(inst.getEffect());
             EffectText    text    = visuals.text();
 
-            text.prepare(font, language, textRoom, visuals.name(), inst.getAmplifier(), MobEffectUtil.formatDuration(inst, 1.0F, tickRate));
+            text.prepare(font, language, textRoom, visuals.name(), inst, tickRate);
 
             int        textW = Math.max(text.nameWidth, text.durationWidth);
             int        rowW  = TEXT_X + textW + TEXT_RIGHT_PADDING;
@@ -129,13 +132,13 @@ public final class TxEffectsHud {
         private int                   room;
         private int                   generation;
         private int                   amplifier;
-        private Component             durationSource;
+        private long                  durationKey;
         private FormattedCharSequence name;
         private int                   nameWidth;
         private FormattedCharSequence duration;
         private int                   durationWidth;
 
-        private void prepare(Font font, Language language, int room, Component displayName, int amplifier, Component durationSource) {
+        private void prepare(Font font, Language language, int room, Component displayName, MobEffectInstance effect, float tickRate) {
             boolean layoutChanged = this.font != font || this.language != language || this.room != room || this.generation != fontGeneration;
 
             if (layoutChanged) {
@@ -145,17 +148,27 @@ public final class TxEffectsHud {
                 this.generation = fontGeneration;
             }
 
+            int  amplifier   = effect.getAmplifier();
+            long durationKey = durationKey(effect, tickRate);
+
             if (layoutChanged || this.name == null || this.amplifier != amplifier) {
                 this.name      = fit(font, language, nameLine(displayName, amplifier), room);
                 this.nameWidth = font.width(this.name);
                 this.amplifier = amplifier;
             }
 
-            if (layoutChanged || !durationSource.equals(this.durationSource)) {
-                this.duration       = fit(font, language, durationSource, room);
-                this.durationWidth  = font.width(this.duration);
-                this.durationSource = durationSource;
+            if (layoutChanged || this.duration == null || this.durationKey != durationKey) {
+                this.duration      = fit(font, language, MobEffectUtil.formatDuration(effect, DURATION_SCALE, tickRate), room);
+                this.durationWidth = font.width(this.duration);
+                this.durationKey   = durationKey;
             }
+        }
+
+        private static long durationKey(MobEffectInstance effect, float tickRate) {
+            if (effect.isInfiniteDuration())
+                return INFINITE_DURATION;
+
+            return Mth.floor(Mth.floor(effect.getDuration() * DURATION_SCALE) / tickRate);
         }
     }
 }
