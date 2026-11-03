@@ -3,6 +3,7 @@ package com.teslicek.txmods;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.teslicek.txmods.account.LauncherAccounts;
@@ -16,6 +17,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
@@ -30,6 +32,8 @@ public final class TxModsConfig {
     private static final Gson GSON      = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH      = FabricLoader.getInstance().getConfigDir().resolve("txmods.json");
     private static final Path TEMPORARY = PATH.resolveSibling("txmods.json.tmp");
+
+    private static final List<String> RETIRED_TWEAKS = List.of("FORCE_VULKAN");
 
     private static Data    data   = new Data();
     private static boolean loaded = false;
@@ -58,6 +62,7 @@ public final class TxModsConfig {
                 throw new IllegalStateException("TxMods config " + PATH + " does not hold a JSON object; delete it to start from defaults. Contents: " + printable(text));
 
             rejectNulls(tree, PATH.getFileName().toString());
+            dropRetiredTweaks(tree.getAsJsonObject());
             data = GSON.fromJson(tree, Data.class);
         }
         catch (JsonParseException error) {
@@ -190,6 +195,19 @@ public final class TxModsConfig {
             complete.put(tweak, data.tweaks.getOrDefault(tweak, true));
 
         data.tweaks = complete;
+    }
+
+    private static void dropRetiredTweaks(JsonObject root) {
+        JsonElement tweaks = root.get("tweaks");
+
+        if (tweaks == null)
+            return;
+
+        if (!tweaks.isJsonObject())
+            throw new IllegalStateException("TxMods config " + PATH + " holds tweaks that are not a JSON object: " + tweaks);
+
+        for (String retired : RETIRED_TWEAKS)
+            tweaks.getAsJsonObject().remove(retired);
     }
 
     private static void rejectNulls(JsonElement element, String path) {

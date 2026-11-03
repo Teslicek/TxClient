@@ -27,7 +27,6 @@ public enum Tweak {
     CLASSIC_PAUSE_MENU,
     PUBLIC_SERVER_LIST,
     ACCOUNT_SWITCHER,
-    FORCE_VULKAN,
     FREE_CURSOR,
     AUTO_GG,
     ANTI_AFK;
