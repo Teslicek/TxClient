@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,29 +18,106 @@ public final class LauncherAccounts {
 
     public static final String FILE_NAME = "accounts.json";
 
-    private static final String MICROSOFT            = "microsoft";
-    private static final String OFFLINE              = "offline";
-    private static final String MICROSOFT_TYPE       = "MSA";
-    private static final Gson   GSON                 = new Gson();
-    private static final int    UNDASHED_UUID_LENGTH = 32;
-    private static final int    PARENT_LEVELS        = 4;
+    private static final List<String> LAUNCHERS = List.of("TxLauncher", "PrismLauncher");
+
+    private static final String TXLAUNCHER_HOME = "LAUNCHER_HOME";
+
+    private static final String TXLAUNCHER_MICROSOFT = "microsoft";
+
+    private static final String TXLAUNCHER_OFFLINE = "offline";
+
+    private static final String MICROSOFT_TYPE = "MSA";
+
+    private static final Gson GSON = new Gson();
+
+    private static final int UNDASHED_UUID_LENGTH = 32;
 
     private LauncherAccounts() {
     }
 
-    public static Path locate(Path gameDirectory) {
-        Path directory = gameDirectory.toAbsolutePath().normalize();
+    public static Path locate(Path configuredDirectory, Path gameDirectory) {
+        if (configuredDirectory != null) {
+            Path configured = configuredDirectory.resolve(FILE_NAME);
 
-        for (int level = 0; level < PARENT_LEVELS && directory.getParent() != null; level ++) {
-            directory = directory.getParent();
+            if (Files.isRegularFile(configured))
+                return configured;
+        }
 
-            Path file = directory.resolve(FILE_NAME);
+        Path nearby = findNearGameDir(gameDirectory);
+
+        if (nearby != null)
+            return nearby;
+
+        for (Path root : standardRoots()) {
+            Path file = root.resolve(FILE_NAME);
 
             if (Files.isRegularFile(file))
                 return file;
         }
 
-        throw new IllegalStateException("TxLauncher accounts.json not found within " + PARENT_LEVELS + " folders above " + gameDirectory);
+        throw new IllegalStateException(
+            "Launcher accounts.json not found (configured=" + configuredDirectory + ", gameDir=" + gameDirectory + ")"
+        );
+    }
+
+    private static Path findNearGameDir(Path gameDirectory) {
+        Path dir = gameDirectory.toAbsolutePath().normalize();
+
+        for (int i = 0; i < 4; i++) {
+            dir = dir.getParent();
+
+            if (dir == null)
+                return null;
+
+            Path file = dir.resolve(FILE_NAME);
+
+            if (Files.isRegularFile(file))
+                return file;
+        }
+
+        return null;
+    }
+
+    private static List<Path> standardRoots() {
+        List<Path> roots = new ArrayList<>();
+        String txHome = System.getenv(TXLAUNCHER_HOME);
+
+        if (txHome != null && !txHome.isBlank())
+            roots.add(Path.of(txHome));
+
+        for (Path dataDir : dataDirs()) {
+            for (String launcher : LAUNCHERS) {
+                roots.add(dataDir.resolve(launcher));
+            }
+        }
+
+        return roots;
+    }
+
+    private static List<Path> dataDirs() {
+        String home = System.getProperty("user.home");
+        String os   = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        List<Path> dirs = new ArrayList<>(2);
+
+        if (os.contains("win")) {
+            String appData = System.getenv("APPDATA");
+
+            if (appData != null && !appData.isBlank())
+                dirs.add(Path.of(appData));
+        }
+        else if (os.contains("mac")) {
+            dirs.add(Path.of(home, "Library", "Application Support"));
+        }
+        else {
+            String xdg = System.getenv("XDG_DATA_HOME");
+
+            if (xdg != null && !xdg.isBlank())
+                dirs.add(Path.of(xdg));
+
+            dirs.add(Path.of(home, ".local", "share"));
+        }
+
+        return dirs;
     }
 
     public static List<LauncherAccount> read(Path file) {
@@ -67,16 +145,13 @@ public final class LauncherAccounts {
             if (raw == null)
                 throw new IllegalStateException(where + " is null");
 
-            accounts.add(fromTxLauncher(raw, where));
+            accounts.add(raw.kind != null ? fromTxLauncher(raw, where) : fromPrism(raw, where));
         }
 
         return List.copyOf(accounts);
     }
 
     private static LauncherAccount fromTxLauncher(RawAccount raw, String where) {
-        if (raw.kind == null)
-            throw new IllegalStateException(where + " is not a TxLauncher account");
-
         if (raw.name == null || raw.name.isBlank())
             throw new IllegalStateException(where + " has no name");
 
@@ -86,7 +161,7 @@ public final class LauncherAccounts {
         UUID id = parseProfileId(raw.uuid, where);
 
         return switch (raw.kind.type == null ? "" : raw.kind.type) {
-            case MICROSOFT -> {
+            case TXLAUNCHER_MICROSOFT -> {
                 if (raw.kind.accessToken == null || raw.kind.accessToken.isBlank())
                     throw new IllegalStateException(where + " (" + raw.name + ") has no session token");
 
@@ -103,7 +178,7 @@ public final class LauncherAccounts {
                     Optional.of(Instant.ofEpochSecond(raw.kind.expiresAt))
                 );
             }
-            case OFFLINE -> new LauncherAccount(
+            case TXLAUNCHER_OFFLINE -> new LauncherAccount(
                 raw.name,
                 id,
                 LauncherAccount.OFFLINE_TYPE,
@@ -115,6 +190,30 @@ public final class LauncherAccounts {
             default -> throw new IllegalStateException(
                 where + " (" + raw.name + ") has an unknown account type: " + raw.kind.type);
         };
+    }
+
+    private static LauncherAccount fromPrism(RawAccount raw, String where) {
+        if (raw.type == null || raw.type.isBlank())
+            throw new IllegalStateException(where + " has no type");
+
+        if (raw.profile == null || raw.profile.name == null || raw.profile.name.isBlank())
+            throw new IllegalStateException(where + " has no profile name");
+
+        if (raw.profile.id == null || raw.profile.id.isBlank())
+            throw new IllegalStateException(where + " has no profile id");
+
+        if (raw.ygg == null || raw.ygg.token == null || raw.ygg.token.isBlank())
+            throw new IllegalStateException(where + " (" + raw.profile.name + ") has no session token");
+
+        return new LauncherAccount(
+            raw.profile.name,
+            parseProfileId(raw.profile.id, where),
+            raw.type,
+            raw.ygg.token,
+            Optional.ofNullable(raw.xrpMain == null || raw.xrpMain.extra == null ? null : raw.xrpMain.extra.xid),
+            Optional.ofNullable(raw.msaClientId),
+            Optional.ofNullable(raw.ygg.exp).map(Instant::ofEpochSecond)
+        );
     }
 
     private static UUID parseProfileId(String id, String where) {
@@ -135,9 +234,19 @@ public final class LauncherAccounts {
     }
 
     private static final class RawAccount {
-        private String    uuid;
-        private String    name;
-        private RawTxKind kind;
+        private String     uuid;
+        private String     name;
+        private RawTxKind  kind;
+
+        private String     type;
+        private RawProfile profile;
+        private RawYgg     ygg;
+
+        @SerializedName("msa-client-id")
+        private String msaClientId;
+
+        @SerializedName("xrp-main")
+        private RawXboxToken xrpMain;
     }
 
     private static final class RawTxKind {
@@ -148,5 +257,23 @@ public final class LauncherAccounts {
 
         @SerializedName("expires_at")
         private Long expiresAt;
+    }
+
+    private static final class RawProfile {
+        private String id;
+        private String name;
+    }
+
+    private static final class RawYgg {
+        private String token;
+        private Long   exp;
+    }
+
+    private static final class RawXboxToken {
+        private RawXboxExtra extra;
+    }
+
+    private static final class RawXboxExtra {
+        private String xid;
     }
 }
