@@ -217,7 +217,7 @@ public final class ModsScreen extends Screen {
 
     @Override
     public void onFilesDrop(List<Path> paths) {
-        Path       modsDirectory = FabricLoader.getInstance().getGameDir().resolve("mods");
+        Path       modsDirectory = modsFolder();
         List<Path> mods          = paths.stream().filter(ModsScreen::isValidMod).toList();
 
         if (mods.isEmpty())

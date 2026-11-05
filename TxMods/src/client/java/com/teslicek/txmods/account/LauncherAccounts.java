@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -85,39 +84,19 @@ public final class LauncherAccounts {
         if (txHome != null && !txHome.isBlank())
             roots.add(Path.of(txHome));
 
-        for (Path dataDir : dataDirs()) {
-            for (String launcher : LAUNCHERS) {
-                roots.add(dataDir.resolve(launcher));
-            }
-        }
+        for (String launcher : LAUNCHERS)
+            roots.add(appData().resolve(launcher));
 
         return roots;
     }
 
-    private static List<Path> dataDirs() {
-        String home = System.getProperty("user.home");
-        String os   = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        List<Path> dirs = new ArrayList<>(2);
+    private static Path appData() {
+        String appData = System.getenv("APPDATA");
 
-        if (os.contains("win")) {
-            String appData = System.getenv("APPDATA");
+        if (appData == null || appData.isBlank())
+            throw new IllegalStateException("Windows did not set APPDATA");
 
-            if (appData != null && !appData.isBlank())
-                dirs.add(Path.of(appData));
-        }
-        else if (os.contains("mac")) {
-            dirs.add(Path.of(home, "Library", "Application Support"));
-        }
-        else {
-            String xdg = System.getenv("XDG_DATA_HOME");
-
-            if (xdg != null && !xdg.isBlank())
-                dirs.add(Path.of(xdg));
-
-            dirs.add(Path.of(home, ".local", "share"));
-        }
-
-        return dirs;
+        return Path.of(appData);
     }
 
     public static List<LauncherAccount> read(Path file) {

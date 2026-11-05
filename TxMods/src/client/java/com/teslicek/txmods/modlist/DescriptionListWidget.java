@@ -95,18 +95,12 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
         if (!description.getString().isEmpty())
             this.addLines(description, wrapWidth, 0);
 
-        Map<String, String> links  = mod.links();
-        String              source = mod.source();
+        String source = mod.source();
 
-        if (!links.isEmpty() || source != null) {
+        if (source != null) {
             this.addEmpty();
             this.addLines(LINKS_TEXT, wrapWidth, 0);
-
-            if (source != null)
-                this.addLinkLines(SOURCE_TEXT, source, wrapWidth - 16);
-
-            for (Map.Entry<String, String> link : links.entrySet())
-                this.addLinkLines(Component.translatable(link.getKey()).withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.UNDERLINE), link.getValue(), wrapWidth - 16);
+            this.addLinkLines(SOURCE_TEXT, source, wrapWidth - 16);
         }
 
         Set<String> licenses = mod.licenses();

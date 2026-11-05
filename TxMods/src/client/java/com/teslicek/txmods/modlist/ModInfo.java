@@ -3,7 +3,6 @@ package com.teslicek.txmods.modlist;
 import com.mojang.logging.LogUtils;
 import java.util.Collection;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -32,33 +31,20 @@ public final class ModInfo {
     private static final Logger       LOGGER           = LogUtils.getLogger();
     private static final List<String> VERSION_PREFIXES = List.of("version", "ver", "v");
 
-    private final ModContainer        container;
-    private final ModMetadata         metadata;
-    private final Set<ModBadge>       badges = EnumSet.noneOf(ModBadge.class);
-    private final Map<String, String> links  = new HashMap<>();
-    private @Nullable String          parent;
+    private final ModContainer     container;
+    private final ModMetadata      metadata;
+    private final Set<ModBadge>    badges = EnumSet.noneOf(ModBadge.class);
+    private final @Nullable String parent;
 
     ModInfo(ModContainer container) {
         this.container = container;
         this.metadata  = container.getMetadata();
 
-        String      id      = this.metadata.getId();
-        CustomValue modMenu = this.metadata.getCustomValue("modmenu");
-
-        if (modMenu != null && modMenu.getType() == CustomValue.CvType.OBJECT)
-            this.readModMenuData(modMenu.getAsObject(), id);
-
+        String  id        = this.metadata.getId();
         boolean generated = this.metadata.containsCustomValue("fabric-loom:generated") && this.metadata.getCustomValue("fabric-loom:generated").getAsBoolean();
 
-        if (generated && this.parent == null && container.getContainingMod().isPresent())
-            this.parent = container.getContainingMod().get().getMetadata().getId();
-
-        if (id.startsWith("fabric") && this.metadata.containsCustomValue("fabric-api:module-lifecycle")) {
-            if (this.parent == null)
-                this.parent = "fabric-api";
-
-            this.badges.add(ModBadge.LIBRARY);
-        }
+        this.parent = generated ? container.getContainingMod().map(containing -> containing.getMetadata().getId()).orElse(null) : null;
+        this.readDeclaredBadges(id);
 
         if (id.startsWith("fabric") && isFabricLibrary(this.metadata))
             this.badges.add(ModBadge.LIBRARY);
@@ -68,12 +54,6 @@ public final class ModInfo {
 
         if (generated || "java".equals(id))
             this.badges.add(ModBadge.LIBRARY);
-
-        if (this.metadata.containsCustomValue("fabric-api:module-lifecycle") && "deprecated".equals(this.metadata.getCustomValue("fabric-api:module-lifecycle").getAsString()))
-            this.badges.add(ModBadge.DEPRECATED);
-
-        if (this.metadata.containsCustomValue("patchwork:patcherMeta"))
-            this.badges.add(ModBadge.PATCHWORK_FORGE);
 
         if ("minecraft".equals(id))
             this.badges.add(ModBadge.MINECRAFT);
@@ -208,10 +188,6 @@ public final class ModInfo {
         return new HashSet<>(this.metadata.getLicense());
     }
 
-    public Map<String, String> links() {
-        return this.links;
-    }
-
     public boolean hasConfigScreen() {
         return "minecraft".equals(this.id());
     }
@@ -227,58 +203,26 @@ public final class ModInfo {
         return this.metadata.getIconPath(size);
     }
 
-    private void readModMenuData(CustomValue.CvObject modMenu, String id) {
-        CustomValue parent = modMenu.get("parent");
+    private void readDeclaredBadges(String id) {
+        CustomValue modMenu = this.metadata.getCustomValue("modmenu");
 
-        if (parent != null && parent.getType() == CustomValue.CvType.STRING)
-            this.parent = parent.getAsString();
-
-        if (parent != null && parent.getType() == CustomValue.CvType.OBJECT)
-            this.parent = parentObjectId(parent.getAsObject(), id);
-
-        CustomValue badges = modMenu.get("badges");
-
-        if (badges != null) {
-            for (CustomValue badge : badges.getAsArray())
-                this.addBadge(badge.getAsString(), id);
-        }
-
-        CustomValue links = modMenu.get("links");
-
-        if (links != null) {
-            for (Map.Entry<String, CustomValue> link : links.getAsObject())
-                this.links.put(link.getKey(), link.getValue().getAsString());
-        }
-    }
-
-    private void addBadge(String key, String id) {
-        ModBadge badge = ModBadge.fromKey(key);
-
-        if (badge == null) {
-            LOGGER.warn("Skipping unknown badge key '{}' specified by mod '{}'", key, id);
-
+        if (modMenu == null || modMenu.getType() != CustomValue.CvType.OBJECT)
             return;
+
+        CustomValue badges = modMenu.getAsObject().get("badges");
+
+        if (badges == null)
+            return;
+
+        for (CustomValue badge : badges.getAsArray()) {
+            if (!"library".equals(badge.getAsString())) {
+                LOGGER.warn("Skipping unknown badge key '{}' specified by mod '{}'", badge.getAsString(), id);
+
+                continue;
+            }
+
+            this.badges.add(ModBadge.LIBRARY);
         }
-
-        this.badges.add(badge);
-    }
-
-    private static @Nullable String parentObjectId(CustomValue.CvObject parent, String id) {
-        CustomValue parentId = parent.get("id");
-
-        if (parentId == null) {
-            LOGGER.error("Mod {} declares a parent object without an id", id);
-
-            return null;
-        }
-
-        if (parentId.getAsString().equals(id)) {
-            LOGGER.error("Mod {} declares itself as its own parent", id);
-
-            return null;
-        }
-
-        return parentId.getAsString();
     }
 
     private static boolean isFabricLibrary(ModMetadata metadata) {

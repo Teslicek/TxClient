@@ -1,6 +1,5 @@
 package com.teslicek.txmods.modlist;
 
-import com.mojang.logging.LogUtils;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -12,11 +11,8 @@ import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
 
 public final class ModCatalog {
-
-    private static final Logger LOGGER = LogUtils.getLogger();
 
     private static @Nullable ModCatalog instance;
 
@@ -78,23 +74,13 @@ public final class ModCatalog {
     }
 
     private @Nullable ModInfo topAncestor(ModInfo mod) {
-        String      parentId = mod.parent();
-        ModInfo     ancestor = null;
-        Set<String> visited  = new HashSet<>();
+        ModInfo ancestor = null;
 
-        while (parentId != null) {
+        for (String parentId = mod.parent(); parentId != null; parentId = ancestor.parent()) {
             ancestor = this.mods.get(parentId);
 
             if (ancestor == null)
-                return null;
-
-            parentId = ancestor.parent();
-
-            if (parentId != null && !visited.add(parentId)) {
-                LOGGER.warn("Mods contain each other as parents: {}", visited);
-
-                return null;
-            }
+                throw new IllegalStateException("Mod " + mod.id() + " is nested in " + parentId + ", which is not loaded");
         }
 
         return ancestor;

@@ -127,12 +127,10 @@ final class ModListWidget extends ObjectSelectionList<ModListEntry> {
             if (!this.screen.isExpanded(mod))
                 continue;
 
-            List<ModInfo> visible = this.search(query, children);
+            List<ModInfo> visible = this.search(query, children).stream().filter(child -> !libraries.hides(child)).toList();
 
-            for (ModInfo child : visible) {
-                if (!libraries.hides(child))
-                    this.addEntry(new ChildEntry(child, parent, this, visible.indexOf(child) == visible.size() - 1));
-            }
+            for (int index = 0; index < visible.size(); index ++)
+                this.addEntry(new ChildEntry(visible.get(index), parent, this, index == visible.size() - 1));
         }
 
         this.placeEntries();
@@ -304,7 +302,7 @@ final class ModListWidget extends ObjectSelectionList<ModListEntry> {
         if (contains(mod.description(), query) || contains(mod.summary(), query) || mod.authors().stream().anyMatch(author -> contains(author, query)))
             return 1;
 
-        if (termMatches("modmenu.searchTerms.library", query, mod, ModBadge.LIBRARY) || termMatches("modmenu.searchTerms.patchwork", query, mod, ModBadge.PATCHWORK_FORGE) || termMatches("modmenu.searchTerms.deprecated", query, mod, ModBadge.DEPRECATED) || termMatches("modmenu.searchTerms.clientside", query, mod, ModBadge.CLIENT) || I18n.get("modmenu.searchTerms.configurable").contains(query) && mod.hasConfigScreen())
+        if (termMatches("modmenu.searchTerms.library", query, mod, ModBadge.LIBRARY) || termMatches("modmenu.searchTerms.clientside", query, mod, ModBadge.CLIENT) || I18n.get("modmenu.searchTerms.configurable").contains(query) && mod.hasConfigScreen())
             return 1;
 
         for (ModInfo child : ModCatalog.get().children(mod)) {

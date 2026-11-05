@@ -13,8 +13,6 @@ import net.minecraft.resources.Identifier;
 final class ParentEntry extends ModListEntry {
 
     private static final Identifier PARENT_TEXTURE = Identifier.fromNamespaceAndPath("txmods", "textures/gui/modlist/parent_mod.png");
-    private static final int        BADGE_OUTLINE  = -15698860;
-    private static final int        BADGE_FILL     = -16172759;
 
     private final List<ModInfo> children;
 
@@ -37,12 +35,13 @@ final class ParentEntry extends ModListEntry {
         int       badgeWidth  = Math.max(9, countWidth + 4);
         int       badgeX      = x + ICON_SIZE - badgeWidth;
         int       badgeY      = y + ICON_SIZE - badgeHeight;
+        int       outline     = ModBadge.LIBRARY.outlineColor();
 
-        graphics.fill(badgeX + 1, badgeY, badgeX + badgeWidth - 1, badgeY + 1, BADGE_OUTLINE);
-        graphics.fill(badgeX, badgeY + 1, badgeX + 1, badgeY + badgeHeight - 1, BADGE_OUTLINE);
-        graphics.fill(badgeX + badgeWidth - 1, badgeY + 1, badgeX + badgeWidth, badgeY + badgeHeight - 1, BADGE_OUTLINE);
-        graphics.fill(badgeX + 1, badgeY + 1, badgeX + badgeWidth - 1, badgeY + badgeHeight - 1, BADGE_FILL);
-        graphics.fill(badgeX + 1, badgeY + badgeHeight - 1, badgeX + badgeWidth - 1, badgeY + badgeHeight, BADGE_OUTLINE);
+        graphics.fill(badgeX + 1, badgeY, badgeX + badgeWidth - 1, badgeY + 1, outline);
+        graphics.fill(badgeX, badgeY + 1, badgeX + 1, badgeY + badgeHeight - 1, outline);
+        graphics.fill(badgeX + badgeWidth - 1, badgeY + 1, badgeX + badgeWidth, badgeY + badgeHeight - 1, outline);
+        graphics.fill(badgeX + 1, badgeY + 1, badgeX + badgeWidth - 1, badgeY + badgeHeight - 1, ModBadge.LIBRARY.fillColor());
+        graphics.fill(badgeX + 1, badgeY + badgeHeight - 1, badgeX + badgeWidth - 1, badgeY + badgeHeight, outline);
         graphics.text(font, count.getVisualOrderText(), (int) (badgeX + badgeWidth / 2.0F - countWidth / 2.0F), badgeY + 1, ModListDrawing.BADGE_TEXT, false);
 
         if (!this.isMouseOver(mouseX, mouseY))
@@ -109,9 +108,5 @@ final class ParentEntry extends ModListEntry {
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
         return Objects.equals(this.list.entryAt(mouseX, mouseY), this);
-    }
-
-    List<ModInfo> children() {
-        return this.children;
     }
 }
