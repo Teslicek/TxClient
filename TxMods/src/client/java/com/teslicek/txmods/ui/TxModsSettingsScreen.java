@@ -1,7 +1,6 @@
 package com.teslicek.txmods.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.TxFullbrightClient;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
@@ -45,10 +44,11 @@ public final class TxModsSettingsScreen extends Screen {
 
     public static void register() {
         settingsKey = TxModsClient.key("key.txmods.offhand_place_clicker", InputConstants.UNKNOWN.getValue());
-        ClientEvents.onEndTick(client -> {
-            while (settingsKey.consumeClick())
-                open(client);
-        });
+    }
+
+    public static void onEndClientTick(Minecraft client) {
+        while (settingsKey.consumeClick())
+            open(client);
     }
 
     public static void open(Minecraft client) {

@@ -1,7 +1,6 @@
 package com.teslicek.txmods.shulkerbox;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
@@ -30,13 +29,6 @@ public final class ShulkerBoxPreview {
 
     public static void register() {
         lockKey = TxModsClient.key("key.txmods.shulker_lock_tooltip", InputConstants.KEY_LCONTROL);
-
-        ClientEvents.onTooltip(data -> {
-            if (data instanceof TooltipData component)
-                return new ShulkerBoxPreviewClientTooltipComponent(component);
-
-            return null;
-        });
     }
 
     public static Optional<TooltipComponent> tooltipImage(ItemContainerContents contents) {

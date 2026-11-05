@@ -1,6 +1,5 @@
 package com.teslicek.txmods.offhandplace;
 
-import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.freecam.Freecam;
@@ -22,11 +21,7 @@ public final class OffhandPlaceClicker {
         wasActive = false;
     }
 
-    public static void register() {
-        ClientEvents.onStartTick(OffhandPlaceClicker::onStartClientTick);
-    }
-
-    private static void onStartClientTick(Minecraft client) {
+    public static void onStartClientTick(Minecraft client) {
         if (!shouldDriveClicks(client)) {
             wasActive = false;
             return;

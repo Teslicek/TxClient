@@ -29,10 +29,9 @@ public final class TxFullbrightClient {
             refillRequested = true;
 
         toggleKey = TxModsClient.key("key.txmods.fullbright", InputConstants.KEY_B);
-        ClientEvents.onEndTick(TxFullbrightClient::onEndClientTick);
     }
 
-    private static void onEndClientTick(Minecraft client) {
+    static void onEndClientTick(Minecraft client) {
         while (toggleKey.consumeClick()) {
             if (!TxModsConfig.enabled(Tweak.FULLBRIGHT))
                 continue;

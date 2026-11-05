@@ -46,8 +46,6 @@ public final class TxMinimapHud {
 
     public static void register() {
         toggleKey = TxModsClient.key("key.txmods.minimap", InputConstants.KEY_M);
-        ClientEvents.onEndTick(TxMinimapHud::onEndClientTick);
-        ClientEvents.onStarted(client -> MinimapHeads.create());
     }
 
     public static int effectsColumnStartY(Minecraft mc) {
@@ -118,7 +116,7 @@ public final class TxMinimapHud {
         return TxModsConfig.minimap() && TxModsClient.isHudVisible(mc);
     }
 
-    private static void onEndClientTick(Minecraft client) {
+    static void onEndClientTick(Minecraft client) {
         while (toggleKey.consumeClick()) {
             if (!TxModsConfig.enabled(Tweak.MINIMAP))
                 continue;

@@ -1,6 +1,5 @@
 package com.teslicek.txmods.autogg;
 
-import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import net.minecraft.client.Minecraft;
@@ -20,37 +19,24 @@ public final class CubeCraftAutoGG {
     private CubeCraftAutoGG() {
     }
 
-    public static void register() {
-        ClientEvents.onGameMessage((Component message, boolean overlay) -> {
-            if (!TxModsConfig.enabled(Tweak.AUTO_GG))
-                return;
+    public static void onGameMessage(Component message, boolean overlay) {
+        if (!TxModsConfig.enabled(Tweak.AUTO_GG) || overlay || sendAtMillis > 0)
+            return;
 
-            if (overlay)
-                return;
+        String text = message.getString();
 
-            if (sendAtMillis > 0)
-                return;
+        if (!text.contains(TRIGGER))
+            return;
 
-            String text = message.getString();
+        long now = System.currentTimeMillis();
 
-            if (text.isEmpty())
-                return;
+        if (now - lastSentAtMillis < COOLDOWN_MILLIS)
+            return;
 
-            if (!text.contains(TRIGGER))
-                return;
-
-            long now = System.currentTimeMillis();
-
-            if (now - lastSentAtMillis < COOLDOWN_MILLIS)
-                return;
-
-            sendAtMillis = now + SEND_DELAY_MS;
-        });
-
-        ClientEvents.onEndTick(CubeCraftAutoGG::onEndClientTick);
+        sendAtMillis = now + SEND_DELAY_MS;
     }
 
-    private static void onEndClientTick(Minecraft client) {
+    public static void onEndClientTick(Minecraft client) {
         if (sendAtMillis < 0)
             return;
 

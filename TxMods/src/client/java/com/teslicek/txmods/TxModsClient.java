@@ -2,11 +2,8 @@ package com.teslicek.txmods;
 
 import com.teslicek.txmods.antiafk.AntiAfk;
 import com.teslicek.txmods.blockoutline.BlockOutlines;
-import com.teslicek.txmods.autogg.CubeCraftAutoGG;
 import com.teslicek.txmods.freecam.Freecam;
-import com.teslicek.txmods.offhandplace.OffhandPlaceClicker;
 import com.teslicek.txmods.oreesp.OreESP;
-import com.teslicek.txmods.serverlist.PublicServers;
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
 import com.teslicek.txmods.ui.TxModsSettingsScreen;
 import com.teslicek.txmods.zoom.ZoomClient;
@@ -30,19 +27,11 @@ public final class TxModsClient implements ClientModInitializer {
         BlockOutlines.register();
         TxFullbrightClient.register();
         ShulkerBoxPreview.register();
-        CubeCraftAutoGG.register();
         ZoomClient.register();
         Freecam.register();
-        OffhandPlaceClicker.register();
         TxMinimapHud.register();
         AntiAfk.register();
         TxModsSettingsScreen.register();
-
-        ClientEvents.onStarted(client -> {
-            if (TxModsConfig.enabled(Tweak.PUBLIC_SERVER_LIST))
-                PublicServers.preload();
-        });
-        ClientEvents.onDisconnect(TxModsClient::onDisconnect);
     }
 
     public static KeyMapping key(String translationKey, int keyCode) {
@@ -63,12 +52,5 @@ public final class TxModsClient implements ClientModInitializer {
 
     static boolean isHudVisible(Minecraft mc) {
         return !mc.gui.hud.isHidden() && mc.player != null && mc.level != null;
-    }
-
-    private static void onDisconnect(Minecraft client) {
-        AntiAfk.onSessionEnd();
-        Freecam.onSessionEnd(client);
-        OreESP.onSessionEnd();
-        ZoomClient.onSessionEnd(client);
     }
 }

@@ -1,9 +1,18 @@
 package com.teslicek.txmods;
 
+import com.teslicek.txmods.antiafk.AntiAfk;
+import com.teslicek.txmods.autogg.CubeCraftAutoGG;
+import com.teslicek.txmods.blockoutline.BlockOutlines;
+import com.teslicek.txmods.freecam.Freecam;
+import com.teslicek.txmods.offhandplace.OffhandPlaceClicker;
+import com.teslicek.txmods.oreesp.OreESP;
+import com.teslicek.txmods.serverlist.PublicServers;
+import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
+import com.teslicek.txmods.shulkerbox.ShulkerBoxPreviewClientTooltipComponent;
+import com.teslicek.txmods.ui.TxModsSettingsScreen;
+import com.teslicek.txmods.zoom.ZoomClient;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
-import java.util.function.Function;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -13,41 +22,11 @@ import org.jspecify.annotations.Nullable;
 
 public final class ClientEvents {
 
-    private static final List<Consumer<Minecraft>>                                          START_TICK = new ArrayList<>();
-    private static final List<Consumer<Minecraft>>                                          END_TICK   = new ArrayList<>();
-    private static final List<Consumer<Minecraft>>                                          STARTED    = new ArrayList<>();
-    private static final List<Consumer<Minecraft>>                                          DISCONNECT = new ArrayList<>();
-    private static final List<GameMessageListener>                                          GAME       = new ArrayList<>();
-    private static final List<Function<TooltipComponent, @Nullable ClientTooltipComponent>> TOOLTIPS   = new ArrayList<>();
-    private static final List<KeyMapping>                                                   KEYS       = new ArrayList<>();
+    private static final List<KeyMapping> KEYS = new ArrayList<>();
 
     private static boolean keysAdded;
 
     private ClientEvents() {
-    }
-
-    public static void onStartTick(Consumer<Minecraft> listener) {
-        START_TICK.add(listener);
-    }
-
-    public static void onEndTick(Consumer<Minecraft> listener) {
-        END_TICK.add(listener);
-    }
-
-    public static void onStarted(Consumer<Minecraft> listener) {
-        STARTED.add(listener);
-    }
-
-    public static void onDisconnect(Consumer<Minecraft> listener) {
-        DISCONNECT.add(listener);
-    }
-
-    public static void onGameMessage(GameMessageListener listener) {
-        GAME.add(listener);
-    }
-
-    public static void onTooltip(Function<TooltipComponent, @Nullable ClientTooltipComponent> factory) {
-        TOOLTIPS.add(factory);
     }
 
     public static void registerKey(KeyMapping mapping) {
@@ -58,39 +37,43 @@ public final class ClientEvents {
     }
 
     public static void startTick(Minecraft client) {
-        for (Consumer<Minecraft> listener : START_TICK)
-            listener.accept(client);
+        ZoomClient.onStartClientTick(client);
+        OffhandPlaceClicker.onStartClientTick(client);
+        AntiAfk.onStartClientTick(client);
     }
 
     public static void endTick(Minecraft client) {
-        for (Consumer<Minecraft> listener : END_TICK)
-            listener.accept(client);
+        OreESP.onEndClientTick(client);
+        BlockOutlines.onEndClientTick(client);
+        TxFullbrightClient.onEndClientTick(client);
+        CubeCraftAutoGG.onEndClientTick(client);
+        ZoomClient.onEndClientTick(client);
+        Freecam.onEndClientTick(client);
+        TxMinimapHud.onEndClientTick(client);
+        AntiAfk.onEndClientTick(client);
+        TxModsSettingsScreen.onEndClientTick(client);
     }
 
     public static void started(Minecraft client) {
-        for (Consumer<Minecraft> listener : STARTED)
-            listener.accept(client);
+        MinimapHeads.create();
+
+        if (TxModsConfig.enabled(Tweak.PUBLIC_SERVER_LIST))
+            PublicServers.preload();
     }
 
     public static void disconnected(Minecraft client) {
-        for (Consumer<Minecraft> listener : DISCONNECT)
-            listener.accept(client);
+        AntiAfk.onSessionEnd();
+        Freecam.onSessionEnd(client);
+        OreESP.onSessionEnd();
+        ZoomClient.onSessionEnd(client);
     }
 
     public static void gameMessage(Component message, boolean overlay) {
-        for (GameMessageListener listener : GAME)
-            listener.onGameMessage(message, overlay);
+        CubeCraftAutoGG.onGameMessage(message, overlay);
     }
 
     public static @Nullable ClientTooltipComponent tooltip(TooltipComponent data) {
-        for (Function<TooltipComponent, @Nullable ClientTooltipComponent> factory : TOOLTIPS) {
-            ClientTooltipComponent component = factory.apply(data);
-
-            if (component != null)
-                return component;
-        }
-
-        return null;
+        return data instanceof ShulkerBoxPreview.TooltipData component ? new ShulkerBoxPreviewClientTooltipComponent(component) : null;
     }
 
     public static KeyMapping[] withKeys(KeyMapping[] vanilla) {
@@ -104,11 +87,5 @@ public final class ClientEvents {
         }
 
         return merged.toArray(KeyMapping[]::new);
-    }
-
-    @FunctionalInterface
-    public interface GameMessageListener {
-
-        void onGameMessage(Component message, boolean overlay);
     }
 }

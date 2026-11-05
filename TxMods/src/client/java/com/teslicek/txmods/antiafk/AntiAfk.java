@@ -1,7 +1,6 @@
 package com.teslicek.txmods.antiafk;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
@@ -47,8 +46,6 @@ public final class AntiAfk {
 
     public static void register() {
         toggleKey = TxModsClient.key("key.txmods.anti_afk", InputConstants.UNKNOWN.getValue());
-        ClientEvents.onStartTick(AntiAfk::onStartClientTick);
-        ClientEvents.onEndTick(AntiAfk::onEndClientTick);
     }
 
     public static void onSessionEnd() {
@@ -70,7 +67,7 @@ public final class AntiAfk {
         input.txmods$setMoveVector(forward ? FORWARD_VECTOR : BACKWARD_VECTOR);
     }
 
-    private static void onStartClientTick(Minecraft client) {
+    public static void onStartClientTick(Minecraft client) {
         if (!TxModsConfig.antiAfk() || Freecam.isActive() || !isAfkTitleShowing(client)) {
             phase = -1;
             return;
@@ -87,7 +84,7 @@ public final class AntiAfk {
             client.player.setYRot(client.player.getYRot() + YAW_STEP * impulse);
     }
 
-    private static void onEndClientTick(Minecraft client) {
+    public static void onEndClientTick(Minecraft client) {
         while (toggleKey.consumeClick()) {
             if (!TxModsConfig.enabled(Tweak.ANTI_AFK))
                 continue;
