@@ -11,11 +11,6 @@ import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
 import com.teslicek.txmods.ui.TxModsSettingsScreen;
 import com.teslicek.txmods.zoom.ZoomClient;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientLoginConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -43,18 +38,16 @@ public final class TxModsClient implements ClientModInitializer {
         AntiAfk.register();
         TxModsSettingsScreen.register();
 
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+        ClientEvents.onStarted(client -> {
             if (TxModsConfig.enabled(Tweak.PUBLIC_SERVER_LIST))
                 PublicServers.preload();
         });
-        ClientPlayConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
-        ClientConfigurationConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
-        ClientLoginConnectionEvents.DISCONNECT.register(TxModsClient::onDisconnect);
+        ClientEvents.onDisconnect(TxModsClient::onDisconnect);
     }
 
     public static KeyMapping key(String translationKey, int keyCode) {
         KeyMapping mapping = new KeyMapping(translationKey, keyCode, CATEGORY);
-        KeyMappingHelper.registerKeyMapping(mapping);
+        ClientEvents.registerKey(mapping);
         return mapping;
     }
 
@@ -72,7 +65,7 @@ public final class TxModsClient implements ClientModInitializer {
         return !mc.gui.hud.isHidden() && mc.player != null && mc.level != null;
     }
 
-    private static void onDisconnect(Object handler, Minecraft client) {
+    private static void onDisconnect(Minecraft client) {
         AntiAfk.onSessionEnd();
         Freecam.onSessionEnd(client);
         OreESP.onSessionEnd();

@@ -1,10 +1,10 @@
 package com.teslicek.txmods.zoom;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -19,10 +19,10 @@ public final class ZoomClient {
 
     public static void register() {
         zoomKey = TxModsClient.key("key.txmods.zoom", InputConstants.KEY_C);
-        ClientTickEvents.START_CLIENT_TICK.register(c -> {
+        ClientEvents.onStartTick(c -> {
             smoothCameraAtTickStart = c.options.smoothCamera;
         });
-        ClientTickEvents.END_CLIENT_TICK.register(ZoomClient::onEndClientTick);
+        ClientEvents.onEndTick(ZoomClient::onEndClientTick);
     }
 
     public static boolean isZoomActive() {

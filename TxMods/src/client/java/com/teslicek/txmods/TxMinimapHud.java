@@ -4,8 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.teslicek.txmods.mixin.GuiGraphicsExtractorAccessor;
 import java.util.Arrays;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -48,8 +46,8 @@ public final class TxMinimapHud {
 
     public static void register() {
         toggleKey = TxModsClient.key("key.txmods.minimap", InputConstants.KEY_M);
-        ClientTickEvents.END_CLIENT_TICK.register(TxMinimapHud::onEndClientTick);
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> MinimapHeads.create());
+        ClientEvents.onEndTick(TxMinimapHud::onEndClientTick);
+        ClientEvents.onStarted(client -> MinimapHeads.create());
     }
 
     public static int effectsColumnStartY(Minecraft mc) {

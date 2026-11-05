@@ -1,11 +1,11 @@
 package com.teslicek.txmods.offhandplace;
 
+import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.freecam.Freecam;
 import com.teslicek.txmods.mixin.MinecraftRightClickDelayAccessor;
 import java.util.concurrent.ThreadLocalRandom;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
@@ -23,7 +23,7 @@ public final class OffhandPlaceClicker {
     }
 
     public static void register() {
-        ClientTickEvents.START_CLIENT_TICK.register(OffhandPlaceClicker::onStartClientTick);
+        ClientEvents.onStartTick(OffhandPlaceClicker::onStartClientTick);
     }
 
     private static void onStartClientTick(Minecraft client) {

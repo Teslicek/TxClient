@@ -50,7 +50,12 @@
     "ClientInputAccessor",
     "HudTitleAccessor",
     "AntiAfkKeyboardInputMixin",
-    "SpriteContentsOutlineMixin"
+    "SpriteContentsOutlineMixin",
+    "MinecraftClientEventsMixin",
+    "OptionsKeyMappingsMixin",
+    "ChatListenerGameMessageMixin",
+    "ClientDisconnectMixin",
+    "ClientTooltipComponentFactoryMixin"
   ],
   "injectors": {
     "defaultRequire": 1

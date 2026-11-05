@@ -1,13 +1,13 @@
 package com.teslicek.txmods.shulkerbox;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.mixin.KeyMappingAccessor;
 import java.util.List;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
@@ -31,7 +31,7 @@ public final class ShulkerBoxPreview {
     public static void register() {
         lockKey = TxModsClient.key("key.txmods.shulker_lock_tooltip", InputConstants.KEY_LCONTROL);
 
-        ClientTooltipComponentCallback.EVENT.register(data -> {
+        ClientEvents.onTooltip(data -> {
             if (data instanceof TooltipData component)
                 return new ShulkerBoxPreviewClientTooltipComponent(component);
 

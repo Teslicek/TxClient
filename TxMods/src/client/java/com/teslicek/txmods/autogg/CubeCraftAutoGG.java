@@ -1,9 +1,8 @@
 package com.teslicek.txmods.autogg;
 
+import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -22,7 +21,7 @@ public final class CubeCraftAutoGG {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.GAME.register((Component message, boolean overlay) -> {
+        ClientEvents.onGameMessage((Component message, boolean overlay) -> {
             if (!TxModsConfig.enabled(Tweak.AUTO_GG))
                 return;
 
@@ -48,7 +47,7 @@ public final class CubeCraftAutoGG {
             sendAtMillis = now + SEND_DELAY_MS;
         });
 
-        ClientTickEvents.END_CLIENT_TICK.register(CubeCraftAutoGG::onEndClientTick);
+        ClientEvents.onEndTick(CubeCraftAutoGG::onEndClientTick);
     }
 
     private static void onEndClientTick(Minecraft client) {

@@ -1,10 +1,10 @@
 package com.teslicek.txmods.freecam;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -38,7 +38,7 @@ public final class Freecam {
 
     public static void register() {
         toggleKey = TxModsClient.key("key.txmods.freecam", InputConstants.KEY_F4);
-        ClientTickEvents.END_CLIENT_TICK.register(Freecam::onEndClientTick);
+        ClientEvents.onEndTick(Freecam::onEndClientTick);
     }
 
     public static boolean isActive() {

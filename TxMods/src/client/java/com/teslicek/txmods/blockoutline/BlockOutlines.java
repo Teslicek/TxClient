@@ -2,10 +2,10 @@ package com.teslicek.txmods.blockoutline;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -22,7 +22,7 @@ public final class BlockOutlines {
 
     public static void register() {
         toggleKey = TxModsClient.key("key.txmods.block_outlines", InputConstants.KEY_O);
-        ClientTickEvents.END_CLIENT_TICK.register(BlockOutlines::onEndClientTick);
+        ClientEvents.onEndTick(BlockOutlines::onEndClientTick);
     }
 
     public static boolean shouldOutline(Identifier name) {

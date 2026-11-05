@@ -1,6 +1,7 @@
 package com.teslicek.txmods.antiafk;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsClient;
 import com.teslicek.txmods.TxModsConfig;
@@ -8,7 +9,6 @@ import com.teslicek.txmods.freecam.Freecam;
 import com.teslicek.txmods.mixin.ClientInputAccessor;
 import com.teslicek.txmods.mixin.HudTitleAccessor;
 import java.util.Locale;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -47,8 +47,8 @@ public final class AntiAfk {
 
     public static void register() {
         toggleKey = TxModsClient.key("key.txmods.anti_afk", InputConstants.UNKNOWN.getValue());
-        ClientTickEvents.START_CLIENT_TICK.register(AntiAfk::onStartClientTick);
-        ClientTickEvents.END_CLIENT_TICK.register(AntiAfk::onEndClientTick);
+        ClientEvents.onStartTick(AntiAfk::onStartClientTick);
+        ClientEvents.onEndTick(AntiAfk::onEndClientTick);
     }
 
     public static void onSessionEnd() {
