@@ -186,13 +186,7 @@ public final class TxModsConfig {
     }
 
     public static Path launcherAccountsFile() {
-        String configured    = data.accountSwitcher.launcherDirectory;
-        Path   configuredDir = null;
-
-        if (!configured.isBlank())
-            configuredDir = Path.of(configured);
-
-        return LauncherAccounts.locate(configuredDir, Minecraft.getInstance().gameDirectory.toPath());
+        return LauncherAccounts.locate(Minecraft.getInstance().gameDirectory.toPath());
     }
 
     public static void setTweak(Tweak tweak, boolean enabled) {
@@ -249,7 +243,6 @@ public final class TxModsConfig {
         public boolean                     blockOutlines       = true;
         public boolean                     minimap             = true;
         public OffhandPlaceClickerSettings offhandPlaceClicker = new OffhandPlaceClickerSettings();
-        public AccountSwitcherSettings     accountSwitcher     = new AccountSwitcherSettings();
         public ModListSettings             modList             = new ModListSettings();
     }
 
@@ -261,10 +254,6 @@ public final class TxModsConfig {
             if (sorting == null || libraries == null)
                 throw new IllegalStateException("TxMods config " + PATH + " holds an unknown mod list sorting or library visibility; known values are " + Arrays.toString(ModSorting.values()) + " and " + Arrays.toString(LibraryVisibility.values()));
         }
-    }
-
-    public static final class AccountSwitcherSettings {
-        public String launcherDirectory = "";
     }
 
     public static final class OffhandPlaceClickerSettings {

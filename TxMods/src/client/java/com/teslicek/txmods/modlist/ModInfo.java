@@ -1,19 +1,12 @@
 package com.teslicek.txmods.modlist;
 
 import com.mojang.logging.LogUtils;
-import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.SortedMap;
-import java.util.TreeMap;
 import net.fabricmc.loader.api.ModContainer;
-import net.fabricmc.loader.api.metadata.ContactInformation;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModEnvironment;
 import net.fabricmc.loader.api.metadata.ModMetadata;
@@ -31,29 +24,23 @@ public final class ModInfo {
     private static final Logger       LOGGER           = LogUtils.getLogger();
     private static final List<String> VERSION_PREFIXES = List.of("version", "ver", "v");
 
-    private final ModContainer     container;
-    private final ModMetadata      metadata;
-    private final Set<ModBadge>    badges = EnumSet.noneOf(ModBadge.class);
-    private final @Nullable String parent;
+    private final ModContainer  container;
+    private final ModMetadata   metadata;
+    private final Set<ModBadge> badges = EnumSet.noneOf(ModBadge.class);
 
     ModInfo(ModContainer container) {
         this.container = container;
         this.metadata  = container.getMetadata();
 
-        String  id        = this.metadata.getId();
-        boolean generated = this.metadata.containsCustomValue("fabric-loom:generated") && this.metadata.getCustomValue("fabric-loom:generated").getAsBoolean();
+        String id = this.metadata.getId();
 
-        this.parent = generated ? container.getContainingMod().map(containing -> containing.getMetadata().getId()).orElse(null) : null;
         this.readDeclaredBadges(id);
 
-        if (id.startsWith("fabric") && isFabricLibrary(this.metadata))
+        if ("fabricloader".equals(id) || "java".equals(id))
             this.badges.add(ModBadge.LIBRARY);
 
         if (this.metadata.getEnvironment() == ModEnvironment.CLIENT)
             this.badges.add(ModBadge.CLIENT);
-
-        if (generated || "java".equals(id))
-            this.badges.add(ModBadge.LIBRARY);
 
         if ("minecraft".equals(id))
             this.badges.add(ModBadge.MINECRAFT);
@@ -122,39 +109,6 @@ public final class ModInfo {
         return authors;
     }
 
-    public @Nullable ContactInformation contact(String name) {
-        for (Person person : this.metadata.getAuthors()) {
-            if (person.getName().equals(name))
-                return person.getContact();
-        }
-
-        for (Person person : this.metadata.getContributors()) {
-            if (person.getName().equals(name))
-                return person.getContact();
-        }
-
-        return null;
-    }
-
-    public SortedMap<String, Set<String>> credits() {
-        Map<String, Collection<String>> people = new LinkedHashMap<>();
-
-        for (Person contributor : this.metadata.getContributors())
-            people.put(contributor.getName(), List.of("Contributor"));
-
-        for (String author : this.authors())
-            people.put(author, List.of("Author"));
-
-        SortedMap<String, Set<String>> credits = new TreeMap<>();
-
-        for (Map.Entry<String, Collection<String>> person : people.entrySet()) {
-            for (String role : person.getValue())
-                credits.computeIfAbsent(role, key -> new LinkedHashSet<>()).add(person.getKey());
-        }
-
-        return credits;
-    }
-
     public Set<ModBadge> badges() {
         return this.badges;
     }
@@ -175,10 +129,6 @@ public final class ModInfo {
 
     public @Nullable String source() {
         return this.metadata.getContact().get("sources").orElse(null);
-    }
-
-    public @Nullable String parent() {
-        return this.parent;
     }
 
     public Set<String> licenses() {
@@ -223,19 +173,6 @@ public final class ModInfo {
 
             this.badges.add(ModBadge.LIBRARY);
         }
-    }
-
-    private static boolean isFabricLibrary(ModMetadata metadata) {
-        String      id       = metadata.getId();
-        Set<String> provides = new HashSet<>(metadata.getProvides());
-
-        return id.equals("fabricloader")
-            || id.equals("fabric")
-            || id.equals("fabric-api")
-            || id.equals("fabric-language-kotlin")
-            || provides.contains("fabricloader")
-            || provides.contains("fabric")
-            || provides.contains("fabric-api");
     }
 
     private static String translated(String key, String fallback) {

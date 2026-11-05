@@ -123,6 +123,5 @@
   "option.modmenu.show_libraries.true": "Shown",
   "option.modmenu.show_libraries.false": "Hidden",
   "option.modmenu.show_libraries.with_config": "With Config",
-  "modmenu.credits.role.author": "Authors",
-  "modmenu.credits.role.contributor": "Contributors"
+  "modmenu.credits.role.author": "Authors"
 }
