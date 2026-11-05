@@ -107,8 +107,30 @@ final class ModListWidget extends ObjectSelectionList<ModListEntry> {
         }
 
         for (ModInfo mod : this.search(query, this.mods)) {
-            if (!libraries.hides(mod))
+            if (libraries.hides(mod) || catalog.isChild(mod))
+                continue;
+
+            if (!catalog.isParent(mod) || !this.hasVisibleChildren(catalog, mod, libraries)) {
                 this.addEntry(new ModListEntry(mod, this));
+
+                continue;
+            }
+
+            List<ModInfo> children = new ArrayList<>(catalog.children(mod));
+
+            children.sort(sorting.comparator());
+
+            ParentEntry parent = new ParentEntry(mod, children, this);
+
+            this.addEntry(parent);
+
+            if (!this.screen.isExpanded(mod))
+                continue;
+
+            List<ModInfo> visible = this.search(query, children).stream().filter(child -> !libraries.hides(child)).toList();
+
+            for (int index = 0; index < visible.size(); index ++)
+                this.addEntry(new ChildEntry(visible.get(index), parent, this, index == visible.size() - 1));
         }
 
         this.placeEntries();
@@ -197,13 +219,14 @@ final class ModListWidget extends ObjectSelectionList<ModListEntry> {
                 continue;
 
             if (this.isSelectedEntry(entry)) {
-                int left  = entryLeft - 2;
-                int width = entryWidth + 4;
+                int left  = entryLeft + entry.xOffset() - 2;
+                int width = entryWidth - entry.xOffset() + 4;
 
                 graphics.fill(left, entryTop, left + width, entryTop + 2 + entryHeight + 2, this.isFocused() ? -1 : -8355712);
                 graphics.fill(left + 1, entryTop + 1, left + width - 1, entryTop + 2 + entryHeight + 1, -16777216);
             }
 
+            entry.setYOffset(2);
             entry.extractContent(graphics, mouseX, mouseY, this.isMouseOver(mouseX, mouseY) && Objects.equals(this.entryAt(mouseX, mouseY), entry), delta);
         }
     }
@@ -236,6 +259,10 @@ final class ModListWidget extends ObjectSelectionList<ModListEntry> {
         ModListEntry selected = this.getSelected();
 
         return selected != null && selected.mod().id().equals(entry.mod().id());
+    }
+
+    private boolean hasVisibleChildren(ModCatalog catalog, ModInfo parent, LibraryVisibility libraries) {
+        return !catalog.children(parent).stream().allMatch(libraries::hides);
     }
 
     private void placeEntries() {
@@ -275,8 +302,15 @@ final class ModListWidget extends ObjectSelectionList<ModListEntry> {
         if (contains(mod.description(), query) || contains(mod.summary(), query) || mod.authors().stream().anyMatch(author -> contains(author, query)))
             return 1;
 
-        if (termMatches("modmenu.searchTerms.library", query, mod, ModBadge.LIBRARY) || termMatches("modmenu.searchTerms.clientside", query, mod, ModBadge.CLIENT) || I18n.get("modmenu.searchTerms.configurable").contains(query) && mod.hasConfigScreen())
+        if (termMatches("modmenu.searchTerms.library", query, mod, ModBadge.LIBRARY) || termMatches("modmenu.searchTerms.patchwork", query, mod, ModBadge.PATCHWORK_FORGE) || termMatches("modmenu.searchTerms.deprecated", query, mod, ModBadge.DEPRECATED) || termMatches("modmenu.searchTerms.clientside", query, mod, ModBadge.CLIENT) || I18n.get("modmenu.searchTerms.configurable").contains(query) && mod.hasConfigScreen())
             return 1;
+
+        for (ModInfo child : ModCatalog.get().children(mod)) {
+            int score = this.matchScore(child, query);
+
+            if (score > 0)
+                return score;
+        }
 
         return 0;
     }

@@ -2,8 +2,11 @@ package com.teslicek.txmods.modlist;
 
 import com.mojang.blaze3d.Blaze3D;
 import java.net.URI;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import net.fabricmc.loader.api.metadata.ContactInformation;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -28,7 +31,6 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
     private static final Component LICENSE_TEXT      = Component.translatable("modmenu.license");
     private static final Component VIEW_CREDITS_TEXT = Component.translatable("modmenu.viewCredits").withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.UNDERLINE);
     private static final Component CREDITS_TEXT      = Component.translatable("modmenu.credits");
-    private static final Component AUTHORS_TEXT      = Component.translatable("modmenu.credits.role.author").append(Component.literal(":"));
     private static final int       TEXT_COLOR        = -5592406;
 
     private final ModsScreen  screen;
@@ -93,12 +95,18 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
         if (!description.getString().isEmpty())
             this.addLines(description, wrapWidth, 0);
 
-        String source = mod.source();
+        Map<String, String> links  = mod.links();
+        String              source = mod.source();
 
-        if (source != null) {
+        if (!links.isEmpty() || source != null) {
             this.addEmpty();
             this.addLines(LINKS_TEXT, wrapWidth, 0);
-            this.addLinkLines(SOURCE_TEXT, source, wrapWidth - 16);
+
+            if (source != null)
+                this.addLinkLines(SOURCE_TEXT, source, wrapWidth - 16);
+
+            for (Map.Entry<String, String> link : links.entrySet())
+                this.addLinkLines(Component.translatable(link.getKey()).withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.UNDERLINE), link.getValue(), wrapWidth - 16);
         }
 
         Set<String> licenses = mod.licenses();
@@ -123,17 +131,27 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
         if ("java".equals(mod.id()))
             return;
 
-        List<String> authors = mod.authors();
+        Map<String, Set<String>> credits = mod.credits();
 
-        if (authors.isEmpty())
+        if (credits.isEmpty())
             return;
 
         this.addEmpty();
         this.addLines(CREDITS_TEXT, wrapWidth, 0);
-        this.addIndentedLines(AUTHORS_TEXT, wrapWidth - 16, 8);
 
-        for (String author : authors)
-            this.addIndentedLines(Component.literal(author), wrapWidth - 24, 16);
+        Iterator<Map.Entry<String, Set<String>>> roles = credits.entrySet().iterator();
+
+        while (roles.hasNext()) {
+            Map.Entry<String, Set<String>> role = roles.next();
+
+            this.addIndentedLines(roleText(role.getKey()), wrapWidth - 16, 8);
+
+            for (String contributor : role.getValue())
+                this.addContributorLines(mod, contributor, wrapWidth - 24);
+
+            if (roles.hasNext())
+                this.addEmpty();
+        }
     }
 
     private void addEmpty() {
@@ -161,6 +179,24 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
             this.addEntry(new LinkEntry(line, URI.create(link), indent));
             indent = 16;
         }
+    }
+
+    private void addContributorLines(ModInfo mod, String contributor, int wrapWidth) {
+        ContactInformation contact = mod.contact(contributor);
+        String             email   = contact == null ? null : contact.get("email").orElse(null);
+        int                indent  = 16;
+
+        for (FormattedCharSequence line : this.font.split(Component.literal(contributor), wrapWidth)) {
+            this.addEntry(email == null ? new DescriptionEntry(line, indent) : new MailEntry(line, email, indent));
+            indent = 24;
+        }
+    }
+
+    private static Component roleText(String roleName) {
+        String translationKey = roleName.replaceAll("[ -]", "_").toLowerCase();
+        String fallback       = roleName.endsWith("r") ? roleName + "s" : roleName;
+
+        return Component.translatableWithFallback("modmenu.credits.role." + translationKey, fallback).append(Component.literal(":"));
     }
 
     class DescriptionEntry extends ContainerObjectSelectionList.Entry<DescriptionEntry> {
@@ -223,6 +259,30 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
         public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
             if (this.isMouseOver(click.x(), click.y()))
                 this.confirmOpen(this.link);
+
+            return super.mouseClicked(click, doubleClick);
+        }
+    }
+
+    final class MailEntry extends DescriptionEntry {
+
+        private final String email;
+
+        MailEntry(FormattedCharSequence text, String email, int indent) {
+            super(text, indent);
+            this.email = email;
+        }
+
+        @Override
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            super.extractContent(graphics, mouseX, mouseY, hovered, delta);
+            graphics.text(DescriptionListWidget.this.font, Component.literal(" ").append(Component.literal("✉")), this.getContentX() + this.indent + DescriptionListWidget.this.font.width(this.text) + 1, this.getContentY(), TEXT_COLOR);
+        }
+
+        @Override
+        public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
+            if (this.isMouseOver(click.x(), click.y()))
+                this.confirmOpen(URI.create("mailto:" + this.email));
 
             return super.mouseClicked(click, doubleClick);
         }

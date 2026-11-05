@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -60,7 +61,8 @@ public final class ModsScreen extends Screen {
     private static final int           RIGHT_PANE_Y   = 48;
     private static final int           GRAY           = -5592406;
 
-    private final Screen previous;
+    private final Screen      previous;
+    private final Set<String> expanded = new HashSet<>();
 
     private @Nullable ModListEntry          selected;
     private @Nullable ModListWidget         modList;
@@ -263,6 +265,15 @@ public final class ModsScreen extends Screen {
         return this.search().getValue();
     }
 
+    boolean isExpanded(ModInfo mod) {
+        return this.expanded.contains(mod.id());
+    }
+
+    void toggleExpanded(ModInfo mod) {
+        if (!this.expanded.remove(mod.id()))
+            this.expanded.add(mod.id());
+    }
+
     private void extractModCount(GuiGraphicsExtractor graphics, ModListWidget list) {
         Component fullModCount = this.modCountText(true, false);
 
@@ -332,7 +343,7 @@ public final class ModsScreen extends Screen {
     private Set<String> rootIds(boolean libraries) {
         LibraryVisibility visibility = TxModsConfig.modListLibraries();
 
-        return ModCatalog.get().mods().stream()
+        return ModCatalog.get().roots().stream()
             .filter(mod -> mod.badges().contains(ModBadge.LIBRARY) == libraries)
             .filter(mod -> !libraries || !visibility.hides(mod))
             .map(ModInfo::id)

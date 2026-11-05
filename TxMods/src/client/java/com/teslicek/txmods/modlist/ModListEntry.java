@@ -14,19 +14,20 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Util;
 
-final class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> {
+class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> {
 
-    static final int ICON_SIZE = 32;
+    static final int ICON_SIZE     = 32;
+    static final int HOVER_OVERLAY = -1601138544;
 
     private static final Identifier CONFIGURATION_TEXTURE = Identifier.fromNamespaceAndPath("txmods", "textures/gui/modlist/mod_configuration.png");
     private static final long       DOUBLE_CLICK_MILLIS   = 250L;
-    private static final int        HOVER_OVERLAY         = -1601138544;
-    private static final int        ROW_PADDING           = 2;
 
-    private final Minecraft     client;
-    private final ModInfo       mod;
-    private final ModListWidget list;
-    private long                lastClick;
+    protected final Minecraft     client;
+    protected final ModInfo       mod;
+    protected final ModListWidget list;
+
+    private int  yOffset;
+    private long lastClick;
 
     ModListEntry(ModInfo mod, ModListWidget list) {
         this.mod    = mod;
@@ -41,8 +42,8 @@ final class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> {
 
     @Override
     public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
-        int  x        = this.getX();
-        int  y        = this.getContentY() + ROW_PADDING;
+        int  x        = this.getX() + this.xOffset();
+        int  y        = this.getContentY() + this.yOffset;
         int  rowWidth = this.getContentWidth();
         Font font     = this.client.font;
 
@@ -58,7 +59,7 @@ final class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> {
         ModListDrawing.badges(graphics, this.mod, x + ICON_SIZE + 3 + font.width(name) + 2, y, x + rowWidth);
         ModListDrawing.wrappedString(graphics, this.mod.summary(), x + ICON_SIZE + 3 + 4, y + 9 + 2, rowWidth - ICON_SIZE - 7, 2, -8355712);
 
-        if (!hovered || !this.mod.hasConfigScreen())
+        if (!hovered || !this.quickConfigures())
             return;
 
         boolean hoveringIcon = mouseX - x < ICON_SIZE;
@@ -84,8 +85,24 @@ final class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> {
         return true;
     }
 
+    boolean quickConfigures() {
+        return this.mod.hasConfigScreen();
+    }
+
     ModInfo mod() {
         return this.mod;
+    }
+
+    int xOffset() {
+        return 0;
+    }
+
+    int yOffset() {
+        return this.yOffset;
+    }
+
+    void setYOffset(int yOffset) {
+        this.yOffset = yOffset;
     }
 
     void place(int x, int width, int y) {
