@@ -1,6 +1,7 @@
 package com.teslicek.txmods.ui;
 
 import com.teslicek.txmods.mixin.PauseScreenAccess;
+import com.teslicek.txmods.modlist.ModListButtons;
 import java.net.URI;
 import java.util.Optional;
 import net.minecraft.SharedConstants;
@@ -24,9 +25,9 @@ import net.minecraft.util.CommonLinks;
 
 public final class ClassicPauseMenu {
 
-    static final int HALF_BUTTON_WIDTH = 98;
+    public static final int HALF_BUTTON_WIDTH = 98;
 
-    static final int FULL_BUTTON_WIDTH = 204;
+    public static final int FULL_BUTTON_WIDTH = 204;
 
     private ClassicPauseMenu() {
     }
@@ -48,7 +49,7 @@ public final class ClassicPauseMenu {
     }
 
     private static void addFeedbackOrModsRow(PauseScreen screen, GridLayout.RowHelper rows) {
-        if (ModMenuBridge.addFullWidthModsButton(screen, rows))
+        if (ModListButtons.addPauseButton(screen, rows, true))
             return;
 
         addFeedbackButtons(screen, rows);
@@ -91,7 +92,7 @@ public final class ClassicPauseMenu {
         GridLayout.RowHelper rows,
         Holder<Dialog> dialog
     ) {
-        if (!ModMenuBridge.addModsButton(screen, rows)) {
+        if (!ModListButtons.addPauseButton(screen, rows, false)) {
             rows.addChild(access.txmods$openScreenButton(
                 Component.translatable("menu.feedback"),
                 () -> new ClassicPauseFeedbackScreen(screen)

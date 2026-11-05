@@ -22,6 +22,7 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | — | Removes useless title/options screen buttons, CubeCraft auto-gg, ender pearl trajectory preview. |
 | — | Public server list — the multiplayer screen gets `Your Servers` and `All Servers` tabs plus a search box. `All Servers` starts with 3,817 public servers in alphabetical order, collected once from serverlist.cc, the Lunar Client server mappings, Minehut and the server pages of minecraftservers.org, minecraft-mp.com, minecraft-server-list.com, topg.org and other list sites. Every one answered a status ping when the list was built (DNS SRV records included) and accepts 1.21 or newer clients (status protocol 767 or higher); duplicates were merged by domain, by name, by the same domain name on another TLD with the same icon or MOTD, and by an identical icon and MOTD. The tab is a normal, fully editable server list saved to its own `servers_public.dat`, so editing, deleting, adding and reordering work there and never touch your own `servers.dat`; while a search is active, reordering is off because the visible positions are not the list positions. The list loads in the background when the game starts and saves at most once a second and when the screen closes; a save only copies each entry's fields on the render thread, and the icon encoding and file write run on a background thread. In both tabs every row you can see is pinged the moment it is shown, each on its own virtual thread, and the rest of the list is pinged in the background 24 at a time in list order (a background ping keeps its slot until the server answers or fails, at most 5 seconds, and leaving the screen stops the background pass), so opening the list costs no CPU burst while every server still gets pinged. DNS SRV lookups use a separate DNS context per lookup, because vanilla's single shared context let only one lookup run at a time (about 40 per second). While a server is pinging, vanilla draws its animated pinging bars into the row's cached status icon, and only the row that started the ping is told to refresh that icon when the answer arrives. The tabs, the search box and the list setup rebuild the rows, so a row built while its server was still pinging kept the frozen blue bars next to the MOTD that had already arrived; a row that drew the pinging animation now refreshes its own status icon as soon as the server is no longer pinging. |
 | — | Account switcher — extra icon in the title screen icon row that lists the accounts stored by TxLauncher or Prism Launcher and swaps the running session to the one you pick. |
+| — | Mod list — a **Mods** button next to Realms on the title screen and in the classic pause menu opens the list of installed mods, laid out like Mod Menu. |
 | — (unbound) | Anti-AFK nudge — while a title or subtitle mentions "AFK", twitches you once a second (one tick forward, one tick back, sneaking, with a 3° yaw wobble) until the title clears. On by default. |
 
 All keybinds are rebindable in **Options → Controls** under the single **TxMods** category.
@@ -47,6 +48,10 @@ The switcher finds `accounts.json` from the running instance folder (walks up fr
 ```
 
 Switching is only possible from the title screen, and it replaces the session, profile, user API service and chat-signing keys. Social/report state created at startup keeps using the account the game launched with.
+
+## Mod list
+
+The **Mods** screen is a port of Mod Menu's (MIT, see `LICENSE_modmenu` in the JAR), so it looks and behaves the same without Mod Menu or Fabric API installed: the searchable list with icons, summaries and badges on the left, and the selected mod's icon, name, version, authors, Website and Issues buttons, description, links, license and credits on the right. Mods nested in another mod's JAR sit under their parent, which expands when you click its icon. The filter button next to the search box shows the sort order (A-Z, Z-A, Has Update) and library visibility switches, which are saved in `txmods.json` under `modList`. Minecraft is the one entry with a config screen: its gear button, a click on its icon or a double click on its row opens the Options screen. Dropping mod JARs on the screen copies them into the mods folder, and **Open Mods Folder** opens it. On the title screen the Realms button shrinks to make room for **Mods**, the Realms notification icons are hidden, and the version text in the corner shows the number of loaded mods. In the pause menu the button takes the feedback row, or half of it when the server adds its own pause menu button. Both buttons are part of the **Mod list** tweak; the pause menu button needs the classic pause menu.
 
 ## Build
 
@@ -75,7 +80,6 @@ Drop `dist/txmods-26.3-1.0.0.jar` into your Minecraft `mods/` folder.
 Requires:
 
 - Fabric Loader `>= 0.19.5`
-- Fabric API `>= 0.161.0+26.3`
 - Minecraft `26.3`
 - Java `25`
 

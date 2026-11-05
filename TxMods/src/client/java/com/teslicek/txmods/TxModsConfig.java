@@ -7,6 +7,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.teslicek.txmods.account.LauncherAccounts;
+import com.teslicek.txmods.modlist.LibraryVisibility;
+import com.teslicek.txmods.modlist.ModSorting;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -70,6 +72,7 @@ public final class TxModsConfig {
         }
 
         data.offhandPlaceClicker.clamp();
+        data.modList.validate();
         completeTweaks();
     }
 
@@ -164,6 +167,24 @@ public final class TxModsConfig {
         return data.offhandPlaceClicker.maxCps;
     }
 
+    public static ModSorting modListSorting() {
+        return data.modList.sorting;
+    }
+
+    public static void setModListSorting(ModSorting sorting) {
+        data.modList.sorting = sorting;
+        save();
+    }
+
+    public static LibraryVisibility modListLibraries() {
+        return data.modList.libraries;
+    }
+
+    public static void setModListLibraries(LibraryVisibility libraries) {
+        data.modList.libraries = libraries;
+        save();
+    }
+
     public static Path launcherAccountsFile() {
         String configured    = data.accountSwitcher.launcherDirectory;
         Path   configuredDir = null;
@@ -229,6 +250,17 @@ public final class TxModsConfig {
         public boolean                     minimap             = true;
         public OffhandPlaceClickerSettings offhandPlaceClicker = new OffhandPlaceClickerSettings();
         public AccountSwitcherSettings     accountSwitcher     = new AccountSwitcherSettings();
+        public ModListSettings             modList             = new ModListSettings();
+    }
+
+    public static final class ModListSettings {
+        public ModSorting        sorting   = ModSorting.ASCENDING;
+        public LibraryVisibility libraries = LibraryVisibility.WITH_CONFIG;
+
+        public void validate() {
+            if (sorting == null || libraries == null)
+                throw new IllegalStateException("TxMods config " + PATH + " holds an unknown mod list sorting or library visibility; known values are " + Arrays.toString(ModSorting.values()) + " and " + Arrays.toString(LibraryVisibility.values()));
+        }
     }
 
     public static final class AccountSwitcherSettings {

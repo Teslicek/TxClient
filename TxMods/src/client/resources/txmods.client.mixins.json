@@ -55,7 +55,8 @@
     "OptionsKeyMappingsMixin",
     "ChatListenerGameMessageMixin",
     "ClientDisconnectMixin",
-    "ClientTooltipComponentFactoryMixin"
+    "ClientTooltipComponentFactoryMixin",
+    "TitleScreenModListMixin"
   ],
   "injectors": {
     "defaultRequire": 1
