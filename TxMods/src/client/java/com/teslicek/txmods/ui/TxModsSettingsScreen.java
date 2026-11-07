@@ -63,9 +63,10 @@ public final class TxModsSettingsScreen extends Screen {
 
         List<AbstractWidget> clicker = List.of(
                 this.checkbox(Tweak.OFFHAND_PLACE_CLICKER),
-                new CpsSlider("txmods.settings.min_cps", TxModsConfig.offhandPlaceClickerMinCps(), value -> saveCps(value, TxModsConfig.offhandPlaceClickerMaxCps())),
-                new CpsSlider("txmods.settings.max_cps", TxModsConfig.offhandPlaceClickerMaxCps(), value -> saveCps(TxModsConfig.offhandPlaceClickerMinCps(), value))
+                new IntSlider("txmods.settings.min_cps", TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS, TxModsConfig.offhandPlaceClickerMinCps(), value -> saveCps(value, TxModsConfig.offhandPlaceClickerMaxCps())),
+                new IntSlider("txmods.settings.max_cps", TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS, TxModsConfig.offhandPlaceClickerMaxCps(), value -> saveCps(TxModsConfig.offhandPlaceClickerMinCps(), value))
         );
+        List<AbstractWidget> hands  = List.of(new IntSlider("txmods.settings.hand_size", TxModsConfig.HAND_SIZE_MIN, TxModsConfig.HAND_SIZE_MAX, TxModsConfig.handSize(), TxModsConfig::setHandSize));
         List<AbstractWidget> tweaks = new ArrayList<>();
 
         for (Tweak tweak : Tweak.values()) {
@@ -75,8 +76,9 @@ public final class TxModsSettingsScreen extends Screen {
 
         int titleHeight   = this.font.lineHeight + SECTION_GAP;
         int clickerHeight = gridHeight(clicker.size(), columns);
+        int handsHeight   = gridHeight(hands.size(), columns);
         int tweaksHeight  = gridHeight(tweaks.size(), columns);
-        int total         = titleHeight + clickerHeight + SECTION_GAP + tweaksHeight + SECTION_GAP + CELL_HEIGHT;
+        int total         = titleHeight + clickerHeight + SECTION_GAP + handsHeight + SECTION_GAP + tweaksHeight + SECTION_GAP + CELL_HEIGHT;
         int top           = Math.max(MARGIN, (this.height - total) / 2);
         int titleWidth    = this.font.width(this.title);
 
@@ -84,6 +86,8 @@ public final class TxModsSettingsScreen extends Screen {
         top += titleHeight;
         this.place(clicker, left, top, columns);
         top += clickerHeight + SECTION_GAP;
+        this.place(hands, left, top, columns);
+        top += handsHeight + SECTION_GAP;
         this.place(tweaks, left, top, columns);
         top += tweaksHeight + SECTION_GAP;
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).bounds((this.width - CELL_WIDTH) / 2, top, CELL_WIDTH, CELL_HEIGHT).build());
@@ -145,17 +149,19 @@ public final class TxModsSettingsScreen extends Screen {
         return rows * CELL_HEIGHT + (rows - 1) * GAP;
     }
 
-    private static final class CpsSlider extends AbstractSliderButton {
-
-        private static final int RANGE = TxModsConfig.OFFHAND_MAX_CPS - TxModsConfig.OFFHAND_MIN_CPS;
+    private static final class IntSlider extends AbstractSliderButton {
 
         private final String      label;
+        private final int         min;
+        private final int         max;
         private final IntConsumer save;
         private int               saved;
 
-        private CpsSlider(String label, int value, IntConsumer save) {
-            super(0, 0, CELL_WIDTH, CELL_HEIGHT, Component.empty(), (double) (value - TxModsConfig.OFFHAND_MIN_CPS) / RANGE);
+        private IntSlider(String label, int min, int max, int value, IntConsumer save) {
+            super(0, 0, CELL_WIDTH, CELL_HEIGHT, Component.empty(), (double) (value - min) / (max - min));
             this.label = label;
+            this.min   = min;
+            this.max   = max;
             this.save  = save;
             this.saved = value;
             this.updateMessage();
@@ -163,22 +169,22 @@ public final class TxModsSettingsScreen extends Screen {
 
         @Override
         protected void updateMessage() {
-            this.setMessage(Component.translatable(this.label, this.cps()));
+            this.setMessage(Component.translatable(this.label, this.current()));
         }
 
         @Override
         protected void applyValue() {
-            int cps = this.cps();
+            int value = this.current();
 
-            if (cps == this.saved)
+            if (value == this.saved)
                 return;
 
-            this.saved = cps;
-            this.save.accept(cps);
+            this.saved = value;
+            this.save.accept(value);
         }
 
-        private int cps() {
-            return TxModsConfig.OFFHAND_MIN_CPS + (int) Math.round(this.value * RANGE);
+        private int current() {
+            return this.min + (int) Math.round(this.value * (this.max - this.min));
         }
     }
 }

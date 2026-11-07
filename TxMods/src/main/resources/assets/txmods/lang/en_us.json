@@ -23,6 +23,7 @@
   "txmods.settings.title": "TxMods",
   "txmods.settings.min_cps": "Min CPS: %s",
   "txmods.settings.max_cps": "Max CPS: %s",
+  "txmods.settings.hand_size": "Hand Size: %s%%",
   "txmods.tweak.zoom": "Zoom",
   "txmods.tweak.fullbright": "Fullbright",
   "txmods.tweak.ore_esp": "Ore ESP",

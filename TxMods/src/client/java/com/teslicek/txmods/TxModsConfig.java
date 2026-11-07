@@ -30,6 +30,8 @@ public final class TxModsConfig {
 
     public static final int OFFHAND_MIN_CPS = 4;
     public static final int OFFHAND_MAX_CPS = 50;
+    public static final int HAND_SIZE_MIN   = 0;
+    public static final int HAND_SIZE_MAX   = 100;
 
     private static final Gson GSON      = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH      = FabricLoader.getInstance().getConfigDir().resolve("txmods.json");
@@ -72,6 +74,7 @@ public final class TxModsConfig {
         }
 
         data.offhandPlaceClicker.clamp();
+        data.handSize = Mth.clamp(data.handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
         data.modList.validate();
         completeTweaks();
     }
@@ -167,6 +170,15 @@ public final class TxModsConfig {
         return data.offhandPlaceClicker.maxCps;
     }
 
+    public static int handSize() {
+        return data.handSize;
+    }
+
+    public static void setHandSize(int handSize) {
+        data.handSize = Mth.clamp(handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
+        save();
+    }
+
     public static ModSorting modListSorting() {
         return data.modList.sorting;
     }
@@ -249,6 +261,7 @@ public final class TxModsConfig {
         public boolean                     blockOutlines       = true;
         public boolean                     minimap             = true;
         public OffhandPlaceClickerSettings offhandPlaceClicker = new OffhandPlaceClickerSettings();
+        public int                         handSize            = HAND_SIZE_MAX;
         public AccountSwitcherSettings     accountSwitcher     = new AccountSwitcherSettings();
         public ModListSettings             modList             = new ModListSettings();
     }
