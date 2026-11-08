@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ChatListenerGameMessageMixin {
 
     @Inject(method = "handleSystemMessage", at = @At("HEAD"))
-    private void txmods$gameMessage(Component message, boolean overlay, CallbackInfo info) {
-        ClientEvents.gameMessage(message, overlay);
+    private void txmods$gameMessage(Component message, boolean remote, CallbackInfo info) {
+        ClientEvents.gameMessage(message);
     }
 }

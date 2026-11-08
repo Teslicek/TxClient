@@ -68,8 +68,8 @@ public final class ClientEvents {
         ZoomClient.onSessionEnd(client);
     }
 
-    public static void gameMessage(Component message, boolean overlay) {
-        CubeCraftAutoGG.onGameMessage(message, overlay);
+    public static void gameMessage(Component message) {
+        CubeCraftAutoGG.onGameMessage(message);
     }
 
     public static @Nullable ClientTooltipComponent tooltip(TooltipComponent data) {

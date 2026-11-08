@@ -19,8 +19,8 @@ public final class CubeCraftAutoGG {
     private CubeCraftAutoGG() {
     }
 
-    public static void onGameMessage(Component message, boolean overlay) {
-        if (!TxModsConfig.enabled(Tweak.AUTO_GG) || overlay || sendAtMillis > 0)
+    public static void onGameMessage(Component message) {
+        if (!TxModsConfig.enabled(Tweak.AUTO_GG) || sendAtMillis > 0)
             return;
 
         String text = message.getString();
