@@ -32,6 +32,7 @@ public interface ParticleSnapshot {
     int OWN_SIZE  = 2;
     int OWN_LIGHT = 4;
     int OWN_QUAD  = 8;
+    int VANILLA   = 16;
 
     Set<String> WORKER_SAFE_QUADS = Set.of(
         "net.minecraft.client.particle.DustColorTransitionParticle",
@@ -64,9 +65,12 @@ public interface ParticleSnapshot {
         @Override
         protected Integer computeValue(Class<?> type) {
             if (overrides(type, SingleQuadParticle.class, "extract", QuadParticleRenderState.class, Camera.class, float.class) || overrides(type, SingleQuadParticle.class, "extractRotatedQuad", QuadParticleRenderState.class, Camera.class, Quaternionf.class, float.class) || overrides(type, SingleQuadParticle.class, "extractRotatedQuad", QuadParticleRenderState.class, Quaternionf.class, float.class, float.class, float.class, float.class))
-                return WORKER_SAFE_QUADS.contains(type.getName()) ? OWN_QUAD : 0;
+                return WORKER_SAFE_QUADS.contains(type.getName()) ? OWN_QUAD | VANILLA : 0;
 
             int flags = STORED;
+
+            if (type.getName().startsWith("net.minecraft."))
+                flags |= VANILLA;
 
             if (overrides(type, SingleQuadParticle.class, "getQuadSize", float.class))
                 flags |= OWN_SIZE;
