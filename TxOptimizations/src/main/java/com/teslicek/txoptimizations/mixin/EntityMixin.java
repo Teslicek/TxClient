@@ -143,6 +143,27 @@ public abstract class EntityMixin implements PassengerIndex, EntityVisibilityMem
     }
 
     @Unique
+    private EntityRenderState txoptimizations$evenNameTagState;
+
+    @Unique
+    private EntityRenderState txoptimizations$oddNameTagState;
+
+    @Override
+    public EntityRenderState txoptimizations$nameTagState() {
+        if (RenderStateBuffers.parity() == 0) {
+            if (this.txoptimizations$evenNameTagState == null)
+                this.txoptimizations$evenNameTagState = new EntityRenderState();
+
+            return this.txoptimizations$evenNameTagState;
+        }
+
+        if (this.txoptimizations$oddNameTagState == null)
+            this.txoptimizations$oddNameTagState = new EntityRenderState();
+
+        return this.txoptimizations$oddNameTagState;
+    }
+
+    @Unique
     private EntityRenderer<?, ?> txoptimizations$evenRenderer;
 
     @Unique
