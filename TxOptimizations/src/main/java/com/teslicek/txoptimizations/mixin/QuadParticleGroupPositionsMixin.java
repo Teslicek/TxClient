@@ -254,7 +254,7 @@ public abstract class QuadParticleGroupPositionsMixin extends ParticleGroup<Sing
 
                 int flags = this.txoptimizations$ints[index * ParticleSnapshot.INTS + ParticleSnapshot.FLAGS];
 
-                if ((flags & (ParticleSnapshot.OWN_LIGHT | ParticleSnapshot.OWN_QUAD)) != 0 && txoptimizations$isVanilla(particle))
+                if ((flags & (ParticleSnapshot.OWN_LIGHT | ParticleSnapshot.OWN_QUAD)) != 0 && (flags & ParticleSnapshot.VANILLA) != 0)
                     ((ParticleBaseLight) particle).txoptimizations$warmBaseLight();
 
                 if (blocker == null)
@@ -281,21 +281,16 @@ public abstract class QuadParticleGroupPositionsMixin extends ParticleGroup<Sing
         if ((flags & ParticleSnapshot.STORED) == 0)
             return particle.getClass().getName() + " extracts itself";
 
-        if ((flags & ParticleSnapshot.OWN_LIGHT) != 0 && !txoptimizations$isVanilla(particle))
+        if ((flags & ParticleSnapshot.OWN_LIGHT) != 0 && (flags & ParticleSnapshot.VANILLA) == 0)
             return particle.getClass().getName() + " lights itself per frame";
 
-        if ((flags & ParticleSnapshot.OWN_SIZE) != 0 && !txoptimizations$isVanilla(particle))
+        if ((flags & ParticleSnapshot.OWN_SIZE) != 0 && (flags & ParticleSnapshot.VANILLA) == 0)
             return particle.getClass().getName() + " sizes itself";
 
         if (facing != SingleQuadParticle.FacingCameraMode.LOOKAT_XYZ && facing != SingleQuadParticle.FacingCameraMode.LOOKAT_Y)
             return particle.getClass().getName() + " faces the camera its own way";
 
         return null;
-    }
-
-    @Unique
-    private static boolean txoptimizations$isVanilla(SingleQuadParticle particle) {
-        return particle.getClass().getName().startsWith("net.minecraft.");
     }
 
     @Unique
