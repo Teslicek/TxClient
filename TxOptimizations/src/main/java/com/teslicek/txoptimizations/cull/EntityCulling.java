@@ -48,6 +48,7 @@ public final class EntityCulling {
     private static final long   VISIBLE_HOLD_MILLIS   = 1000L;
     private static final double NAME_TAG_DISTANCE     = 64.0;
     private static final double BELOW_NAME_DISTANCE   = 10.0;
+    private static final int    FULL_BRIGHT           = 15728880;
 
     private static final Logger          LOGGER  = LogUtils.getLogger();
     private static final OcclusionTracer TRACER  = new OcclusionTracer(TRACING_DISTANCE);
@@ -150,21 +151,37 @@ public final class EntityCulling {
 
     public static EntityRenderState nameTagState(Entity entity, float partialTick) {
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        EntityRenderState      state      = new EntityRenderState();
+        NameTagMemo            memo       = (NameTagMemo) entity;
+        EntityRenderState      state      = memo.txoptimizations$nameTagState();
         double                 distance   = dispatcher.distanceToSqr(entity);
 
-        state.entityType  = EntityTypes.INTERACTION;
-        state.x           = Mth.lerp(partialTick, entity.xOld, entity.getX());
-        state.y           = Mth.lerp(partialTick, entity.yOld, entity.getY());
-        state.z           = Mth.lerp(partialTick, entity.zOld, entity.getZ());
-        state.isInvisible = true;
+        state.entityType           = EntityTypes.INTERACTION;
+        state.x                    = Mth.lerp(partialTick, entity.xOld, entity.getX());
+        state.y                    = Mth.lerp(partialTick, entity.yOld, entity.getY());
+        state.z                    = Mth.lerp(partialTick, entity.zOld, entity.getZ());
+        state.ageInTicks           = 0.0F;
+        state.boundingBoxWidth     = 0.0F;
+        state.boundingBoxHeight    = 0.0F;
+        state.eyeHeight            = 0.0F;
+        state.distanceToCameraSq   = 0.0;
+        state.isInvisible          = true;
+        state.isDiscrete           = false;
+        state.displayFireAnimation = false;
+        state.lightCoords          = FULL_BRIGHT;
+        state.outlineColor         = EntityRenderState.NO_OUTLINE;
+        state.passengerOffset      = null;
+        state.nameTag              = null;
+        state.scoreText            = null;
+        state.nameTagAttachment    = null;
+        state.leashStates          = null;
+        state.shadowRadius         = 0.0F;
+        state.shadowPieces.clear();
 
         if (entity.isDiscrete() || !((EntityRendererCullAccessor) dispatcher.getRenderer(entity)).txoptimizations$shouldShowName(entity, distance))
             return state;
 
-        double      nameTagDistance   = entity instanceof LivingEntity living ? living.getAttributeValue(Attributes.NAME_TAG_DISTANCE) : NAME_TAG_DISTANCE;
-        double      belowNameDistance = entity instanceof LivingEntity living ? living.getAttributeValue(Attributes.BELOW_NAME_DISTANCE) : BELOW_NAME_DISTANCE;
-        NameTagMemo memo              = (NameTagMemo) entity;
+        double nameTagDistance   = entity instanceof LivingEntity living ? living.getAttributeValue(Attributes.NAME_TAG_DISTANCE) : NAME_TAG_DISTANCE;
+        double belowNameDistance = entity instanceof LivingEntity living ? living.getAttributeValue(Attributes.BELOW_NAME_DISTANCE) : BELOW_NAME_DISTANCE;
 
         if (distance < Mth.square(belowNameDistance))
             state.scoreText = memo.txoptimizations$reuseScoreText(entity.belowNameDisplay());
