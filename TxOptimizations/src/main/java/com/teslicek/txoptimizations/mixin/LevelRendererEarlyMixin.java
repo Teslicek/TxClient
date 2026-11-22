@@ -153,8 +153,6 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
         DynamicGpuData      dynamicUniforms    = RenderSystem.getDynamicUniforms();
         GpuBufferSlice[]    commandBuffers     = ((SectionDrawUniforms) dynamicUniforms).txoptimizations$writeSectionCommands(draws);
         ChunkSectionLayer[] layers             = SectionLayers.VALUES;
-
-
         int                 index              = 0;
 
         EnumMap<ChunkSectionLayer, List<ChunkSectionsToRender.GpuMultiDrawIndexedIndirect>> indirectDraws = new EnumMap<>(ChunkSectionLayer.class);
@@ -223,7 +221,7 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
         boolean perGroup     = FramePath.frameUsesWorker();
         int     generation   = DrawRecords.generation();
         int     changes      = DrawRecords.recordChanges();
-        int     refills      = SectionDrawList.visibleRefills();
+        int     refills      = VisibleSectionBuffers.stamp();
 
         if (this.txoptimizations$reusesBuiltDraws(draws, camera, fadeDuration, respectTranslucentOrder, perGroup, generation, changes, refills)) {
             ProfileCounters.countTerrainDraws(draws);
@@ -448,7 +446,7 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
     @Inject(method = "scheduleTranslucentSectionResort", at = @At("HEAD"), cancellable = true)
     private void txoptimizations$skipSettledResorts(Vec3 cameraPos, CallbackInfo ci) {
         int     changes  = DrawRecords.recordChanges();
-        int     refills  = SectionDrawList.visibleRefills();
+        int     refills  = VisibleSectionBuffers.stamp();
         boolean improved = this.gameRenderer.useImprovedTransparency();
 
         if (cameraPos.x != this.txoptimizations$sweptX || cameraPos.y != this.txoptimizations$sweptY || cameraPos.z != this.txoptimizations$sweptZ || changes != this.txoptimizations$sweptChanges || refills != this.txoptimizations$sweptRefills || improved != this.txoptimizations$sweptImprovedTransparency) {

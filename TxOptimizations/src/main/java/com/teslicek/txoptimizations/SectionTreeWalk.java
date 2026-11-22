@@ -1,7 +1,9 @@
 package com.teslicek.txoptimizations;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.Arrays;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Octree;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -17,7 +19,10 @@ public final class SectionTreeWalk {
     private static final int LEAF_PARENT_SPAN = 32;
     private static final int CAMERA_CUBE      = 8;
 
-    private final Frustum                                      frustum;
+    private static int[] sortKeys  = new int[0];
+    private static int[] keyStarts = new int[0];
+
+    private final Frustum                                     frustum;
     private final List<SectionRenderDispatcher.RenderSection> visible;
     private final List<Object>                                 visibleNodes;
     private final List<SectionRenderDispatcher.RenderSection> nearby;
@@ -100,8 +105,11 @@ public final class SectionTreeWalk {
         if (!(this.visible instanceof ObjectArrayList<SectionRenderDispatcher.RenderSection> list))
             throw new IllegalStateException("Visible sections are kept in a " + this.visible.getClass().getName() + " instead of an ObjectArrayList");
 
+        if (sortKeys.length < size)
+            sortKeys = new int[Math.max(size, sortKeys.length * 2)];
+
         Object[] sections = list.elements();
-        int[]    keys     = new int[size];
+        int[]    keys     = sortKeys;
         int      cameraX  = SectionPos.blockToSectionCoord(this.cameraX);
         int      cameraY  = SectionPos.blockToSectionCoord(this.cameraY);
         int      cameraZ  = SectionPos.blockToSectionCoord(this.cameraZ);
@@ -117,12 +125,19 @@ public final class SectionTreeWalk {
             largest     = Math.max(largest, keys[index]);
         }
 
-        int[] starts = new int[largest + 2];
+        int buckets = largest + 2;
 
-        for (int key : keys)
-            starts[key + 1] ++;
+        if (keyStarts.length < buckets)
+            keyStarts = new int[Math.max(buckets, keyStarts.length * 2)];
 
-        for (int key = 1; key < starts.length; key ++)
+        int[] starts = keyStarts;
+
+        Arrays.fill(starts, 0, buckets, 0);
+
+        for (int index = 0; index < size; index ++)
+            starts[keys[index] + 1] ++;
+
+        for (int key = 1; key < buckets; key ++)
             starts[key] += starts[key - 1];
 
         for (int index = 0; index < size; index ++)
@@ -141,6 +156,9 @@ public final class SectionTreeWalk {
     }
 
     public static void collect(Octree octree, Frustum frustum, List<SectionRenderDispatcher.RenderSection> visible, List<SectionRenderDispatcher.RenderSection> nearby) {
+        if (!Minecraft.getInstance().isSameThread())
+            throw new IllegalStateException("Visible sections were walked on " + Thread.currentThread().getName() + " instead of the client thread");
+
         SectionTreeWalk walk = new SectionTreeWalk(new Frustum(frustum).offsetToFullyIncludeCameraCube(CAMERA_CUBE), visible, nearby, octree.cameraSectionCenter);
 
         walk.branch(octree.root, false, true);

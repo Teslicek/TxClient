@@ -10,7 +10,6 @@ import com.teslicek.txoptimizations.SectionDrawList;
 import com.teslicek.txoptimizations.SectionInfoStorage;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
-import java.util.function.LongConsumer;
 import net.minecraft.client.renderer.DynamicGpuDataStorage;
 import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
 import net.minecraft.client.renderer.MappableRingBuffer;
@@ -31,6 +30,9 @@ public abstract class DynamicGpuDataStoragePersistentWriteMixin<T extends Dynami
 
     @Unique
     private static final int SLICE_POOLS = 3;
+
+    @Unique
+    private static final long HELD = 0L;
 
     @Shadow
     @Final
@@ -135,7 +137,11 @@ public abstract class DynamicGpuDataStoragePersistentWriteMixin<T extends Dynami
             listOffset   += listBytes;
         }
 
-        this.txoptimizations$writeUnlessHeld(buffer, offset, bytes, draws.build(), draws::writeCommands);
+        long target = this.txoptimizations$unheldTarget(buffer, offset, bytes, draws.build());
+
+        if (target != HELD)
+            draws.writeCommands(target);
+
         this.nextBlock += totalCount;
 
         return result;
@@ -152,7 +158,11 @@ public abstract class DynamicGpuDataStoragePersistentWriteMixin<T extends Dynami
         int       bytes  = count * this.blockSize;
         GpuBuffer buffer = this.ringBuffer.currentBuffer();
 
-        this.txoptimizations$writeUnlessHeld(buffer, offset, bytes, draws.build(), draws::writeSectionInfos);
+        long target = this.txoptimizations$unheldTarget(buffer, offset, bytes, draws.build());
+
+        if (target != HELD)
+            draws.writeSectionInfos(target);
+
         this.nextBlock += count;
 
         return buffer.slice(offset, bytes);
@@ -175,14 +185,14 @@ public abstract class DynamicGpuDataStoragePersistentWriteMixin<T extends Dynami
     }
 
     @Unique
-    private void txoptimizations$writeUnlessHeld(GpuBuffer buffer, int offset, int bytes, long build, LongConsumer writer) {
+    private long txoptimizations$unheldTarget(GpuBuffer buffer, int offset, int bytes, long build) {
         GpuBuffer[] buffers = this.txoptimizations$heldBuffers;
         int         free    = -1;
 
         for (int slot = 0; slot < buffers.length; slot ++) {
             if (buffers[slot] == buffer) {
                 if (this.txoptimizations$heldBuilds[slot] == build && this.txoptimizations$heldOffsets[slot] == offset && this.txoptimizations$heldBytes[slot] == bytes)
-                    return;
+                    return HELD;
 
                 free = slot;
                 break;
@@ -192,7 +202,7 @@ public abstract class DynamicGpuDataStoragePersistentWriteMixin<T extends Dynami
                 free = slot;
         }
 
-        writer.accept(NativeWrites.at(((PersistentRingBuffer) this.ringBuffer).txoptimizations$mapCurrent(), offset, bytes));
+        long target = NativeWrites.at(((PersistentRingBuffer) this.ringBuffer).txoptimizations$mapCurrent(), offset, bytes);
 
         if (free == -1) {
             this.txoptimizations$forgetHeldDraws();
@@ -203,6 +213,8 @@ public abstract class DynamicGpuDataStoragePersistentWriteMixin<T extends Dynami
         this.txoptimizations$heldBuilds[free]  = build;
         this.txoptimizations$heldOffsets[free] = offset;
         this.txoptimizations$heldBytes[free]   = bytes;
+
+        return target;
     }
 
     @Unique
