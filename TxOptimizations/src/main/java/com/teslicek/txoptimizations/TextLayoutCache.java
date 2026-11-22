@@ -59,14 +59,27 @@ public final class TextLayoutCache {
         if (!isStable(text))
             return null;
 
-        return caches.put(outline ? font.prepare8xTextOutline(text, x, y, color) : font.prepareText(text, x, y, color, dropShadow, false, backgroundColor), font, text, x, y, color, dropShadow, backgroundColor, false, outline);
+        return caches.put(prepare(font, text, x, y, color, dropShadow, backgroundColor, outline), font, text, x, y, color, dropShadow, backgroundColor, false, outline);
     }
 
-    public static Font.PreparedText store(Font.PreparedText prepared, Font font, FormattedCharSequence text, float x, float y, int color, boolean dropShadow, int backgroundColor, boolean includeEmpty, boolean outline) {
+    public static Font.PreparedText worldLayout(TextLayouts content, Font font, FormattedCharSequence text, float x, float y, int color, boolean dropShadow, int backgroundColor, boolean outline) {
+        Caches            caches = current();
+        Font.PreparedText known  = content.txoptimizations$layout(font, caches.generation, outline);
+
+        if (known != null)
+            return known;
+
+        Font.PreparedText cached = caches.find(font, text, x, y, color, dropShadow, backgroundColor, false, outline);
+
+        if (cached != null)
+            return cached;
+
+        Font.PreparedText prepared = prepare(font, text, x, y, color, dropShadow, backgroundColor, outline);
+
         if (!isStable(text))
             return prepared;
 
-        return current().put(prepared, font, text, x, y, color, dropShadow, backgroundColor, includeEmpty, outline);
+        return caches.put(prepared, font, text, x, y, color, dropShadow, backgroundColor, false, outline);
     }
 
     public static Font.PreparedText storeSegmented(Font.PreparedText prepared, Font font, FormattedCharSequence text, float x, float y, int color, boolean dropShadow, int backgroundColor, boolean includeEmpty) {
@@ -114,6 +127,10 @@ public final class TextLayoutCache {
 
     private static Caches current() {
         return RenderWorker.isCurrent() || ParallelFeatures.isWorkerThread() ? RENDER : EXTRACT;
+    }
+
+    private static Font.PreparedText prepare(Font font, FormattedCharSequence text, float x, float y, int color, boolean dropShadow, int backgroundColor, boolean outline) {
+        return outline ? font.prepare8xTextOutline(text, x, y, color) : font.prepareText(text, x, y, color, dropShadow, false, backgroundColor);
     }
 
     private static boolean isStable(FormattedCharSequence text) {
@@ -237,9 +254,10 @@ public final class TextLayoutCache {
 
         private FormattedCharSequence hold(FormattedCharSequence text) {
             long frame = ClientClock.frame();
-            Held held  = this.held.get(text);
 
             this.evictUnused(frame);
+
+            Held held = this.held.get(text);
 
             if (held != null) {
                 held.frame = frame;
