@@ -17,6 +17,7 @@ public final class GlyphVertexCache {
     private static final long                       UNUSED_MILLIS = 1000L;
     private static final long                       HOT_FRAMES    = 1L;
     private static final int                        MAX_ENTRIES   = 4096;
+    private static final int                        KEPT_ENTRIES  = MAX_ENTRIES / 2;
     private static final Map<TextRenderable, Entry> ENTRIES       = new IdentityHashMap<>();
     private static final Matrix4f                   MATRIX        = new Matrix4f();
 
@@ -115,7 +116,7 @@ public final class GlyphVertexCache {
             iterator.remove();
         }
 
-        if (ENTRIES.size() >= MAX_ENTRIES)
+        if (ENTRIES.size() > KEPT_ENTRIES)
             clear();
     }
 
