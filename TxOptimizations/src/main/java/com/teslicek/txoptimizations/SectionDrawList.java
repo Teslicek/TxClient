@@ -189,10 +189,6 @@ public final class SectionDrawList {
         return this;
     }
 
-    public static int visibleRefills() {
-        return VisibleSectionBuffers.stamp();
-    }
-
     public long build() {
         return this.build;
     }
