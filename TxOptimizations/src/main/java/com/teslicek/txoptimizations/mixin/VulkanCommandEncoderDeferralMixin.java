@@ -10,6 +10,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDebug;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanRenderPass;
 import com.mojang.renderpearl.backend.vulkan.checkpoints.CheckpointExtension;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
@@ -284,17 +285,31 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         this.txoptimizations$deferDepth ++;
     }
 
+    @Inject(method = "writeToTexture", at = @At("HEAD"))
+    private void txoptimizations$beginTextureWrite(GpuTexture destination, ByteBuffer source, int mipLevel, int depthOrLayer, int destX, int destY, int width, int height, CallbackInfo ci) {
+        this.txoptimizations$beginTextureUpload(destination, mipLevel, depthOrLayer, destX, destY, width, height, 0L, 0L, 0L);
+    }
+
+    @Inject(method = "copyBufferToTexture", at = @At("HEAD"))
+    private void txoptimizations$beginTextureCopy(GpuBufferSlice source, int sourceX, int sourceY, int sourceWidth, int sourceHeight, GpuTexture destination, int destinationX, int destinationY, int copyWidth, int copyHeight, int mipLevel, int arrayLayer, CallbackInfo ci) {
+        long texelSize = destination.getFormat().blockSize();
+        long start     = source.offset() + (sourceX + (long) sourceY * sourceWidth) * texelSize;
+        long end       = start + ((long) (copyHeight - 1) * sourceWidth + copyWidth) * texelSize;
+
+        this.txoptimizations$beginTextureUpload(destination, mipLevel, arrayLayer, destinationX, destinationY, copyWidth, copyHeight, ((VulkanGpuBuffer) source.buffer()).vkBuffer(), start, end);
+    }
+
     @Inject(method = "writeTimestamp", at = @At("HEAD"))
     private void txoptimizations$beginTimestamp(CallbackInfo ci) {
         this.txoptimizations$deferDepth ++;
     }
 
-    @Inject(method = {"writeTimestamp", "writeToBuffer", "copyToBuffer"}, at = @At("RETURN"))
+    @Inject(method = {"writeTimestamp", "writeToBuffer", "copyToBuffer", "writeToTexture", "copyBufferToTexture"}, at = @At("RETURN"))
     private void txoptimizations$endDeferred(CallbackInfo ci) {
         this.txoptimizations$deferDepth --;
     }
 
-    @Redirect(method = {"writeToBuffer", "copyToBuffer"}, at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanCommandEncoder;memoryBarrier(Lorg/lwjgl/system/MemoryStack;)V"))
+    @Redirect(method = {"writeToBuffer", "copyToBuffer", "writeToTexture", "copyBufferToTexture"}, at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanCommandEncoder;memoryBarrier(Lorg/lwjgl/system/MemoryStack;)V"))
     private void txoptimizations$deferUploadBarrier(VulkanCommandEncoder encoder, MemoryStack stack) {
         this.txoptimizations$addPending(this.txoptimizations$uploadBuffer, this.txoptimizations$uploadStart, this.txoptimizations$uploadEnd);
 
@@ -302,6 +317,38 @@ public abstract class VulkanCommandEncoderDeferralMixin {
             this.txoptimizations$addPending(this.txoptimizations$readBuffer, this.txoptimizations$readStart, this.txoptimizations$readEnd);
 
         this.txoptimizations$barrierPending = true;
+    }
+
+    @Unique
+    private void txoptimizations$beginTextureUpload(GpuTexture destination, int mipLevel, int layer, int x, int y, int width, int height, long readBuffer, long readStart, long readEnd) {
+        if (mipLevel < 0 || mipLevel > 0xFF || layer < 0 || layer > 0xFF || x < 0 || y < 0 || width <= 0 || height <= 0)
+            throw new IllegalStateException("Texture upload to mip " + mipLevel + " layer " + layer + " at " + x + "," + y + " sized " + width + "x" + height + " is out of the tracked range");
+
+        if (destination == this.txoptimizations$clearColorTexture || destination == this.txoptimizations$clearDepthTexture)
+            this.txoptimizations$flushClears();
+
+        long image       = ((VulkanGpuTexture) destination).vkImage();
+        long rowWidth    = destination.getWidth(mipLevel);
+        long subresource = (long) mipLevel << 56 | (long) layer << 48;
+        long first       = y * rowWidth + x;
+        long last        = (y + height - 1L) * rowWidth + x + width;
+
+        if (last > 1L << 48)
+            throw new IllegalStateException("Texture upload ends at texel " + last + ", past the tracked range");
+
+        long start = subresource + first;
+        long end   = subresource + last;
+
+        if (this.txoptimizations$overlapsPending(image, start, end) || readBuffer != 0L && this.txoptimizations$overlapsPending(readBuffer, readStart, readEnd))
+            this.txoptimizations$flushBarrier();
+
+        this.txoptimizations$uploadBuffer = image;
+        this.txoptimizations$uploadStart  = start;
+        this.txoptimizations$uploadEnd    = end;
+        this.txoptimizations$readBuffer   = readBuffer;
+        this.txoptimizations$readStart    = readStart;
+        this.txoptimizations$readEnd      = readEnd;
+        this.txoptimizations$deferDepth ++;
     }
 
     @Unique
