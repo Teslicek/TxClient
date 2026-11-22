@@ -2,7 +2,9 @@ package com.teslicek.txoptimizations;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.phys.shapes.ArrayVoxelShape;
 import net.minecraft.world.phys.shapes.DiscreteVoxelShape;
@@ -11,11 +13,17 @@ public final class BlockStateCacheDedup {
 
     private static final Map<ShapeKey, ArrayVoxelShape> COLLISION_SHAPES = new ConcurrentHashMap<>();
     private static final Map<SturdyKey, boolean[]>      FACE_STURDY      = new ConcurrentHashMap<>();
+    private static final Queue<Replacement>             REPLACEMENTS     = new ConcurrentLinkedQueue<>();
+
+    private static volatile boolean finished;
 
     private BlockStateCacheDedup() {
     }
 
     public static void deduplicate(BlockBehaviour.BlockStateBase.Cache cache) {
+        if (finished)
+            throw new IllegalStateException("A block state cache was built after the shared shapes were finished");
+
         cache.faceSturdy = FACE_STURDY.computeIfAbsent(new SturdyKey(cache.faceSturdy), SturdyKey::faces);
 
         if (!(cache.collisionShape instanceof ArrayVoxelShape shape))
@@ -26,12 +34,31 @@ public final class BlockStateCacheDedup {
         if (kept == shape)
             return;
 
-        shape.xs             = kept.xs;
-        shape.ys             = kept.ys;
-        shape.zs             = kept.zs;
-        shape.shape          = kept.shape;
-        shape.faces          = kept.faces;
         cache.collisionShape = kept;
+        REPLACEMENTS.add(new Replacement(shape, kept));
+    }
+
+    public static void finish() {
+        if (finished)
+            throw new IllegalStateException("Shared block state shapes were already finished");
+
+        finished = true;
+
+        for (Replacement replacement : REPLACEMENTS) {
+            ArrayVoxelShape duplicate = replacement.duplicate();
+            ArrayVoxelShape kept      = replacement.kept();
+
+            duplicate.xs    = kept.xs;
+            duplicate.ys    = kept.ys;
+            duplicate.zs    = kept.zs;
+            duplicate.shape = kept.shape;
+            duplicate.faces = kept.faces;
+        }
+
+        REPLACEMENTS.clear();
+    }
+
+    private record Replacement(ArrayVoxelShape duplicate, ArrayVoxelShape kept) {
     }
 
     private static final class SturdyKey {
