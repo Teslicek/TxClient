@@ -20,5 +20,6 @@ public final class BlockStateCacheBatch {
 
         pending = new ArrayList<>();
         states.parallelStream().forEach(BlockState::initCache);
+        BlockStateCacheDedup.finish();
     }
 }

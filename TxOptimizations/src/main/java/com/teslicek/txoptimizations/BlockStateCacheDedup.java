@@ -1,61 +1,127 @@
 package com.teslicek.txoptimizations;
 
-import it.unimi.dsi.fastutil.Hash;
-import it.unimi.dsi.fastutil.booleans.BooleanArrays;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap;
+import java.util.Arrays;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.phys.shapes.ArrayVoxelShape;
 import net.minecraft.world.phys.shapes.DiscreteVoxelShape;
 
 public final class BlockStateCacheDedup {
 
-    private static final Map<ArrayVoxelShape, ArrayVoxelShape> COLLISION_SHAPES = new Object2ObjectOpenCustomHashMap<>(new ShapeStrategy());
-    private static final Map<boolean[], boolean[]>             FACE_STURDY      = new Object2ObjectOpenCustomHashMap<>(BooleanArrays.HASH_STRATEGY);
+    private static final Map<ShapeKey, ArrayVoxelShape> COLLISION_SHAPES = new ConcurrentHashMap<>();
+    private static final Map<SturdyKey, boolean[]>      FACE_STURDY      = new ConcurrentHashMap<>();
+    private static final Queue<Replacement>             REPLACEMENTS     = new ConcurrentLinkedQueue<>();
+
+    private static volatile boolean finished;
 
     private BlockStateCacheDedup() {
     }
 
-    public static synchronized void deduplicate(BlockBehaviour.BlockStateBase.Cache cache) {
-        cache.faceSturdy = FACE_STURDY.computeIfAbsent(cache.faceSturdy, Function.identity());
+    public static void deduplicate(BlockBehaviour.BlockStateBase.Cache cache) {
+        if (finished)
+            throw new IllegalStateException("A block state cache was built after the shared shapes were finished");
+
+        cache.faceSturdy = FACE_STURDY.computeIfAbsent(new SturdyKey(cache.faceSturdy), SturdyKey::faces);
 
         if (!(cache.collisionShape instanceof ArrayVoxelShape shape))
             return;
 
-        ArrayVoxelShape kept = COLLISION_SHAPES.computeIfAbsent(shape, Function.identity());
+        ArrayVoxelShape kept = COLLISION_SHAPES.computeIfAbsent(new ShapeKey(shape), ShapeKey::shape);
 
         if (kept == shape)
             return;
 
-        shape.xs             = kept.xs;
-        shape.ys             = kept.ys;
-        shape.zs             = kept.zs;
-        shape.shape          = kept.shape;
-        shape.faces          = kept.faces;
         cache.collisionShape = kept;
+        REPLACEMENTS.add(new Replacement(shape, kept));
     }
 
-    private static final class ShapeStrategy implements Hash.Strategy<ArrayVoxelShape> {
+    public static void finish() {
+        if (finished)
+            throw new IllegalStateException("Shared block state shapes were already finished");
+
+        finished = true;
+
+        for (Replacement replacement : REPLACEMENTS) {
+            ArrayVoxelShape duplicate = replacement.duplicate();
+            ArrayVoxelShape kept      = replacement.kept();
+
+            duplicate.xs    = kept.xs;
+            duplicate.ys    = kept.ys;
+            duplicate.zs    = kept.zs;
+            duplicate.shape = kept.shape;
+            duplicate.faces = kept.faces;
+        }
+
+        REPLACEMENTS.clear();
+    }
+
+    private record Replacement(ArrayVoxelShape duplicate, ArrayVoxelShape kept) {
+    }
+
+    private static final class SturdyKey {
+
+        private final boolean[] faces;
+        private final int       hash;
+
+        private SturdyKey(boolean[] faces) {
+            this.faces = faces;
+            this.hash  = Arrays.hashCode(faces);
+        }
+
+        private boolean[] faces() {
+            return this.faces;
+        }
 
         @Override
-        public int hashCode(ArrayVoxelShape shape) {
+        public boolean equals(Object other) {
+            return other instanceof SturdyKey that && Arrays.equals(this.faces, that.faces);
+        }
+
+        @Override
+        public int hashCode() {
+            return this.hash;
+        }
+    }
+
+    private static final class ShapeKey {
+
+        private final ArrayVoxelShape shape;
+        private final int             hash;
+
+        private ShapeKey(ArrayVoxelShape shape) {
+            this.shape = shape;
+            this.hash  = shapeHash(shape);
+        }
+
+        private ArrayVoxelShape shape() {
+            return this.shape;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof ShapeKey that))
+                return false;
+
+            ArrayVoxelShape a = this.shape;
+            ArrayVoxelShape b = that.shape;
+
+            return a == b || a.xs.equals(b.xs) && a.ys.equals(b.ys) && a.zs.equals(b.zs) && sameOccupancy(a.shape, b.shape);
+        }
+
+        @Override
+        public int hashCode() {
+            return this.hash;
+        }
+
+        private static int shapeHash(ArrayVoxelShape shape) {
             int hash = shape.xs.hashCode();
             hash = 31 * hash + shape.ys.hashCode();
             hash = 31 * hash + shape.zs.hashCode();
 
             return 31 * hash + occupancyHash(shape.shape);
-        }
-
-        @Override
-        public boolean equals(ArrayVoxelShape a, ArrayVoxelShape b) {
-            if (a == b)
-                return true;
-
-            if (a == null || b == null)
-                return false;
-
-            return a.xs.equals(b.xs) && a.ys.equals(b.ys) && a.zs.equals(b.zs) && sameOccupancy(a.shape, b.shape);
         }
 
         private static int occupancyHash(DiscreteVoxelShape shape) {
