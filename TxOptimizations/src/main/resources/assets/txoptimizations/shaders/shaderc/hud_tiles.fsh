@@ -5,7 +5,7 @@ uniform sampler2D Hud;
 
 layout(location = 0) out vec4 fragColor;
 
-const int TILE = 32;
+const int TILE = 16;
 
 void main() {
     ivec2 start = ivec2(gl_FragCoord.xy) * TILE;

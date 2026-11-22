@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 final class HudTileMask {
 
-    private static final int              TILE       = 32;
+    private static final int              TILE       = 16;
     private static final int              TILE_BYTES = 4;
     private static final int              CORNERS    = 3;
     private static final int              AREAS      = 16;
