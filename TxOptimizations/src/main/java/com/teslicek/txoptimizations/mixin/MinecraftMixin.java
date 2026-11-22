@@ -240,6 +240,9 @@ public abstract class MinecraftMixin {
     @Unique
     private boolean txoptimizations$frameAcquiredEarly;
 
+    @Unique
+    private volatile boolean txoptimizations$needsReconfiguring = true;
+
     @Redirect(method = "renderFrame", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;isAcquired()Z", ordinal = 0))
     private boolean txoptimizations$startWithEarlyImage(GpuSurface surface) {
         return false;
@@ -247,17 +250,19 @@ public abstract class MinecraftMixin {
 
     @ModifyExpressionValue(method = "renderFrame", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;windowSurfaceNeedsReconfiguring:Z", opcode = Opcodes.GETFIELD))
     private boolean txoptimizations$deferAcquire(boolean needsReconfiguring) {
-        if (needsReconfiguring)
+        boolean reconfigure = this.txoptimizations$needsReconfiguring;
+
+        if (reconfigure)
             RenderWorker.awaitFrame();
 
-        this.txoptimizations$acquireDeferred    = !needsReconfiguring;
+        this.txoptimizations$acquireDeferred    = !reconfigure;
         this.txoptimizations$holdFrame          = !this.txoptimizations$worldShown && this.level != null && this.gui.screen() instanceof LevelLoadingScreen;
         this.txoptimizations$frameAcquiredEarly = false;
 
         if (this.level != null && !this.txoptimizations$holdFrame)
             this.txoptimizations$worldShown = true;
 
-        return needsReconfiguring;
+        return reconfigure;
     }
 
     @Redirect(method = "renderFrame", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;isSuboptimal()Z"))
@@ -272,12 +277,19 @@ public abstract class MinecraftMixin {
     private void txoptimizations$dropEarlyBeforeConfigure(GpuSurface surface, GpuSurface.Configuration config) throws SurfaceException {
         this.txoptimizations$dropEarlyAcquire(surface);
         surface.configure(config);
+        this.txoptimizations$needsReconfiguring = false;
     }
 
     @Redirect(method = "renderFrame", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;acquireNextTexture()V"))
     private void txoptimizations$useEarlyAcquire(GpuSurface surface) throws SurfaceException {
         if (!this.txoptimizations$frameAcquiredEarly) {
-            surface.acquireNextTexture();
+            try {
+                surface.acquireNextTexture();
+            } catch (SurfaceException exception) {
+                this.txoptimizations$needsReconfiguring = true;
+
+                throw exception;
+            }
 
             return;
         }
@@ -288,8 +300,12 @@ public abstract class MinecraftMixin {
         this.txoptimizations$imageAcquiredEarly  = false;
         this.txoptimizations$earlyAcquireFailure = null;
 
-        if (failure != null)
-            throw failure;
+        if (failure == null)
+            return;
+
+        this.txoptimizations$needsReconfiguring = true;
+
+        throw failure;
     }
 
     @ModifyExpressionValue(method = "renderFrame", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;surfaceIsInvalid:Z", opcode = Opcodes.GETFIELD))
@@ -445,8 +461,9 @@ public abstract class MinecraftMixin {
 
             try {
                 this.windowSurface.configure(config);
-                this.surfaceIsInvalid                = false;
-                this.windowSurfaceNeedsReconfiguring = false;
+                this.surfaceIsInvalid                   = false;
+                this.windowSurfaceNeedsReconfiguring    = false;
+                this.txoptimizations$needsReconfiguring = false;
             } catch (SurfaceException exception) {
                 LOGGER.warn("Couldn't configure surface to {}", config, exception);
                 this.surfaceIsInvalid = true;
@@ -462,8 +479,9 @@ public abstract class MinecraftMixin {
             this.windowSurface.acquireNextTexture();
         } catch (SurfaceException ex) {
             LOGGER.warn("Couldn't acquire next surface texture with config {}", this.windowSurface.currentConfiguration(), ex);
-            this.surfaceIsInvalid                = true;
-            this.windowSurfaceNeedsReconfiguring = true;
+            this.surfaceIsInvalid                   = true;
+            this.windowSurfaceNeedsReconfiguring    = true;
+            this.txoptimizations$needsReconfiguring = true;
         }
 
         FramePath.recordAcquire(System.nanoTime() - acquireStart);
@@ -487,6 +505,11 @@ public abstract class MinecraftMixin {
     @Inject(method = {"close", "setLevel", "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V", "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", "clearClientLevel", "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;)V", "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;Z)V", "invalidateSurfaceConfiguration", "setCameraEntity"}, at = @At("HEAD"), require = 9)
     private void txoptimizations$waitBeforeLevelChange(CallbackInfo ci) {
         RenderWorker.awaitFromMain();
+    }
+
+    @Inject(method = "invalidateSurfaceConfiguration", at = @At("TAIL"), require = 1)
+    private void txoptimizations$publishReconfigure(CallbackInfo ci) {
+        this.txoptimizations$needsReconfiguring = true;
     }
 
     @Inject(method = "runTick", at = @At("HEAD"), require = 1)
