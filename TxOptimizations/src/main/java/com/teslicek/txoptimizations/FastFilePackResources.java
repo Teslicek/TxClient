@@ -3,14 +3,15 @@ package com.teslicek.txoptimizations;
 import com.mojang.logging.LogUtils;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import net.minecraft.resources.Identifier;
@@ -27,7 +28,7 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
 
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    private String[] sortedPaths = new String[0];
+    private ZipEntry[] sortedEntries = new ZipEntry[0];
     private Map<String, Set<String>> namespaces = new HashMap<>();
     private ZipFile zipFile;
     private final List<String> prefixStack;
@@ -60,12 +61,12 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
                 return;
             }
 
-            ArrayList<String> paths = new ArrayList<>(8192);
+            ArrayList<ZipEntry>             files   = new ArrayList<>(8192);
             Enumeration<? extends ZipEntry> entries = this.zipFile.entries();
 
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
-                String path = entry.getName();
+                String   path  = entry.getName();
 
                 if (entry.isDirectory()) {
                     this.indexNamespace(path.substring(0, path.length() - 1));
@@ -73,13 +74,12 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
                 }
 
                 this.indexNamespace(path);
-                paths.add(path);
+                files.add(entry);
             }
 
-            this.sortedPaths = paths.toArray(new String[0]);
+            files.sort(Comparator.comparing(ZipEntry::getName));
 
-            Arrays.sort(this.sortedPaths);
-
+            this.sortedEntries   = files.toArray(new ZipEntry[0]);
             this.fileTreeIndexed = true;
         }
     }
@@ -167,57 +167,32 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
     @Override
     public void listResources(PackType packType, String namespace, String path, ResourceOutput resourceOutput) {
         this.ensureFileTree();
-        String packDir = packType.getDirectory();
-        String[] paths = this.sortedPaths;
 
-        if (paths.length == 0)
-            return;
+        String folder = packType.getDirectory() + "/" + namespace + "/";
 
         if (this.prefixStack.size() == 1) {
-            String namespacePrefix = this.prefixStack.get(0) + packDir + "/" + namespace + "/";
-            String dirPrefix = namespacePrefix + path + "/";
-            String endExclusive = dirPrefix + Character.MAX_VALUE;
+            this.listRange(this.prefixStack.getFirst() + folder, namespace, path, resourceOutput);
 
-            this.emitRangePaths(paths, dirPrefix, endExclusive, namespacePrefix, namespace, resourceOutput);
             return;
         }
 
         HashMap<Identifier, IoSupplier<InputStream>> scratch = HashMap.newHashMap(2048);
 
-        for (String overlayPrefix : this.prefixStack) {
-            String namespacePrefix = overlayPrefix + packDir + "/" + namespace + "/";
-            String dirPrefix = namespacePrefix + path + "/";
-            String endExclusive = dirPrefix + Character.MAX_VALUE;
-
-            int lo = lowerBound(paths, dirPrefix);
-            int hi = lowerBound(paths, endExclusive);
-
-            for (int q = lo; q < hi; q++) {
-                String filePath = paths[q];
-                String rlPath = filePath.substring(namespacePrefix.length());
-                Identifier location = Identifier.tryBuild(namespace, rlPath);
-
-                if (location == null) {
-                    LOGGER.warn("Invalid path in datapack: {}:{}, ignoring", namespace, rlPath);
-                    continue;
-                }
-
-                scratch.putIfAbsent(location, this.getResource(filePath));
-            }
-        }
+        for (String prefix : this.prefixStack)
+            this.listRange(prefix + folder, namespace, path, scratch::putIfAbsent);
 
         scratch.forEach(resourceOutput);
     }
 
-    private void emitRangePaths(String[] paths, String dirPrefix, String endExclusive, String namespacePrefix, String namespace, ResourceOutput resourceOutput) {
-        int lo = lowerBound(paths, dirPrefix);
-        int hi = lowerBound(paths, endExclusive);
-        ZipFile zf = this.zipFile;
-        int nsPrefixLen = namespacePrefix.length();
+    private void listRange(String namespacePrefix, String namespace, String path, BiConsumer<Identifier, IoSupplier<InputStream>> output) {
+        ZipEntry[] entries   = this.sortedEntries;
+        String     dirPrefix = namespacePrefix + path + "/";
+        int        from      = lowerBound(entries, dirPrefix);
+        int        to        = lowerBound(entries, dirPrefix + Character.MAX_VALUE);
 
-        for (int q = lo; q < hi; q++) {
-            String filePath = paths[q];
-            String rlPath = filePath.substring(nsPrefixLen);
+        for (int i = from; i < to; i ++) {
+            ZipEntry   entry    = entries[i];
+            String     rlPath   = entry.getName().substring(namespacePrefix.length());
             Identifier location = Identifier.tryBuild(namespace, rlPath);
 
             if (location == null) {
@@ -225,30 +200,24 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
                 continue;
             }
 
-            ZipEntry entry = zf.getEntry(filePath);
-
-            if (entry == null)
-                continue;
-
-            resourceOutput.accept(location, IoSupplier.create(zf, entry));
+            output.accept(location, IoSupplier.create(this.zipFile, entry));
         }
     }
 
-    static int lowerBound(String[] sorted, String key) {
-        int lo = 0;
-        int hi = sorted.length;
+    private static int lowerBound(ZipEntry[] sorted, String key) {
+        int low  = 0;
+        int high = sorted.length;
 
-        while (lo < hi) {
-            int mid = (lo + hi) >>> 1;
-            String mv = sorted[mid];
+        while (low < high) {
+            int middle = (low + high) >>> 1;
 
-            if (mv.compareTo(key) < 0)
-                lo = mid + 1;
+            if (sorted[middle].getName().compareTo(key) < 0)
+                low = middle + 1;
             else
-                hi = mid;
+                high = middle;
         }
 
-        return lo;
+        return low;
     }
 
     @Override
@@ -271,7 +240,7 @@ public class FastFilePackResources extends AbstractPackMetadataResources impleme
         IOUtils.closeQuietly(this.zipFile);
         this.zipFile = null;
         this.namespaces = null;
-        this.sortedPaths = new String[0];
+        this.sortedEntries = new ZipEntry[0];
         this.fileTreeIndexed = false;
     }
 }
