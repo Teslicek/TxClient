@@ -37,6 +37,7 @@ public final class DisplayPreCull {
     private static final FrustumIntersection FRUSTUM         = new FrustumIntersection();
     private static final Vector3f            CORNER          = new Vector3f();
     private static final Vector3f            AXIS            = new Vector3f(0.0F, Mth.SQRT_OF_TWO / 2.0F, Mth.SQRT_OF_TWO / 2.0F);
+    private static final PoseStack           BOB             = new PoseStack();
 
     private static double cameraX;
     private static double cameraY;
@@ -49,19 +50,19 @@ public final class DisplayPreCull {
         GameRenderState   state   = renderer.gameRenderState();
         CameraRenderState camera  = state.levelRenderState.cameraRenderState;
         PlayerRenderState player  = state.levelRenderState.playerRenderState;
-        PoseStack         bob     = new PoseStack();
         float             scale   = state.optionsRenderState.screenEffectScale;
         float             spin    = Math.max(player.portalEffectIntensity, player.nauseaEffectIntensity) * (scale * scale);
         int               parity  = RenderStateBuffers.parity();
         Matrix4f          project = PROJECTIONS[parity];
         Matrix4f          view    = VIEWS[parity];
 
-        ((GameRendererBobAccessor) renderer).txoptimizations$bobHurt(camera, bob);
+        BOB.setIdentity();
+        ((GameRendererBobAccessor) renderer).txoptimizations$bobHurt(camera, BOB);
 
         if (state.optionsRenderState.bobView)
-            ((GameRendererBobAccessor) renderer).txoptimizations$bobView(camera, bob);
+            ((GameRendererBobAccessor) renderer).txoptimizations$bobView(camera, BOB);
 
-        project.set(camera.projectionMatrix).mul(bob.last().pose());
+        project.set(camera.projectionMatrix).mul(BOB.last().pose());
 
         if (spin > 0.0F) {
             float skew  = 5.0F / (spin * spin + 5.0F) - spin * 0.04F;
