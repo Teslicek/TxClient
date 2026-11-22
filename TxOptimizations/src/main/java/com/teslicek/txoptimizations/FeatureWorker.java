@@ -22,13 +22,14 @@ final class FeatureWorker {
     private static final long MAX_INLINE_NANOS = 1_000_000_000L;
     private static final long OVERHEAD_NANOS   = 3_000L;
 
-    private final AtomicReference<Runnable> job        = new AtomicReference<>();
-    private final AtomicInteger             claimed    = new AtomicInteger();
-    private final List<List<?>>             batches    = new ArrayList<>();
-    private final Runnable                  prepareJob = this::prepare;
+    private final AtomicReference<Runnable> job            = new AtomicReference<>();
+    private final AtomicInteger             claimed        = new AtomicInteger();
+    private final List<List<?>>             batches        = new ArrayList<>();
+    private final Runnable                  prepareJob     = this::prepare;
+    private final FeatureFrameContext[]     workerContexts = new FeatureFrameContext[2];
     private final StagedVertexBuffer        shard;
     private final Thread                    thread;
-    private volatile boolean                done       = true;
+    private volatile boolean                done           = true;
     private volatile boolean                parked;
     private volatile Throwable              failure;
     private volatile long                   jobNanos;
@@ -36,6 +37,7 @@ final class FeatureWorker {
     private FeatureFrameContext             workerContext;
     private FeatureRendererMap              renderers;
     private List<SubmitNode>                submits;
+    private int                             replacedContext;
     private int                             windowFrames;
     private long                            windowSavedNanos;
     private int                             inlineFrames;
@@ -161,12 +163,17 @@ final class FeatureWorker {
     }
 
     private FeatureFrameContext workerContext(FeatureFrameContext context) {
-        FeatureFrameContext cached = this.workerContext;
+        for (FeatureFrameContext cached : this.workerContexts) {
+            if (cached != null && cached.options() == context.options() && cached.font() == context.font() && cached.blockStateModelSet() == context.blockStateModelSet() && cached.blockColors() == context.blockColors() && cached.textureManager() == context.textureManager() && cached.atlasManager() == context.atlasManager() && cached.lightmap() == context.lightmap())
+                return cached;
+        }
 
-        if (cached != null && cached.options() == context.options() && cached.font() == context.font() && cached.blockStateModelSet() == context.blockStateModelSet() && cached.blockColors() == context.blockColors() && cached.textureManager() == context.textureManager() && cached.atlasManager() == context.atlasManager() && cached.lightmap() == context.lightmap())
-            return cached;
+        FeatureFrameContext created = new FeatureFrameContext(context.options(), context.font(), context.blockStateModelSet(), context.blockColors(), context.textureManager(), context.atlasManager(), context.lightmap(), this.shard);
 
-        return new FeatureFrameContext(context.options(), context.font(), context.blockStateModelSet(), context.blockColors(), context.textureManager(), context.atlasManager(), context.lightmap(), this.shard);
+        this.replacedContext                      = 1 - this.replacedContext;
+        this.workerContexts[this.replacedContext] = created;
+
+        return created;
     }
 
     private void prepare() {
