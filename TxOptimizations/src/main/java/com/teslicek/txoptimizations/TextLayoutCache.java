@@ -237,9 +237,10 @@ public final class TextLayoutCache {
 
         private FormattedCharSequence hold(FormattedCharSequence text) {
             long frame = ClientClock.frame();
-            Held held  = this.held.get(text);
 
             this.evictUnused(frame);
+
+            Held held = this.held.get(text);
 
             if (held != null) {
                 held.frame = frame;
