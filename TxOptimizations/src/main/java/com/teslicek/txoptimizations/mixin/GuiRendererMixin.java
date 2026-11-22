@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -117,8 +118,11 @@ public abstract class GuiRendererMixin {
     @Unique
     private final GlyphRunBuilder txoptimizations$glyphRuns = new GlyphRunBuilder();
 
+    @Unique
+    private final Consumer<GuiTextRenderState> txoptimizations$addText = text -> this.txoptimizations$glyphRuns.add(this.renderState, text);
+
     @Overwrite
     private void prepareText() {
-        this.renderState.forEachText(text -> this.txoptimizations$glyphRuns.add(this.renderState, text));
+        this.renderState.forEachText(this.txoptimizations$addText);
     }
 }
