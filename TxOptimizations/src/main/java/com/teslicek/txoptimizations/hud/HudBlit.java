@@ -13,7 +13,6 @@ import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
@@ -21,7 +20,7 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 
-record HudBlit(RenderTarget target, List<ScreenRectangle> areas, ScreenRectangle bounds) implements GuiElementRenderState {
+record HudBlit(RenderTarget target, HudBlitAreas areas) implements GuiElementRenderState {
 
     private static final int COLOR_WRITE_MASK = 7;
 
@@ -41,11 +40,13 @@ record HudBlit(RenderTarget target, List<ScreenRectangle> areas, ScreenRectangle
 
     @Override
     public void buildVertices(VertexConsumer vertices) {
-        for (ScreenRectangle area : this.areas) {
-            float left   = area.left();
-            float top    = area.top();
-            float right  = area.right();
-            float bottom = area.bottom();
+        float[] edges = this.areas.edges();
+
+        for (int index = 0; index < edges.length; index += HudBlitAreas.EDGES) {
+            float left   = edges[index];
+            float top    = edges[index + 1];
+            float right  = edges[index + 2];
+            float bottom = edges[index + 3];
 
             vertices.addVertex(left, top, 0.0F).setUv(0.0F, 0.0F);
             vertices.addVertex(left, bottom, 0.0F).setUv(0.0F, 0.0F);
@@ -64,6 +65,11 @@ record HudBlit(RenderTarget target, List<ScreenRectangle> areas, ScreenRectangle
     @Override
     public TextureSetup textureSetup() {
         return TextureSetup.singleTexture(this.target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+    }
+
+    @Override
+    public ScreenRectangle bounds() {
+        return this.areas.bounds();
     }
 
     @Override

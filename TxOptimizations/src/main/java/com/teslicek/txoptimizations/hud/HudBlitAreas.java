@@ -1,28 +1,40 @@
 package com.teslicek.txoptimizations.hud;
 
-import java.util.List;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 
-record HudBlitAreas(List<ScreenRectangle> areas, ScreenRectangle bounds) {
+record HudBlitAreas(float[] edges, ScreenRectangle bounds) {
 
-    static final HudBlitAreas EMPTY = new HudBlitAreas(List.of(), ScreenRectangle.empty());
+    static final int          EDGES = 4;
+    static final HudBlitAreas EMPTY = new HudBlitAreas(new float[0], ScreenRectangle.empty());
 
-    static HudBlitAreas of(List<ScreenRectangle> areas) {
-        if (areas.isEmpty())
+    static HudBlitAreas of(float[] edges) {
+        if (edges.length % EDGES != 0)
+            throw new IllegalStateException("HUD blit edges do not form whole areas: " + edges.length);
+
+        if (edges.length == 0)
             return EMPTY;
 
-        int left   = Integer.MAX_VALUE;
-        int top    = Integer.MAX_VALUE;
-        int right  = Integer.MIN_VALUE;
-        int bottom = Integer.MIN_VALUE;
+        float left   = Float.MAX_VALUE;
+        float top    = Float.MAX_VALUE;
+        float right  = -Float.MAX_VALUE;
+        float bottom = -Float.MAX_VALUE;
 
-        for (ScreenRectangle area : areas) {
-            left   = Math.min(left, area.left());
-            top    = Math.min(top, area.top());
-            right  = Math.max(right, area.right());
-            bottom = Math.max(bottom, area.bottom());
+        for (int index = 0; index < edges.length; index += EDGES) {
+            left   = Math.min(left, edges[index]);
+            top    = Math.min(top, edges[index + 1]);
+            right  = Math.max(right, edges[index + 2]);
+            bottom = Math.max(bottom, edges[index + 3]);
         }
 
-        return new HudBlitAreas(areas, new ScreenRectangle(left, top, right - left, bottom - top));
+        int boundsLeft   = (int) Math.floor(left);
+        int boundsTop    = (int) Math.floor(top);
+        int boundsRight  = (int) Math.ceil(right);
+        int boundsBottom = (int) Math.ceil(bottom);
+
+        return new HudBlitAreas(edges, new ScreenRectangle(boundsLeft, boundsTop, boundsRight - boundsLeft, boundsBottom - boundsTop));
+    }
+
+    boolean isEmpty() {
+        return this.edges.length == 0;
     }
 }

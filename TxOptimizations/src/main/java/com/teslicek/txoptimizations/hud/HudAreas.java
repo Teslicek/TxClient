@@ -1,8 +1,6 @@
 package com.teslicek.txoptimizations.hud;
 
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
+import java.util.Arrays;
 
 final class HudAreas {
 
@@ -47,8 +45,9 @@ final class HudAreas {
         this.mergeOverlapping(index);
     }
 
-    List<ScreenRectangle> rectangles(int width, int height) {
-        List<ScreenRectangle> rectangles = new ArrayList<>(this.count);
+    HudBlitAreas blitAreas(int width, int height) {
+        float[] edges = new float[this.count * HudBlitAreas.EDGES];
+        int     size  = 0;
 
         for (int index = 0; index < this.count; index ++) {
             int areaLeft   = Math.max(this.left[index], 0);
@@ -56,11 +55,16 @@ final class HudAreas {
             int areaRight  = Math.min(this.right[index], width);
             int areaBottom = Math.min(this.bottom[index], height);
 
-            if (areaRight > areaLeft && areaBottom > areaTop)
-                rectangles.add(new ScreenRectangle(areaLeft, areaTop, areaRight - areaLeft, areaBottom - areaTop));
+            if (areaRight <= areaLeft || areaBottom <= areaTop)
+                continue;
+
+            edges[size ++] = areaLeft;
+            edges[size ++] = areaTop;
+            edges[size ++] = areaRight;
+            edges[size ++] = areaBottom;
         }
 
-        return rectangles;
+        return HudBlitAreas.of(Arrays.copyOf(edges, size));
     }
 
     private int cheapestMerge(int areaLeft, int areaTop, int areaRight, int areaBottom) {

@@ -40,9 +40,9 @@ public final class HudFrameOps {
         pending.add(new Clear(target));
     }
 
-    static void tiles(HudTileMask tiles, RenderTarget source, int serial) {
+    static void tiles(HudTileMask tiles, RenderTarget source, int serial, int guiScale) {
         requireExtraction();
-        pending.add(new Tiles(tiles, source, serial));
+        pending.add(new Tiles(tiles, source, serial, guiScale));
     }
 
     public static List<Op> takeForFrame() {
@@ -69,7 +69,7 @@ public final class HudFrameOps {
             switch (op) {
                 case Flush flush -> runFlush(flush);
                 case Clear clear -> RenderSystem.getDevice().createCommandEncoder().clearColorTexture(clear.target.getColorTexture(), CLEAR_COLOR);
-                case Tiles tiles -> tiles.tiles.render(tiles.source, tiles.serial);
+                case Tiles tiles -> tiles.tiles.render(tiles.source, tiles.serial, tiles.guiScale);
             }
         }
     }
@@ -122,6 +122,6 @@ public final class HudFrameOps {
     private record Clear(RenderTarget target) implements Op {
     }
 
-    private record Tiles(HudTileMask tiles, RenderTarget source, int serial) implements Op {
+    private record Tiles(HudTileMask tiles, RenderTarget source, int serial, int guiScale) implements Op {
     }
 }

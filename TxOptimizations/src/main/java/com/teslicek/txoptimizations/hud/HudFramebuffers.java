@@ -4,7 +4,6 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.renderpearl.api.GpuFormat;
-import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 
@@ -38,11 +37,10 @@ final class HudFramebuffers {
         this.height     = window.getHeight();
         this.guiScale   = window.getGuiScale();
         this.frontAreas = HudBlitAreas.EMPTY;
-        this.fullScreen = HudBlitAreas.of(List.of(new ScreenRectangle(0, 0, window.getGuiScaledWidth(), window.getGuiScaledHeight())));
+        this.fullScreen = HudBlitAreas.of(new float[] {0.0F, 0.0F, (float) this.width / this.guiScale, (float) this.height / this.guiScale});
         this.backAreas.clear();
         this.back.resize(this.width, this.height);
         this.front.resize(this.width, this.height);
-        this.tiles.resize(window);
         this.markForCatchUp();
     }
 
@@ -55,9 +53,9 @@ final class HudFramebuffers {
 
             this.front      = this.back;
             this.back       = previousFront;
-            this.frontAreas = HudBlitAreas.of(this.backAreas.rectangles(window.getGuiScaledWidth(), window.getGuiScaledHeight()));
+            this.frontAreas = this.backAreas.blitAreas(window.getGuiScaledWidth(), window.getGuiScaledHeight());
             this.serial ++;
-            HudFrameOps.tiles(this.tiles, this.front, this.serial);
+            HudFrameOps.tiles(this.tiles, this.front, this.serial, this.guiScale);
         }
 
         this.backAreas.clear();
@@ -89,7 +87,7 @@ final class HudFramebuffers {
     }
 
     HudBlitAreas frontAreas() {
-        if (this.frontAreas.areas().isEmpty() || !HudShaderOverrides.isMoved())
+        if (this.frontAreas.isEmpty() || !HudShaderOverrides.isMoved())
             return this.frontAreas;
 
         HudBlitAreas tiled = this.tiles.areas(this.serial);
