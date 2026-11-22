@@ -1,5 +1,6 @@
 package com.teslicek.txoptimizations.gpu;
 
+import com.teslicek.txoptimizations.GpuCubeDraw;
 import com.teslicek.txoptimizations.SectionDrawList;
 import com.teslicek.txoptimizations.SectionLayers;
 import java.util.Arrays;
@@ -13,6 +14,8 @@ public final class ProfileCounters {
     private static long multiDraws;
     private static long indirectDraws;
     private static long batchedDraws;
+    private static long cubeSegments;
+    private static long splitCubeDraws;
     private static long[] terrainDraws     = new long[0];
     private static long[] terrainTriangles = new long[0];
 
@@ -26,6 +29,8 @@ public final class ProfileCounters {
         multiDraws       = 0L;
         indirectDraws    = 0L;
         batchedDraws     = 0L;
+        cubeSegments     = 0L;
+        splitCubeDraws   = 0L;
         terrainDraws     = new long[SectionLayers.VALUES.length];
         terrainTriangles = new long[SectionLayers.VALUES.length];
     }
@@ -60,13 +65,28 @@ public final class ProfileCounters {
             batchedDraws += count;
     }
 
+    public static void countCubeSegments(GpuCubeDraw draw) {
+        if (!GpuPassProfiler.isRecording())
+            return;
+
+        int segments = draw.txoptimizations$segments();
+
+        for (int segment = 0; segment < segments; segment ++) {
+            if (draw.txoptimizations$segmentKind(segment) == GpuCubeDraw.CUBES)
+                cubeSegments ++;
+        }
+
+        if (segments > 1)
+            splitCubeDraws ++;
+    }
+
     public static void countTerrainDraws(SectionDrawList sectionDraws) {
         if (GpuPassProfiler.isRecording())
             sectionDraws.countDraws(terrainDraws, terrainTriangles);
     }
 
     static String report(int frames) {
-        return String.format(Locale.ROOT, "Per frame: %.1f render passes, %.1f pipeline sets, %.1f draws, %.1f multi-draw calls, %.1f indirect draws, %.1f batched draws%n", (double) renderPasses / frames, (double) pipelineSets / frames, (double) draws / frames, (double) multiDraws / frames, (double) indirectDraws / frames, (double) batchedDraws / frames) + terrainReport(frames);
+        return String.format(Locale.ROOT, "Per frame: %.1f render passes, %.1f pipeline sets, %.1f draws, %.1f multi-draw calls, %.1f indirect draws, %.1f batched draws, %.1f GPU cube segments, %.1f split cube draws%n", (double) renderPasses / frames, (double) pipelineSets / frames, (double) draws / frames, (double) multiDraws / frames, (double) indirectDraws / frames, (double) batchedDraws / frames, (double) cubeSegments / frames, (double) splitCubeDraws / frames) + terrainReport(frames);
     }
 
     private static String terrainReport(int frames) {

@@ -11,6 +11,7 @@ import com.teslicek.txoptimizations.GpuCubeDraw;
 import com.teslicek.txoptimizations.GpuCubes;
 import com.teslicek.txoptimizations.TextureList;
 import com.teslicek.txoptimizations.TextureUniformBinding;
+import com.teslicek.txoptimizations.gpu.ProfileCounters;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.client.renderer.StagedVertexBuffer;
@@ -121,6 +122,8 @@ public abstract class PreparedRenderTypeEarlyMixin {
 
             return;
         }
+
+        ProfileCounters.countCubeSegments(cubes);
 
         for (int segment = 0; segment < cubes.txoptimizations$segments(); segment ++) {
             int start  = cubes.txoptimizations$segmentStart(segment);
