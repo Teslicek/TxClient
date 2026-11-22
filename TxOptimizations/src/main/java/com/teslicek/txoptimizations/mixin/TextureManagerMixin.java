@@ -8,6 +8,7 @@ import com.teslicek.txoptimizations.RenderWorker;
 import com.teslicek.txoptimizations.TextureManagerVersion;
 import com.teslicek.txoptimizations.WorkerTextureLoads;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(TextureManager.class)
 public abstract class TextureManagerMixin implements TextureManagerVersion {
@@ -28,8 +30,11 @@ public abstract class TextureManagerMixin implements TextureManagerVersion {
 
     @WrapMethod(method = "getTexture(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;")
     private AbstractTexture txoptimizations$locked(Identifier location, Operation<AbstractTexture> original) {
-        if (WorkerTextureLoads.isServing() || !ParallelFeatures.lock())
+        if (WorkerTextureLoads.isServing())
             return original.call(location);
+
+        if (!ParallelFeatures.lock())
+            return this.txoptimizations$loadedOrAwait(location, original);
 
         try {
             boolean loaded = this.byPath.containsKey(location);
@@ -49,11 +54,34 @@ public abstract class TextureManagerMixin implements TextureManagerVersion {
     }
 
     @Unique
+    private AbstractTexture txoptimizations$loadedOrAwait(Identifier location, Operation<AbstractTexture> original) {
+        AbstractTexture texture = this.byPath.get(location);
+
+        if (texture != null)
+            return texture;
+
+        RenderWorker.awaitFromMain();
+
+        return original.call(location);
+    }
+
+    @Unique
     private int txoptimizations$version;
 
     @Inject(method = {"register", "release", "close"}, at = @At("HEAD"))
     private void txoptimizations$changeTextures(CallbackInfo ci) {
+        RenderWorker.awaitFromMain();
         this.txoptimizations$version ++;
+    }
+
+    @Inject(method = "dumpAllSheets", at = @At("HEAD"))
+    private void txoptimizations$awaitBeforeDump(CallbackInfo ci) {
+        RenderWorker.awaitFromMain();
+    }
+
+    @Inject(method = "reload", at = @At("HEAD"))
+    private void txoptimizations$awaitBeforeReload(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
+        RenderWorker.awaitFromMain();
     }
 
     @Override
