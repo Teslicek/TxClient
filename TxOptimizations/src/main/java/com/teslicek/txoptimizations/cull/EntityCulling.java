@@ -43,7 +43,7 @@ public final class EntityCulling {
     private static final int    TRACING_DISTANCE      = 128;
     private static final int    BLOCK_ENTITY_DISTANCE = 64;
     private static final int    HITBOX_LIMIT          = 50;
-    private static final int    CAPTURE_INTERVAL      = 5;
+    private static final int    BLOCK_ENTITY_INTERVAL = 5;
     private static final int    WARMUP_TICKS          = 10;
     private static final long   VISIBLE_HOLD_MILLIS   = 1000L;
     private static final double NAME_TAG_DISTANCE     = 64.0;
@@ -57,10 +57,11 @@ public final class EntityCulling {
     private static volatile Snapshot snapshot;
     private static volatile Vec3     camera;
 
-    private static int     captureTick;
-    private static long    tickFrame = -1L;
-    private static boolean renderedSinceTick;
-    private static boolean sectionInsideView;
+    private static List<BlockEntity> blockEntities;
+    private static int               captureTick;
+    private static long              tickFrame = -1L;
+    private static boolean           renderedSinceTick;
+    private static boolean           sectionInsideView;
 
     private EntityCulling() {
     }
@@ -78,7 +79,8 @@ public final class EntityCulling {
         tickFrame         = frame;
 
         if (level == null || player == null || player.tickCount <= WARMUP_TICKS) {
-            captureTick = 0;
+            captureTick   = 0;
+            blockEntities = null;
 
             if (snapshot != null) {
                 snapshot = null;
@@ -91,9 +93,10 @@ public final class EntityCulling {
         Vec3 position = minecraft.gameRenderer.mainCamera().position();
 
         if (captureTick == 0)
-            snapshot = capture(minecraft, level, position);
+            blockEntities = captureBlockEntities(minecraft.getBlockEntityRenderDispatcher(), level.getChunkSource(), position);
 
-        captureTick = (captureTick + 1) % CAPTURE_INTERVAL;
+        snapshot    = capture(minecraft, level, blockEntities);
+        captureTick = (captureTick + 1) % BLOCK_ENTITY_INTERVAL;
         camera      = position;
 
         signal();
@@ -174,7 +177,7 @@ public final class EntityCulling {
         return state;
     }
 
-    private static Snapshot capture(Minecraft minecraft, ClientLevel level, Vec3 position) {
+    private static Snapshot capture(Minecraft minecraft, ClientLevel level, List<BlockEntity> blockEntities) {
         EntityRenderDispatcher dispatcher = minecraft.getEntityRenderDispatcher();
         List<Cullable>         pinned     = new ArrayList<>();
         List<EntityTarget>     entities   = new ArrayList<>();
@@ -190,7 +193,7 @@ public final class EntityCulling {
             entities.add(new EntityTarget((Cullable) entity, entity.getX(), entity.getY(), entity.getZ(), cullingBox(entity, renderer)));
         }
 
-        return new Snapshot(level, pinned, entities, captureBlockEntities(minecraft.getBlockEntityRenderDispatcher(), level.getChunkSource(), position));
+        return new Snapshot(level, pinned, entities, blockEntities);
     }
 
     private static AABB cullingBox(Entity entity, EntityRendererCullAccessor renderer) {
