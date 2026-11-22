@@ -9,6 +9,7 @@ public final class ProfileCounters {
 
     private static long renderPasses;
     private static long pipelineSets;
+    private static long pipelineBinds;
     private static long draws;
     private static long multiDraws;
     private static long indirectDraws;
@@ -22,6 +23,7 @@ public final class ProfileCounters {
     static void reset() {
         renderPasses     = 0L;
         pipelineSets     = 0L;
+        pipelineBinds    = 0L;
         draws            = 0L;
         multiDraws       = 0L;
         indirectDraws    = 0L;
@@ -38,6 +40,11 @@ public final class ProfileCounters {
     public static void countPipelineSet() {
         if (GpuPassProfiler.isRecording())
             pipelineSets ++;
+    }
+
+    public static void countPipelineBind() {
+        if (GpuPassProfiler.isRecording())
+            pipelineBinds ++;
     }
 
     public static void countDraw() {
@@ -66,7 +73,7 @@ public final class ProfileCounters {
     }
 
     static String report(int frames) {
-        return String.format(Locale.ROOT, "Per frame: %.1f render passes, %.1f pipeline sets, %.1f draws, %.1f multi-draw calls, %.1f indirect draws, %.1f batched draws%n", (double) renderPasses / frames, (double) pipelineSets / frames, (double) draws / frames, (double) multiDraws / frames, (double) indirectDraws / frames, (double) batchedDraws / frames) + terrainReport(frames);
+        return String.format(Locale.ROOT, "Per frame: %.1f render passes, %.1f pipeline sets, %.1f pipeline binds, %.1f draws, %.1f multi-draw calls, %.1f indirect draws, %.1f batched draws%n", (double) renderPasses / frames, (double) pipelineSets / frames, (double) pipelineBinds / frames, (double) draws / frames, (double) multiDraws / frames, (double) indirectDraws / frames, (double) batchedDraws / frames) + terrainReport(frames);
     }
 
     private static String terrainReport(int frames) {

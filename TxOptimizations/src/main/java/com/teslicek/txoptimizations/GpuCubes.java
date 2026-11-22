@@ -208,7 +208,7 @@ public final class GpuCubes {
 
         if (partRefs == 0) {
             partFirstRef    = ref;
-            partRawVertices = draw.txoptimizations$rawVertices() + ((DirectVertexBuffer) builder).txoptimizations$vertexCount();
+            partRawVertices = rawVertices(draw, builder);
         }
 
         partRefs ++;
@@ -219,15 +219,6 @@ public final class GpuCubes {
         }
 
         return true;
-    }
-
-    public static void addShapes(GpuCubeDraw draw, int[] shapes, VertexConsumer builder) {
-        GpuCubeBatch batch = draw.txoptimizations$batch();
-
-        partSlot        = batch.pose(partPose, partLight, partOverlay, partColor);
-        partFirstRef    = batch.addRefs(shapes, partSlot);
-        partRefs        = shapes.length;
-        partRawVertices = draw.txoptimizations$rawVertices() + ((DirectVertexBuffer) builder).txoptimizations$vertexCount();
     }
 
     public static void endPart(GpuCubeDraw draw) {

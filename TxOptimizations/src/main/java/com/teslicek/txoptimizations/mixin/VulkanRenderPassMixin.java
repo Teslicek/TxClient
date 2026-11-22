@@ -3,6 +3,7 @@ package com.teslicek.txoptimizations.mixin;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.renderpearl.backend.vulkan.VulkanRenderPass;
 import com.teslicek.txoptimizations.DynamicStateCache;
+import com.teslicek.txoptimizations.gpu.ProfileCounters;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceList;
 import java.util.Arrays;
@@ -16,7 +17,12 @@ public abstract class VulkanRenderPassMixin {
 
     @WrapWithCondition(method = "setPipeline", at = @At(value = "INVOKE", target = "Lorg/lwjgl/vulkan/VK12;vkCmdBindPipeline(Lorg/lwjgl/vulkan/VkCommandBuffer;IJ)V"))
     private boolean txoptimizations$bindChangedPipeline(VkCommandBuffer commandBuffer, int bindPoint, long pipeline) {
-        return DynamicStateCache.changesPipeline(commandBuffer.address(), pipeline);
+        if (!DynamicStateCache.changesPipeline(commandBuffer.address(), pipeline))
+            return false;
+
+        ProfileCounters.countPipelineBind();
+
+        return true;
     }
 
     @WrapWithCondition(method = "setPipeline", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/objects/ReferenceList;clear()V"))
