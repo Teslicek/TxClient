@@ -9,9 +9,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
-import com.mojang.renderpearl.backend.vulkan.VulkanQueue;
 import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
-import com.teslicek.txoptimizations.AcquiredImageDiscard;
 import com.teslicek.txoptimizations.PresentThread;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -21,7 +19,6 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.KHRSwapchain;
 import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VK12;
-import org.lwjgl.vulkan.VK13;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkCommandBufferAllocateInfo;
 import org.lwjgl.vulkan.VkCommandBufferBeginInfo;
@@ -48,7 +45,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(VulkanGpuSurface.class)
-public abstract class VulkanGpuSurfaceMixin implements AcquiredImageDiscard {
+public abstract class VulkanGpuSurfaceMixin {
 
     @Unique
     private static final int RESET_COMMAND_BUFFER = 2;
@@ -388,18 +385,6 @@ public abstract class VulkanGpuSurfaceMixin implements AcquiredImageDiscard {
         this.currentImageIndex = -1;
         PresentThread.capture(() -> this.txoptimizations$queuePresent(semaphore, frameChain, imageIndex));
         ci.cancel();
-    }
-
-    @Override
-    public void txoptimizations$discardAcquired() {
-        if (this.currentImageIndex == -1)
-            throw new IllegalStateException("No swapchain image is acquired");
-
-        try (VulkanQueue.Submission submission = this.device.graphicsQueue().beginSubmit()) {
-            submission.waitSemaphore(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, VK13.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
-        }
-
-        this.currentImageIndex = -1;
     }
 
     @Unique

@@ -102,7 +102,6 @@
     "FontRandomGlyphMixin",
     "FontManagerMixin",
     "FormattedBidiReorderFastPathMixin",
-    "FrontendGpuSurfaceDiscardMixin",
     "FrontendRenderPassBindingMixin",
     "FrontendRenderPipelineMixin",
     "FrustumBoxTestMixin",
