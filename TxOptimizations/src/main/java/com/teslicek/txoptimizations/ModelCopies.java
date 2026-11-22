@@ -39,28 +39,32 @@ public final class ModelCopies {
         }
     };
 
-    private static Map<Model<?>, Model<?>>   twins     = Map.of();
-    private static Map<Model<?>, Model<?>>   originals = Map.of();
-    private static Map<ModelPart, ModelPart> parts     = Map.of();
+    private static Map<ModelPart, ModelPart> parts = Map.of();
 
     private ModelCopies() {
     }
 
     public static void replace(Source source, Object originals, Object copies) {
         RenderSystem.assertOnRenderThread();
-        SOURCES.put(source, new Walk().pair(originals, copies));
 
-        Map<Model<?>, Model<?>>   byOriginal = new IdentityHashMap<>();
-        Map<Model<?>, Model<?>>   byCopy     = new IdentityHashMap<>();
-        Map<ModelPart, ModelPart> byPart     = new IdentityHashMap<>();
+        List<Pair>                current  = new Walk().pair(originals, copies);
+        List<Pair>                previous = SOURCES.put(source, current);
+        Map<ModelPart, ModelPart> byPart   = new IdentityHashMap<>();
+
+        if (previous != null) {
+            for (Pair pair : previous) {
+                ((ModelTwin) pair.original).txoptimizations$setTwin(null, false);
+                ((ModelTwin) pair.copy).txoptimizations$setTwin(null, false);
+            }
+        }
+
+        for (Pair pair : current) {
+            link(pair.original, pair.copy, false);
+            link(pair.copy, pair.original, true);
+        }
 
         for (List<Pair> pairs : SOURCES.values()) {
             for (Pair pair : pairs) {
-                if (byOriginal.put(pair.original, pair.copy) != null)
-                    throw new IllegalStateException("Model " + describe(pair.original) + " was copied twice");
-
-                byCopy.put(pair.copy, pair.original);
-
                 for (int index = 0; index < pair.originals.length; index ++) {
                     if (byPart.put(pair.copies[index], pair.originals[index]) != null)
                         throw new IllegalStateException("A part of " + describe(pair.original) + " belongs to two copied models");
@@ -68,37 +72,39 @@ public final class ModelCopies {
             }
         }
 
-        twins     = byOriginal;
-        originals = byCopy;
-        parts     = byPart;
+        parts = byPart;
     }
 
     public static <M extends Model<?>> M mainModel(M model) {
         if (!RenderThreadStack.isMain())
             return model;
 
-        @SuppressWarnings("unchecked")
-        M twin = (M) twins.get(model);
+        ModelTwin twin  = (ModelTwin) model;
+        Model<?>  other = twin.txoptimizations$twin();
 
-        if (twin != null)
-            return twin;
+        if (other == null) {
+            RenderWorker.awaitFromMain();
 
-        if (originals.containsKey(model))
+            return model;
+        }
+
+        if (twin.txoptimizations$isCopy())
             return model;
 
-        RenderWorker.awaitFromMain();
+        @SuppressWarnings("unchecked")
+        M copy = (M) other;
 
-        return model;
+        return copy;
     }
 
     public static Model<?> submittedModel(Model<?> model) {
         if (!RenderThreadStack.isMain())
             return model;
 
-        Model<?> original = originals.get(model);
+        ModelTwin twin = (ModelTwin) model;
 
-        if (original != null)
-            return original;
+        if (twin.txoptimizations$isCopy())
+            return twin.txoptimizations$twin();
 
         if (model.getClass() != Model.Simple.class)
             return model;
@@ -106,6 +112,15 @@ public final class ModelCopies {
         ModelPart part = parts.get(model.root());
 
         return part == null ? model : new Model.Simple(part, model.renderType());
+    }
+
+    private static void link(Model<?> model, Model<?> twin, boolean copy) {
+        ModelTwin link = (ModelTwin) model;
+
+        if (link.txoptimizations$twin() != null)
+            throw new IllegalStateException("Model " + describe(model) + " was copied twice");
+
+        link.txoptimizations$setTwin(twin, copy);
     }
 
     private static Field[] walkedFields(Class<?> type) {
