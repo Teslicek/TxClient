@@ -172,10 +172,10 @@ public final class HudCache {
         }
 
         replayDeferred(graphics.guiRenderState);
-        HudBlitAreas areas = buffers.frontAreas();
+        HudBlit blit = buffers.frontBlit();
 
-        if (!areas.isEmpty())
-            graphics.guiRenderState.addGuiElement(new HudBlit(buffers.front(), areas));
+        if (blit != null)
+            graphics.guiRenderState.addGuiElement(blit);
     }
 
     public static void include(ScreenRectangle bounds) {

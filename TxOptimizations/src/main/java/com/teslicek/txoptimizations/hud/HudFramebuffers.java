@@ -6,22 +6,24 @@ import com.mojang.blaze3d.platform.Window;
 import com.mojang.renderpearl.api.GpuFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import org.jspecify.annotations.Nullable;
 
 final class HudFramebuffers {
 
     private final HudAreas    backAreas = new HudAreas();
     private final HudTileMask tiles     = new HudTileMask();
 
-    private RenderTarget back       = new TextureTarget("txoptimizations_hud_back", 1, 1, GpuFormat.RGBA8_UNORM, null);
-    private RenderTarget front      = new TextureTarget("txoptimizations_hud_front", 1, 1, GpuFormat.RGBA8_UNORM, null);
-    private HudBlitAreas frontAreas = HudBlitAreas.EMPTY;
-    private HudBlitAreas fullScreen = HudBlitAreas.EMPTY;
-    private boolean      dropFrame;
-    private int                   serial;
-    private int                   catchUpSerial;
-    private int                   width;
-    private int                   height;
-    private int                   guiScale;
+    private RenderTarget      back       = new TextureTarget("txoptimizations_hud_back", 1, 1, GpuFormat.RGBA8_UNORM, null);
+    private RenderTarget      front      = new TextureTarget("txoptimizations_hud_front", 1, 1, GpuFormat.RGBA8_UNORM, null);
+    private HudBlitAreas      frontAreas = HudBlitAreas.EMPTY;
+    private HudBlitAreas      fullScreen = HudBlitAreas.EMPTY;
+    private @Nullable HudBlit blit;
+    private boolean           dropFrame;
+    private int               serial;
+    private int               catchUpSerial;
+    private int               width;
+    private int               height;
+    private int               guiScale;
 
     HudFramebuffers() {
         this.resize();
@@ -78,15 +80,30 @@ final class HudFramebuffers {
         return this.serial - this.catchUpSerial <= 1;
     }
 
-    RenderTarget front() {
-        return this.front;
-    }
-
     RenderTarget back() {
         return this.back;
     }
 
-    HudBlitAreas frontAreas() {
+    @Nullable HudBlit frontBlit() {
+        HudBlitAreas areas = this.frontAreas();
+
+        if (areas.isEmpty())
+            return null;
+
+        if (this.blit == null || this.blit.target() != this.front || this.blit.areas() != areas)
+            this.blit = new HudBlit(this.front, areas);
+
+        return this.blit;
+    }
+
+    void include(ScreenRectangle bounds) {
+        if (bounds == null)
+            return;
+
+        this.backAreas.include(bounds.left(), bounds.top(), bounds.right(), bounds.bottom());
+    }
+
+    private HudBlitAreas frontAreas() {
         if (this.frontAreas.isEmpty() || !HudShaderOverrides.isMoved())
             return this.frontAreas;
 
@@ -96,12 +113,5 @@ final class HudFramebuffers {
             return this.fullScreen;
 
         return tiled;
-    }
-
-    void include(ScreenRectangle bounds) {
-        if (bounds == null)
-            return;
-
-        this.backAreas.include(bounds.left(), bounds.top(), bounds.right(), bounds.bottom());
     }
 }
