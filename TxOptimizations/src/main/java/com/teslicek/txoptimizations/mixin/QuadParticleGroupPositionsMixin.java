@@ -76,6 +76,12 @@ public abstract class QuadParticleGroupPositionsMixin extends ParticleGroup<Sing
     private QuadParticleRenderState txoptimizations$aheadState;
 
     @Unique
+    private final Quaternionf txoptimizations$facingXyz = new Quaternionf();
+
+    @Unique
+    private final Quaternionf txoptimizations$facingY = new Quaternionf();
+
+    @Unique
     private double[] txoptimizations$positions = new double[0];
 
     @Unique
@@ -192,6 +198,11 @@ public abstract class QuadParticleGroupPositionsMixin extends ParticleGroup<Sing
 
         if (vanilla)
             ((FrustumBoxTest) frustum).txoptimizations$capturePlanes(planes);
+
+        Quaternionf cameraRotation = camera.rotation();
+
+        this.txoptimizations$facingXyz.set(cameraRotation);
+        this.txoptimizations$facingY.set(0.0F, cameraRotation.y, 0.0F, cameraRotation.w);
 
         for (int start = 0; start < count; start += BLOCK) {
             int at    = (start >> BLOCK_SHIFT) * BOUNDS;
@@ -334,10 +345,16 @@ public abstract class QuadParticleGroupPositionsMixin extends ParticleGroup<Sing
         int         intAt    = index * ParticleSnapshot.INTS;
         int         refAt    = index * ParticleSnapshot.REFS;
         int         axisAt   = index * AXES;
-        Quaternionf rotation = ROTATION.identity();
+        Object      facing   = refs[refAt + ParticleSnapshot.FACING];
+        Quaternionf rotation = ROTATION;
         float       roll     = floats[floatAt + ParticleSnapshot.ROLL];
 
-        ((SingleQuadParticle.FacingCameraMode) refs[refAt + ParticleSnapshot.FACING]).setRotation(rotation, camera, partialTickTime);
+        if (facing == SingleQuadParticle.FacingCameraMode.LOOKAT_XYZ)
+            rotation.set(this.txoptimizations$facingXyz);
+        else if (facing == SingleQuadParticle.FacingCameraMode.LOOKAT_Y)
+            rotation.set(this.txoptimizations$facingY);
+        else
+            ((SingleQuadParticle.FacingCameraMode) facing).setRotation(rotation.identity(), camera, partialTickTime);
 
         if (roll != 0.0F)
             ParticleSnapshot.rotateRoll(rotation, Mth.lerp(partialTickTime, floats[floatAt + ParticleSnapshot.O_ROLL], roll));
