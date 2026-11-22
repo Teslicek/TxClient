@@ -330,6 +330,9 @@ public abstract class VulkanCommandEncoderDeferralMixin {
 
     @Unique
     private void txoptimizations$beginTextureUpload(GpuTexture destination, int mipLevel, int layer, int x, int y, int width, int height, long readBuffer, long readStart, long readEnd) {
+        if (this.currentRenderPass != null)
+            throw new IllegalStateException("Texture upload to " + destination.getLabel() + " recorded inside render pass " + this.currentRenderPass.getLabel().get());
+
         if (mipLevel < 0 || layer < 0 || x < 0 || y < 0 || width <= 0 || height <= 0)
             throw new IllegalStateException("Texture upload to mip " + mipLevel + " layer " + layer + " at " + x + "," + y + " sized " + width + "x" + height + " is invalid");
 
