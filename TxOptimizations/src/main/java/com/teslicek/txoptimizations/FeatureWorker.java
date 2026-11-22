@@ -22,16 +22,18 @@ final class FeatureWorker {
     private static final long MAX_INLINE_NANOS = 1_000_000_000L;
     private static final long OVERHEAD_NANOS   = 3_000L;
 
-    private final AtomicReference<Runnable> job     = new AtomicReference<>();
-    private final AtomicInteger             claimed = new AtomicInteger();
-    private final List<List<?>>             batches = new ArrayList<>();
+    private final AtomicReference<Runnable> job        = new AtomicReference<>();
+    private final AtomicInteger             claimed    = new AtomicInteger();
+    private final List<List<?>>             batches    = new ArrayList<>();
+    private final Runnable                  prepareJob = this::prepare;
     private final StagedVertexBuffer        shard;
     private final Thread                    thread;
-    private volatile boolean                done    = true;
+    private volatile boolean                done       = true;
     private volatile boolean                parked;
     private volatile Throwable              failure;
     private volatile long                   jobNanos;
     private FeatureFrameContext             context;
+    private FeatureFrameContext             workerContext;
     private FeatureRendererMap              renderers;
     private List<SubmitNode>                submits;
     private int                             windowFrames;
@@ -79,15 +81,14 @@ final class FeatureWorker {
         if (this.batches.isEmpty())
             return;
 
-        FeatureFrameContext worker = new FeatureFrameContext(context.options(), context.font(), context.blockStateModelSet(), context.blockColors(), context.textureManager(), context.atlasManager(), context.lightmap(), this.shard);
-
-        this.context   = context;
-        this.renderers = renderers;
-        this.submits   = submits;
-        this.done      = false;
-        this.failure   = null;
+        this.workerContext = this.workerContext(context);
+        this.context       = context;
+        this.renderers     = renderers;
+        this.submits       = submits;
+        this.done          = false;
+        this.failure       = null;
         this.claimed.set(0);
-        this.job.set(() -> this.prepare(worker));
+        this.job.set(this.prepareJob);
 
         if (this.parked)
             LockSupport.unpark(this.thread);
@@ -159,8 +160,17 @@ final class FeatureWorker {
         this.windowSavedNanos = 0L;
     }
 
-    private void prepare(FeatureFrameContext worker) {
-        this.prepareClaimed(worker);
+    private FeatureFrameContext workerContext(FeatureFrameContext context) {
+        FeatureFrameContext cached = this.workerContext;
+
+        if (cached != null && cached.options() == context.options() && cached.font() == context.font() && cached.blockStateModelSet() == context.blockStateModelSet() && cached.blockColors() == context.blockColors() && cached.textureManager() == context.textureManager() && cached.atlasManager() == context.atlasManager() && cached.lightmap() == context.lightmap())
+            return cached;
+
+        return new FeatureFrameContext(context.options(), context.font(), context.blockStateModelSet(), context.blockColors(), context.textureManager(), context.atlasManager(), context.lightmap(), this.shard);
+    }
+
+    private void prepare() {
+        this.prepareClaimed(this.workerContext);
         ((StagedVertexBufferListAccessor) this.shard).txoptimizations$finishLastVertexBuilder();
     }
 
