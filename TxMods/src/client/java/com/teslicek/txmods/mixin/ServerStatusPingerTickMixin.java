@@ -11,6 +11,6 @@ public abstract class ServerStatusPingerTickMixin {
 
     @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;tick()V"))
     private void txmods$sendQueuedOnly(Connection connection) {
-        ((ConnectionFlushQueueInvoker) connection).txmods$flushQueue();
+        ((ConnectionAccess) connection).txmods$flushQueue();
     }
 }

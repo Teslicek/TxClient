@@ -35,7 +35,7 @@
     "ServerSelectionListPingAllMixin",
     "ServerNameResolverConcurrentSrvMixin",
     "ServerDataAccessor",
-    "ConnectionFlushQueueInvoker",
+    "ConnectionAccess",
     "ServerStatusPingerTickMixin",
     "MinecraftAccountAccessor",
     "HideHandMixin",
@@ -48,6 +48,7 @@
     "OptionsMixin",
     "ChatListenerGameMessageMixin",
     "ClientDisconnectMixin",
+    "ClientPacketListenerMixin",
     "ClientTooltipComponentFactoryMixin"
   ],
   "injectors": {

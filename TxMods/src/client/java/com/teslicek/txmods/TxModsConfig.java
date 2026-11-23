@@ -32,6 +32,8 @@ public final class TxModsConfig {
     public static final int OFFHAND_MAX_CPS = 50;
     public static final int HAND_SIZE_MIN   = 0;
     public static final int HAND_SIZE_MAX   = 100;
+    public static final int PING_TARGET_MIN = 0;
+    public static final int PING_TARGET_MAX = 999;
 
     private static final Gson GSON      = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH      = FabricLoader.getInstance().getConfigDir().resolve("txmods.json");
@@ -74,7 +76,8 @@ public final class TxModsConfig {
         }
 
         data.offhandPlaceClicker.clamp();
-        data.handSize = Mth.clamp(data.handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
+        data.handSize   = Mth.clamp(data.handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
+        data.pingTarget = Mth.clamp(data.pingTarget, PING_TARGET_MIN, PING_TARGET_MAX);
         data.modList.validate();
         completeTweaks();
     }
@@ -179,6 +182,15 @@ public final class TxModsConfig {
         save();
     }
 
+    public static int pingTarget() {
+        return data.pingTarget;
+    }
+
+    public static void setPingTarget(int pingTarget) {
+        data.pingTarget = Mth.clamp(pingTarget, PING_TARGET_MIN, PING_TARGET_MAX);
+        save();
+    }
+
     public static ModSorting modListSorting() {
         return data.modList.sorting;
     }
@@ -262,6 +274,7 @@ public final class TxModsConfig {
         public boolean                     minimap             = true;
         public OffhandPlaceClickerSettings offhandPlaceClicker = new OffhandPlaceClickerSettings();
         public int                         handSize            = HAND_SIZE_MAX;
+        public int                         pingTarget          = PING_TARGET_MIN;
         public AccountSwitcherSettings     accountSwitcher     = new AccountSwitcherSettings();
         public ModListSettings             modList             = new ModListSettings();
     }

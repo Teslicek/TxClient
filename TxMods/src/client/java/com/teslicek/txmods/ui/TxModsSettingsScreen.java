@@ -12,12 +12,16 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.layouts.LayoutElement;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -66,7 +70,7 @@ public final class TxModsSettingsScreen extends Screen {
                 new IntSlider("txmods.settings.min_cps", TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS, TxModsConfig.offhandPlaceClickerMinCps(), value -> saveCps(value, TxModsConfig.offhandPlaceClickerMaxCps())),
                 new IntSlider("txmods.settings.max_cps", TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS, TxModsConfig.offhandPlaceClickerMaxCps(), value -> saveCps(TxModsConfig.offhandPlaceClickerMinCps(), value))
         );
-        List<AbstractWidget> hands  = List.of(new IntSlider("txmods.settings.hand_size", TxModsConfig.HAND_SIZE_MIN, TxModsConfig.HAND_SIZE_MAX, TxModsConfig.handSize(), TxModsConfig::setHandSize));
+        List<LayoutElement>  inputs = List.of(new IntSlider("txmods.settings.hand_size", TxModsConfig.HAND_SIZE_MIN, TxModsConfig.HAND_SIZE_MAX, TxModsConfig.handSize(), TxModsConfig::setHandSize), this.pingTarget());
         List<AbstractWidget> tweaks = new ArrayList<>();
 
         for (Tweak tweak : Tweak.values()) {
@@ -76,9 +80,9 @@ public final class TxModsSettingsScreen extends Screen {
 
         int titleHeight   = this.font.lineHeight + SECTION_GAP;
         int clickerHeight = gridHeight(clicker.size(), columns);
-        int handsHeight   = gridHeight(hands.size(), columns);
+        int inputsHeight  = gridHeight(inputs.size(), columns);
         int tweaksHeight  = gridHeight(tweaks.size(), columns);
-        int total         = titleHeight + clickerHeight + SECTION_GAP + handsHeight + SECTION_GAP + tweaksHeight + SECTION_GAP + CELL_HEIGHT;
+        int total         = titleHeight + clickerHeight + SECTION_GAP + inputsHeight + SECTION_GAP + tweaksHeight + SECTION_GAP + CELL_HEIGHT;
         int top           = Math.max(MARGIN, (this.height - total) / 2);
         int titleWidth    = this.font.width(this.title);
 
@@ -86,8 +90,8 @@ public final class TxModsSettingsScreen extends Screen {
         top += titleHeight;
         this.place(clicker, left, top, columns);
         top += clickerHeight + SECTION_GAP;
-        this.place(hands, left, top, columns);
-        top += handsHeight + SECTION_GAP;
+        this.place(inputs, left, top, columns);
+        top += inputsHeight + SECTION_GAP;
         this.place(tweaks, left, top, columns);
         top += tweaksHeight + SECTION_GAP;
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).bounds((this.width - CELL_WIDTH) / 2, top, CELL_WIDTH, CELL_HEIGHT).build());
@@ -110,12 +114,34 @@ public final class TxModsSettingsScreen extends Screen {
         return checkbox;
     }
 
-    private void place(List<AbstractWidget> widgets, int left, int top, int columns) {
-        for (int index = 0; index < widgets.size(); index ++) {
-            AbstractWidget widget = widgets.get(index);
+    private LinearLayout pingTarget() {
+        Component    label = Component.translatable("txmods.settings.ping_target");
+        int          width = this.font.width(label);
+        LinearLayout row   = LinearLayout.horizontal().spacing(GAP);
+        DigitBox     box   = new DigitBox(this.font, CELL_WIDTH - width - GAP, label);
+        int          value = TxModsConfig.pingTarget();
 
-            widget.setPosition(left + (index % columns) * (CELL_WIDTH + GAP), top + (index / columns) * (CELL_HEIGHT + GAP) + (CELL_HEIGHT - widget.getHeight()) / 2);
-            this.addRenderableWidget(widget);
+        box.setMaxLength(String.valueOf(TxModsConfig.PING_TARGET_MAX).length());
+        box.setHint(Component.translatable("txmods.settings.ping_target.off"));
+        box.setTooltip(Tooltip.create(Component.translatable("txmods.settings.ping_target.description")));
+
+        if (value > 0)
+            box.setValue(Integer.toString(value));
+
+        box.setResponder(text -> TxModsConfig.setPingTarget(text.isEmpty() ? 0 : Integer.parseInt(text)));
+        row.addChild(new StringWidget(width, CELL_HEIGHT, label, this.font));
+        row.addChild(box);
+        row.arrangeElements();
+
+        return row;
+    }
+
+    private void place(List<? extends LayoutElement> elements, int left, int top, int columns) {
+        for (int index = 0; index < elements.size(); index ++) {
+            LayoutElement element = elements.get(index);
+
+            element.setPosition(left + (index % columns) * (CELL_WIDTH + GAP), top + (index / columns) * (CELL_HEIGHT + GAP) + (CELL_HEIGHT - element.getHeight()) / 2);
+            element.visitWidgets(this::addRenderableWidget);
         }
     }
 
@@ -147,6 +173,21 @@ public final class TxModsSettingsScreen extends Screen {
         int rows = (count + columns - 1) / columns;
 
         return rows * CELL_HEIGHT + (rows - 1) * GAP;
+    }
+
+    private static final class DigitBox extends EditBox {
+
+        private DigitBox(Font font, int width, Component narration) {
+            super(font, width, CELL_HEIGHT, narration);
+        }
+
+        @Override
+        public void insertText(String input) {
+            String digits = input.replaceAll("[^0-9]", "");
+
+            if (!digits.isEmpty())
+                super.insertText(digits);
+        }
     }
 
     private static final class IntSlider extends AbstractSliderButton {
