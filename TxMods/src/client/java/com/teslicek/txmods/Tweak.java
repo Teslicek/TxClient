@@ -30,7 +30,8 @@ public enum Tweak {
     ACCOUNT_SWITCHER,
     FREE_CURSOR,
     AUTO_GG,
-    ANTI_AFK;
+    ANTI_AFK,
+    DOUBLE_TAP_DROP;
 
     public String id() {
         return this.name().toLowerCase(Locale.ROOT);

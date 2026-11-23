@@ -1,7 +1,9 @@
 package com.teslicek.txmods.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.teslicek.txmods.ClientEvents;
+import com.teslicek.txmods.DoubleTapDrop;
 import com.teslicek.txmods.ModResourcePack;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
@@ -9,6 +11,8 @@ import com.teslicek.txmods.freecam.Freecam;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.server.packs.repository.RepositorySource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
@@ -64,6 +68,11 @@ public abstract class MinecraftMixin {
         txmods$drainClicks(options.keyDrop);
         txmods$drainClicks(options.keySwapOffhand);
         txmods$drainClicks(options.keyPickItem);
+    }
+
+    @WrapWithCondition(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;dropItem(Lnet/minecraft/client/player/LocalPlayer;Z)V"))
+    private boolean txmods$doubleTapDrop(MultiPlayerGameMode gameMode, LocalPlayer player, boolean all) {
+        return all || !TxModsConfig.enabled(Tweak.DOUBLE_TAP_DROP) || DoubleTapDrop.confirm(player.getInventory().getSelectedSlot());
     }
 
     @Unique
