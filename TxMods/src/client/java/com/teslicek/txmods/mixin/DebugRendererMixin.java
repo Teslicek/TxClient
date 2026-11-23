@@ -1,5 +1,6 @@
 package com.teslicek.txmods.mixin;
 
+import com.teslicek.txmods.SpectatedPlayer;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.enderpearl.EnderPearlTrajectoryPreview;
@@ -134,10 +135,12 @@ public class DebugRendererMixin {
         if (mc.gameMode == null)
             return null;
 
-        if (mc.gameMode.isSpectator())
+        Player attacker = mc.gameMode.isSpectator() ? SpectatedPlayer.of(mc) : mc.player;
+
+        if (attacker == null)
             return null;
 
-        if (mc.player.isHandsBusy())
+        if (attacker == mc.player && mc.player.isHandsBusy())
             return null;
 
         if (mc.hitResult.getType() != HitResult.Type.ENTITY)
@@ -148,15 +151,15 @@ public class DebugRendererMixin {
         if (!(entityHit.getEntity() instanceof Player target))
             return null;
 
-        if (target == mc.player)
+        if (target == mc.player || target == attacker)
             return null;
 
-        ItemStack heldItem = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
+        ItemStack heldItem = attacker.getItemInHand(InteractionHand.MAIN_HAND);
 
         if (!heldItem.isItemEnabled(mc.level.enabledFeatures()))
             return null;
 
-        if (mc.player.cannotAttackWithItem(heldItem, 0))
+        if (attacker.cannotAttackWithItem(heldItem, 0))
             return null;
 
         if (heldItem.get(DataComponents.PIERCING_WEAPON) != null)
@@ -164,7 +167,7 @@ public class DebugRendererMixin {
 
         AttackRange customItemRange = heldItem.get(DataComponents.ATTACK_RANGE);
 
-        if (customItemRange != null && !customItemRange.isInRange(mc.player, entityHit.getLocation()))
+        if (customItemRange != null && !customItemRange.isInRange(attacker, entityHit.getLocation()))
             return null;
 
         return target;

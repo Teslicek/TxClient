@@ -63,7 +63,7 @@
   "txmods.tweak.melee_tooltip.description": "Total melee damage in weapon tooltips.",
   "txmods.tweak.spectator_outlines.description": "The spectator outline key highlights players outside spectator mode too.",
   "txmods.tweak.invisible_players.description": "Outlines invisible players.",
-  "txmods.tweak.crosshair_target_outline.description": "Red outline around the player under your crosshair.",
+  "txmods.tweak.crosshair_target_outline.description": "Red outline around the player under your crosshair. While spectating a player in first person, shows the crosshair and outlines the player under theirs.",
   "txmods.tweak.pearl_preview.description": "Shows where a held ender pearl will land.",
   "txmods.tweak.tnt_hologram.description": "Remaining fuse time above primed TNT.",
   "txmods.tweak.minimap.description": "Top-right minimap with player heads, toggled with M.",
