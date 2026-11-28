@@ -50,7 +50,8 @@
     "ClientDisconnectMixin",
     "ClientPacketListenerMixin",
     "ClientTooltipComponentFactoryMixin",
-    "TrueTypeGlyphProviderDefinitionMixin"
+    "TrueTypeGlyphProviderDefinitionMixin",
+    "LivingEntityJumpDelayAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

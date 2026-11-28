@@ -32,7 +32,8 @@ public enum Tweak {
     AUTO_GG,
     ANTI_AFK,
     DOUBLE_TAP_DROP,
-    BLOCK_SERVER_FONTS;
+    BLOCK_SERVER_FONTS,
+    NO_JUMP_DELAY;
 
     public String id() {
         return this.name().toLowerCase(Locale.ROOT);
