@@ -183,6 +183,12 @@ public final class TxModsSettingsScreen extends Screen {
 
         @Override
         public void insertText(String input) {
+            if (input.isEmpty()) {
+                super.insertText("");
+
+                return;
+            }
+
             String digits = input.replaceAll("[^0-9]", "");
 
             if (!digits.isEmpty())
