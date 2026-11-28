@@ -11,6 +11,7 @@ import com.teslicek.txmods.freecam.Freecam;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.server.packs.repository.RepositorySource;
@@ -99,5 +100,10 @@ public abstract class MinecraftMixin {
     @Inject(method = "tick", at = @At("RETURN"))
     private void txmods$endTick(CallbackInfo info) {
         ClientEvents.endTick((Minecraft) (Object) this);
+    }
+
+    @Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", at = @At("HEAD"))
+    private void txmods$disconnected(Screen screen, boolean keepResourcePacks, boolean stopSound, CallbackInfo info) {
+        ClientEvents.disconnected((Minecraft) (Object) this);
     }
 }

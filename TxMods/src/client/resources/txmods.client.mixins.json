@@ -47,7 +47,6 @@
     "SpriteContentsOutlineMixin",
     "OptionsMixin",
     "ChatListenerGameMessageMixin",
-    "ClientDisconnectMixin",
     "ClientPacketListenerMixin",
     "ClientTooltipComponentFactoryMixin",
     "TrueTypeGlyphProviderDefinitionMixin",
