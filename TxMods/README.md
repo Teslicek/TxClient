@@ -24,6 +24,7 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | — | Account switcher — extra icon in the title screen icon row that lists the accounts stored by TxLauncher or Prism Launcher and swaps the running session to the one you pick. |
 | — | Mod list — a **Mods** button next to Realms on the title screen and in the classic pause menu opens the list of installed mods, laid out like Mod Menu. |
 | — | Ping equalizer: holds your ping on servers at the **Ping Target** set in the TxMods settings by delaying traffic in both directions. Off (0) by default. |
+| — | Block server fonts — ignores TrueType fonts delivered by a server resource pack, the path a public exploit uses to reach the game's font reader for crashes and code execution. Bitmap and emoji fonts from servers are unaffected. On by default. |
 | — (unbound) | Anti-AFK nudge — while a title or subtitle mentions "AFK", twitches you once a second (one tick forward, one tick back, sneaking, with a 3° yaw wobble) until the title clears. On by default. |
 
 All keybinds are rebindable in **Options → Controls** under the single **TxMods** category.
@@ -39,6 +40,12 @@ The switches are stored in `txmods.json` under `tweaks`; a tweak that is not lis
 The **Ping Target (ms)** field in the TxMods settings (digits only, 0 to 999, saved as `pingTarget` in `txmods.json`) holds your ping on servers at that value; every keystroke applies at once. With a target of 45 ms and a real ping of 22 ms, everything you send and everything the server sends waits 11.5 ms more, so the server and the F3 ping chart see 45 ms. Four times a second the client sends the ping request that vanilla's F3 network chart uses, subtracts the delay it added from the answer, and takes the median of the last 15 results as your real ping. The added delay follows route changes within a few seconds, and single spikes do not move it. Jitter on the real connection stays, and the equalizer can only add delay, so a target below your real ping adds nothing. An empty field or 0 means off: no delay is added and no extra packets are sent.
 
 The delay sits next to the socket, below encryption and compression, so packets keep their order and protocol switches work as usual. When the server closes the connection, the close waits behind the delayed data, so a kick message sent right before it is still shown. Singleplayer is never delayed. If a server never answers ping requests, the game log says so once and no delay is added.
+
+## Block server fonts
+
+Since 1.20.5 the game draws TrueType fonts through FreeType, and a crafted font can corrupt that reader while a glyph is drawn. A server can push a resource pack, make the client download it with `require-resource-pack`, then send a title or chat line in one of its fonts, so the font reader runs on bytes the server chose. A public proof of concept, `minecraft2shell`, uses this to run a program on the player's machine on an unmodified client.
+
+With **Block server fonts** on (the default, switched in the TxMods settings), a TrueType font is refused the moment its bytes would come from a downloaded server pack, before the font reader sees them. The font id then falls back to the normal font, as it would for any missing font. Only TrueType providers from server packs are refused; bitmap and emoji fonts from servers, and every font from your own packs, the game and other mods, load as before.
 
 ## Account switcher
 

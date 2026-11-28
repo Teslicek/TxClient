@@ -49,7 +49,8 @@
     "ChatListenerGameMessageMixin",
     "ClientDisconnectMixin",
     "ClientPacketListenerMixin",
-    "ClientTooltipComponentFactoryMixin"
+    "ClientTooltipComponentFactoryMixin",
+    "TrueTypeGlyphProviderDefinitionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

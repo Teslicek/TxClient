@@ -31,7 +31,8 @@ public enum Tweak {
     FREE_CURSOR,
     AUTO_GG,
     ANTI_AFK,
-    DOUBLE_TAP_DROP;
+    DOUBLE_TAP_DROP,
+    BLOCK_SERVER_FONTS;
 
     public String id() {
         return this.name().toLowerCase(Locale.ROOT);
