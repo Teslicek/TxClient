@@ -171,7 +171,7 @@ public final class TxMinimapHud {
         blipCount = 0;
 
         for (Player candidate : level.players()) {
-            if (candidate == self || candidate.isSpectator() || candidate.isRemoved())
+            if (!tracks(self, candidate))
                 continue;
 
             if (!(candidate instanceof AbstractClientPlayer client))
@@ -188,6 +188,10 @@ public final class TxMinimapHud {
 
         for (int index = blipCount; index < previousCount; index ++)
             blips[index].player = null;
+    }
+
+    public static boolean tracks(Player self, Player candidate) {
+        return candidate != self && !candidate.isSpectator() && !candidate.isRemoved();
     }
 
     private static void addBlip(AbstractClientPlayer player, float forward, float right, double distance) {

@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import com.teslicek.txmods.account.LauncherAccounts;
 import com.teslicek.txmods.modlist.LibraryVisibility;
 import com.teslicek.txmods.modlist.ModSorting;
+import com.teslicek.txmods.voicechat.VoiceActivation;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -21,6 +22,8 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -28,12 +31,16 @@ import net.minecraft.util.Mth;
 
 public final class TxModsConfig {
 
-    public static final int OFFHAND_MIN_CPS = 4;
-    public static final int OFFHAND_MAX_CPS = 50;
-    public static final int HAND_SIZE_MIN   = 0;
-    public static final int HAND_SIZE_MAX   = 100;
-    public static final int PING_TARGET_MIN = 0;
-    public static final int PING_TARGET_MAX = 999;
+    public static final int OFFHAND_MIN_CPS             = 4;
+    public static final int OFFHAND_MAX_CPS             = 50;
+    public static final int HAND_SIZE_MIN               = 0;
+    public static final int HAND_SIZE_MAX               = 100;
+    public static final int PING_TARGET_MIN             = 0;
+    public static final int PING_TARGET_MAX             = 999;
+    public static final int VOICE_VOLUME_MAX            = 200;
+    public static final int VOICE_MICROPHONE_VOLUME_MAX = 300;
+    public static final int VOICE_THRESHOLD_MIN         = -90;
+    public static final int VOICE_THRESHOLD_MAX         = 0;
 
     private static final Gson GSON      = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH      = FabricLoader.getInstance().getConfigDir().resolve("txmods.json");
@@ -79,6 +86,7 @@ public final class TxModsConfig {
         data.handSize   = Mth.clamp(data.handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
         data.pingTarget = Mth.clamp(data.pingTarget, PING_TARGET_MIN, PING_TARGET_MAX);
         data.modList.validate();
+        data.voiceChat.validate();
         completeTweaks();
     }
 
@@ -209,6 +217,71 @@ public final class TxModsConfig {
         save();
     }
 
+    public static VoiceChatSettings voiceChat() {
+        return data.voiceChat;
+    }
+
+    public static void setVoiceMicrophone(String microphone) {
+        data.voiceChat.microphone = microphone;
+        save();
+    }
+
+    public static void setVoiceSpeaker(String speaker) {
+        data.voiceChat.speaker = speaker;
+        save();
+    }
+
+    public static void setVoiceVolume(int volume) {
+        data.voiceChat.volume = Mth.clamp(volume, 0, VOICE_VOLUME_MAX);
+        save();
+    }
+
+    public static void setVoiceMicrophoneVolume(int volume) {
+        data.voiceChat.microphoneVolume = Mth.clamp(volume, 0, VOICE_MICROPHONE_VOLUME_MAX);
+        save();
+    }
+
+    public static void setVoiceActivation(VoiceActivation activation) {
+        data.voiceChat.activation = activation;
+        save();
+    }
+
+    public static void setVoiceThreshold(int threshold) {
+        data.voiceChat.threshold = Mth.clamp(threshold, VOICE_THRESHOLD_MIN, VOICE_THRESHOLD_MAX);
+        save();
+    }
+
+    public static void setVoiceMuted(boolean muted) {
+        data.voiceChat.muted = muted;
+        save();
+    }
+
+    public static void setVoiceDeafened(boolean deafened) {
+        data.voiceChat.deafened = deafened;
+        save();
+    }
+
+    public static VoicePlayer voicePlayer(UUID player) {
+        return data.voiceChat.players.getOrDefault(player, VoicePlayer.DEFAULT);
+    }
+
+    public static void setVoicePlayerVolume(UUID player, int volume) {
+        setVoicePlayer(player, new VoicePlayer(Mth.clamp(volume, 0, VOICE_VOLUME_MAX), voicePlayer(player).muted()));
+    }
+
+    public static void setVoicePlayerMuted(UUID player, boolean muted) {
+        setVoicePlayer(player, new VoicePlayer(voicePlayer(player).volume(), muted));
+    }
+
+    private static void setVoicePlayer(UUID player, VoicePlayer voice) {
+        if (voice.equals(VoicePlayer.DEFAULT))
+            data.voiceChat.players.remove(player);
+        else
+            data.voiceChat.players.put(player, voice);
+
+        save();
+    }
+
     public static Path launcherAccountsFile() {
         String configured    = data.accountSwitcher.launcherDirectory;
         Path   configuredDir = null;
@@ -277,6 +350,34 @@ public final class TxModsConfig {
         public int                         pingTarget          = PING_TARGET_MIN;
         public AccountSwitcherSettings     accountSwitcher     = new AccountSwitcherSettings();
         public ModListSettings             modList             = new ModListSettings();
+        public VoiceChatSettings           voiceChat           = new VoiceChatSettings();
+    }
+
+    public static final class VoiceChatSettings {
+        public volatile String                               microphone       = "";
+        public volatile String                               speaker          = "";
+        public volatile int                                  volume           = 100;
+        public volatile int                                  microphoneVolume = 100;
+        public volatile VoiceActivation                      activation       = VoiceActivation.PUSH_TO_TALK;
+        public volatile int                                  threshold        = -50;
+        public volatile boolean                              muted;
+        public volatile boolean                              deafened;
+        public volatile ConcurrentHashMap<UUID, VoicePlayer> players          = new ConcurrentHashMap<>();
+
+        public void validate() {
+            if (microphone == null || speaker == null || activation == null || players == null)
+                throw new IllegalStateException("TxMods config " + PATH + " holds voice chat settings without a microphone, speaker, player list or known activation; known activations are " + Arrays.toString(VoiceActivation.values()));
+
+            volume           = Mth.clamp(volume, 0, VOICE_VOLUME_MAX);
+            microphoneVolume = Mth.clamp(microphoneVolume, 0, VOICE_MICROPHONE_VOLUME_MAX);
+            threshold        = Mth.clamp(threshold, VOICE_THRESHOLD_MIN, VOICE_THRESHOLD_MAX);
+            players.replaceAll((player, voice) -> new VoicePlayer(Mth.clamp(voice.volume(), 0, VOICE_VOLUME_MAX), voice.muted()));
+        }
+    }
+
+    public record VoicePlayer(int volume, boolean muted) {
+
+        public static final VoicePlayer DEFAULT = new VoicePlayer(100, false);
     }
 
     public static final class ModListSettings {

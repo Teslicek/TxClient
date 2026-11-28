@@ -31,9 +31,15 @@ loom {
     }
 }
 
+configurations {
+    opus
+    implementation.extendsFrom opus
+}
+
 dependencies {
     minecraft      "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    opus           "io.github.jaredmdobson:concentus:1.0.2"
 }
 
 processResources {
@@ -42,6 +48,13 @@ processResources {
 
     filesMatching("fabric.mod.json") {
         expand version: project.version
+    }
+}
+
+tasks.named('jar').configure {
+    from({ configurations.opus.collect { zipTree(it) } }) {
+        include 'io/github/jaredmdobson/concentus/**'
+        exclude 'io/github/jaredmdobson/concentus/ChannelLayout*', 'io/github/jaredmdobson/concentus/OpusMSDecoder*', 'io/github/jaredmdobson/concentus/OpusMSEncoder*', 'io/github/jaredmdobson/concentus/OpusMultistream*', 'io/github/jaredmdobson/concentus/TOCStruct*', 'io/github/jaredmdobson/concentus/VorbisLayout*'
     }
 }
 

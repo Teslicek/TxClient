@@ -6,6 +6,7 @@ import com.teslicek.txmods.TxArmorHud;
 import com.teslicek.txmods.TxEffectsHud;
 import com.teslicek.txmods.TxMinimapHud;
 import com.teslicek.txmods.TxModsConfig;
+import com.teslicek.txmods.TxVoiceHud;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Hud;
@@ -32,6 +33,7 @@ public class GuiHudMixin {
             TxEffectsHud.render(graphics);
 
         TxMinimapHud.render(graphics, deltaTracker);
+        TxVoiceHud.render(graphics);
     }
 
     @Inject(method = "canRenderCrosshairForSpectator", at = @At("HEAD"), cancellable = true)

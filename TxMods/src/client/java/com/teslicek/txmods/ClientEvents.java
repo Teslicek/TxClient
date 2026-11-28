@@ -10,6 +10,7 @@ import com.teslicek.txmods.serverlist.PublicServers;
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreviewClientTooltipComponent;
 import com.teslicek.txmods.ui.TxModsSettingsScreen;
+import com.teslicek.txmods.voicechat.VoiceChat;
 import com.teslicek.txmods.zoom.ZoomClient;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +53,7 @@ public final class ClientEvents {
         TxMinimapHud.onEndClientTick(client);
         AntiAfk.onEndClientTick(client);
         TxModsSettingsScreen.onEndClientTick(client);
+        VoiceChat.onEndClientTick(client);
     }
 
     public static void started(Minecraft client) {
@@ -66,6 +68,7 @@ public final class ClientEvents {
         Freecam.onSessionEnd(client);
         OreESP.onSessionEnd();
         ZoomClient.onSessionEnd(client);
+        VoiceChat.stop();
     }
 
     public static void gameMessage(Component message) {

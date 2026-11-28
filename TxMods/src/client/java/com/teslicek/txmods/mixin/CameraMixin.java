@@ -3,6 +3,7 @@ package com.teslicek.txmods.mixin;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.freecam.Freecam;
+import com.teslicek.txmods.voicechat.VoiceChat;
 import com.teslicek.txmods.zoom.ZoomClient;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -42,6 +43,11 @@ public abstract class CameraMixin {
 
     @Shadow
     protected abstract void setRotation(float yRot, float xRot);
+
+    @Inject(method = "update", at = @At("TAIL"))
+    private void txmods$voiceChatListener(DeltaTracker deltaTracker, CallbackInfo ci) {
+        VoiceChat.listen((Camera) (Object) this);
+    }
 
     @Inject(method = "alignWithEntity(F)V", at = @At("TAIL"))
     private void txmods$freecamOverride(float partialTicks, CallbackInfo ci) {

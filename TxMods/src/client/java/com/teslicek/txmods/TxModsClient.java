@@ -6,6 +6,7 @@ import com.teslicek.txmods.freecam.Freecam;
 import com.teslicek.txmods.oreesp.OreESP;
 import com.teslicek.txmods.shulkerbox.ShulkerBoxPreview;
 import com.teslicek.txmods.ui.TxModsSettingsScreen;
+import com.teslicek.txmods.voicechat.VoiceChat;
 import com.teslicek.txmods.zoom.ZoomClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.ChatFormatting;
@@ -32,6 +33,7 @@ public final class TxModsClient implements ClientModInitializer {
         TxMinimapHud.register();
         AntiAfk.register();
         TxModsSettingsScreen.register();
+        VoiceChat.register();
     }
 
     public static KeyMapping key(String translationKey, int keyCode) {

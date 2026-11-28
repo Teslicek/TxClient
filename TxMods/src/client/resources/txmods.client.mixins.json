@@ -50,7 +50,9 @@
     "ClientPacketListenerMixin",
     "ClientTooltipComponentFactoryMixin",
     "TrueTypeGlyphProviderDefinitionMixin",
-    "LivingEntityJumpDelayAccessor"
+    "LivingEntityJumpDelayAccessor",
+    "DiscardedPayloadMixin",
+    "AvatarRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -33,7 +33,8 @@ public enum Tweak {
     ANTI_AFK,
     DOUBLE_TAP_DROP,
     BLOCK_SERVER_FONTS,
-    NO_JUMP_DELAY;
+    NO_JUMP_DELAY,
+    VOICE_CHAT;
 
     public String id() {
         return this.name().toLowerCase(Locale.ROOT);

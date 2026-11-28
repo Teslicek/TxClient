@@ -7,13 +7,12 @@ import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.freecam.Freecam;
 import com.teslicek.txmods.offhandplace.OffhandPlaceClicker;
+import com.teslicek.txmods.voicechat.VoiceChat;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntConsumer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
@@ -67,10 +66,10 @@ public final class TxModsSettingsScreen extends Screen {
 
         List<AbstractWidget> clicker = List.of(
                 this.checkbox(Tweak.OFFHAND_PLACE_CLICKER),
-                new IntSlider("txmods.settings.min_cps", TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS, TxModsConfig.offhandPlaceClickerMinCps(), value -> saveCps(value, TxModsConfig.offhandPlaceClickerMaxCps())),
-                new IntSlider("txmods.settings.max_cps", TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS, TxModsConfig.offhandPlaceClickerMaxCps(), value -> saveCps(TxModsConfig.offhandPlaceClickerMinCps(), value))
+                new IntSlider(CELL_WIDTH, CELL_HEIGHT, "txmods.settings.min_cps", TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS, TxModsConfig.offhandPlaceClickerMinCps(), value -> saveCps(value, TxModsConfig.offhandPlaceClickerMaxCps())),
+                new IntSlider(CELL_WIDTH, CELL_HEIGHT, "txmods.settings.max_cps", TxModsConfig.OFFHAND_MIN_CPS, TxModsConfig.OFFHAND_MAX_CPS, TxModsConfig.offhandPlaceClickerMaxCps(), value -> saveCps(TxModsConfig.offhandPlaceClickerMinCps(), value))
         );
-        List<LayoutElement>  inputs = List.of(new IntSlider("txmods.settings.hand_size", TxModsConfig.HAND_SIZE_MIN, TxModsConfig.HAND_SIZE_MAX, TxModsConfig.handSize(), TxModsConfig::setHandSize), this.pingTarget());
+        List<LayoutElement>  inputs = List.of(new IntSlider(CELL_WIDTH, CELL_HEIGHT, "txmods.settings.hand_size", TxModsConfig.HAND_SIZE_MIN, TxModsConfig.HAND_SIZE_MAX, TxModsConfig.handSize(), TxModsConfig::setHandSize), this.pingTarget());
         List<AbstractWidget> tweaks = new ArrayList<>();
 
         for (Tweak tweak : Tweak.values()) {
@@ -157,6 +156,9 @@ public final class TxModsSettingsScreen extends Screen {
         if (tweak == Tweak.FREECAM && !enabled)
             Freecam.onSessionEnd(client);
 
+        if (tweak == Tweak.VOICE_CHAT)
+            VoiceChat.restart(client);
+
         if (!fullbrightBefore && TxModsConfig.fullbright())
             TxFullbrightClient.requestRefill();
 
@@ -193,45 +195,6 @@ public final class TxModsSettingsScreen extends Screen {
 
             if (!digits.isEmpty())
                 super.insertText(digits);
-        }
-    }
-
-    private static final class IntSlider extends AbstractSliderButton {
-
-        private final String      label;
-        private final int         min;
-        private final int         max;
-        private final IntConsumer save;
-        private int               saved;
-
-        private IntSlider(String label, int min, int max, int value, IntConsumer save) {
-            super(0, 0, CELL_WIDTH, CELL_HEIGHT, Component.empty(), (double) (value - min) / (max - min));
-            this.label = label;
-            this.min   = min;
-            this.max   = max;
-            this.save  = save;
-            this.saved = value;
-            this.updateMessage();
-        }
-
-        @Override
-        protected void updateMessage() {
-            this.setMessage(Component.translatable(this.label, this.current()));
-        }
-
-        @Override
-        protected void applyValue() {
-            int value = this.current();
-
-            if (value == this.saved)
-                return;
-
-            this.saved = value;
-            this.save.accept(value);
-        }
-
-        private int current() {
-            return this.min + (int) Math.round(this.value * (this.max - this.min));
         }
     }
 }
