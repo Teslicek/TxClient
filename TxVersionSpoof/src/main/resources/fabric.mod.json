@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "txversionspoof",
+  "version": "${version}",
+  "name": "TxVersionSpoof",
+  "description": "Joins servers as a 1.21.11 client by translating the 1.21.11 protocol to 26.3 inside the connection.",
+  "authors": ["txslx"],
+  "environment": "client",
+  "mixins": [
+    {
+      "config": "txversionspoof.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25"
+  }
+}

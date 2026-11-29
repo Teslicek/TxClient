@@ -1,0 +1,40 @@
+minecraft:armadillo 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:axolotl 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20
+minecraft:bee 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:camel 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20
+minecraft:camel_husk 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20
+minecraft:cat 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21 22 23
+minecraft:chicken 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:cow 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:dolphin 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:donkey 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:fox 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21
+minecraft:frog 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:happy_ghast 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:glow_squid 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:goat 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20
+minecraft:hoglin 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:horse 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:llama 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21
+minecraft:magma_cube 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 18
+minecraft:mooshroom 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:mule 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:nautilus 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20
+minecraft:ocelot 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:panda 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21 22 23
+minecraft:parrot 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20
+minecraft:pig 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:polar_bear 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:rabbit 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:sheep 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:skeleton_horse 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:slime 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 18
+minecraft:sniffer 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:strider 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:trader_llama 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21
+minecraft:turtle 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:villager 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19
+minecraft:wandering_trader 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:wolf 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21 22 23 24
+minecraft:zombie_horse 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18
+minecraft:zombie_nautilus 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21
