@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.teslicek.txmovementfix.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "LevelEventHandlerMixin",
+    "LivingEntityInterpolationMixin",
+    "LivingEntitySwingMixin",
+    "MinecraftSwingKindMixin",
+    "SwingStateAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
