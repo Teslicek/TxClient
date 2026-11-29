@@ -61,6 +61,7 @@ public final class TxModsConfig {
         loaded = true;
 
         if (!Files.exists(PATH)) {
+            completeTweaks();
             save();
 
             return;
