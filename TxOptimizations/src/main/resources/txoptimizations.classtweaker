@@ -1,0 +1,168 @@
+classTweaker  v1  official
+
+# Model building
+accessible field net/minecraft/client/model/geom/ModelPart children Ljava/util/Map;
+accessible method net/minecraft/client/resources/model/cuboid/FaceBakery recalculateWinding ([Lorg/joml/Vector3fc;[JLnet/minecraft/core/Direction;)V
+
+# Cuboid normals
+accessible field com/mojang/blaze3d/vertex/PoseStack$Pose trustedNormals Z
+
+# Model block state set accessing
+accessible field net/minecraft/client/renderer/block/BlockStateModelSet modelByState Ljava/util/Map;
+
+# Skull block rendering
+accessible field net/minecraft/client/renderer/blockentity/SkullBlockRenderer SKIN_BY_TYPE Ljava/util/Map;
+accessible field net/minecraft/world/level/block/entity/SkullBlockEntity isAnimating Z
+
+# Banner rendering
+accessible field net/minecraft/client/renderer/blockentity/BannerRenderer sprites Lnet/minecraft/client/resources/model/sprite/SpriteGetter;
+accessible method net/minecraft/client/renderer/blockentity/BannerRenderer flagModel (Lnet/minecraft/world/level/block/BannerBlock$AttachmentType;)Lnet/minecraft/client/model/object/banner/BannerFlagModel;
+
+# Cushion rendering
+accessible field net/minecraft/client/renderer/entity/CushionRenderer TEXTURES_BY_COLOR Ljava/util/EnumMap;
+
+# Animated item atlas
+accessible field net/minecraft/client/gui/render/GuiItemAtlas texture Lcom/mojang/renderpearl/api/textures/GpuTexture;
+accessible field net/minecraft/client/gui/render/GuiItemAtlas depthTexture Lcom/mojang/renderpearl/api/textures/GpuTexture;
+accessible field net/minecraft/client/gui/render/GuiItemAtlas allocator Lnet/minecraft/client/gui/render/DynamicAtlasAllocator;
+accessible field net/minecraft/client/gui/render/DynamicAtlasAllocator usedSlotByKey Ljava/util/Map;
+accessible field net/minecraft/client/gui/render/DynamicAtlasAllocator$Slot fresh Z
+
+# Glyph vertex builder reuse
+accessible method net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer getVertexBuilder (Lnet/minecraft/client/renderer/rendertype/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;
+
+# Block state neighbor table
+accessible field net/minecraft/world/level/block/state/StateHolder propertyKeys [Lnet/minecraft/world/level/block/state/properties/Property;
+accessible field net/minecraft/world/level/block/state/StateHolder propertyValues [Ljava/lang/Comparable;
+
+# Block state cache deduplication
+accessible class net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase$Cache
+mutable field net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase$Cache collisionShape Lnet/minecraft/world/phys/shapes/VoxelShape;
+accessible field net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase$Cache faceSturdy [Z
+mutable field net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase$Cache faceSturdy [Z
+accessible field net/minecraft/world/phys/shapes/ArrayVoxelShape xs Lit/unimi/dsi/fastutil/doubles/DoubleList;
+mutable field net/minecraft/world/phys/shapes/ArrayVoxelShape xs Lit/unimi/dsi/fastutil/doubles/DoubleList;
+accessible field net/minecraft/world/phys/shapes/ArrayVoxelShape ys Lit/unimi/dsi/fastutil/doubles/DoubleList;
+mutable field net/minecraft/world/phys/shapes/ArrayVoxelShape ys Lit/unimi/dsi/fastutil/doubles/DoubleList;
+accessible field net/minecraft/world/phys/shapes/ArrayVoxelShape zs Lit/unimi/dsi/fastutil/doubles/DoubleList;
+mutable field net/minecraft/world/phys/shapes/ArrayVoxelShape zs Lit/unimi/dsi/fastutil/doubles/DoubleList;
+accessible field net/minecraft/world/phys/shapes/VoxelShape shape Lnet/minecraft/world/phys/shapes/DiscreteVoxelShape;
+mutable field net/minecraft/world/phys/shapes/VoxelShape shape Lnet/minecraft/world/phys/shapes/DiscreteVoxelShape;
+accessible field net/minecraft/world/phys/shapes/VoxelShape faces [Lnet/minecraft/world/phys/shapes/VoxelShape;
+
+# Baked block entity kinds
+accessible field net/minecraft/world/level/block/entity/BlockEntityType validBlocks Ljava/util/Set;
+
+# HUD cache
+accessible field net/minecraft/client/renderer/GameRenderer mainRenderTarget Lcom/mojang/blaze3d/pipeline/RenderTarget;
+mutable field net/minecraft/client/renderer/GameRenderer mainRenderTarget Lcom/mojang/blaze3d/pipeline/RenderTarget;
+accessible field net/minecraft/client/renderer/GameRenderer guiRenderer Lnet/minecraft/client/gui/render/GuiRenderer;
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
+accessible field com/mojang/renderpearl/api/pipeline/RenderPipeline colorTargetStates Ljava/util/List;
+mutable field com/mojang/renderpearl/api/pipeline/RenderPipeline colorTargetStates Ljava/util/List;
+
+# Lazy transient command buffer
+accessible class com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SubmitStage
+
+# Render type texture list reuse
+accessible class net/minecraft/client/renderer/rendertype/RenderSetup$TextureBinding
+
+# Light snapshots
+accessible class net/minecraft/world/level/lighting/SkyLightSectionStorage$SkyDataLayerStorageMap
+accessible class net/minecraft/world/level/lighting/BlockLightSectionStorage$BlockDataLayerStorageMap
+
+# Section buffer allocation slots
+accessible class net/minecraft/client/renderer/chunk/SectionRenderDispatcher$SectionUberBuffers
+
+# Section draw extraction
+accessible class net/minecraft/client/renderer/LevelRenderer$ChunkDrawGroup
+accessible method net/minecraft/client/renderer/LevelRenderer$ChunkDrawGroup <init> (Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lcom/mojang/renderpearl/api/pipeline/IndexType;Ljava/util/List;)V
+# Section dirty state lookup by index
+accessible class net/minecraft/client/RotatingSectionStorage$Node
+accessible field net/minecraft/client/RotatingSectionStorage nodes [Lnet/minecraft/client/RotatingSectionStorage$Node;
+accessible field net/minecraft/client/SectionUpdateTracker storage Lnet/minecraft/client/RotatingSectionStorage;
+accessible method net/minecraft/client/RotatingSectionStorage containsSection (III)Z
+# Section light window
+accessible field net/minecraft/client/renderer/block/BlockModelLighter CACHE Ljava/lang/ThreadLocal;
+
+# Block tint layer memo
+accessible class net/minecraft/client/color/block/BlockTintCache$LatestCacheInfo
+accessible class net/minecraft/client/color/block/BlockTintCache$CacheData
+# Glyph effect quads
+accessible class net/minecraft/client/gui/font/glyphs/BakedSheetGlyph$EffectInstance
+
+# Glyph run segments
+accessible class net/minecraft/client/gui/font/glyphs/BakedSheetGlyph$GlyphInstance
+
+# Culling head check
+accessible field net/minecraft/world/item/ItemStack item Lnet/minecraft/core/Holder;
+
+# Shared item frame models
+mutable field net/minecraft/client/renderer/entity/state/ItemFrameRenderState frameModel Lnet/minecraft/client/renderer/block/BlockModelRenderState;
+accessible field net/minecraft/client/renderer/block/BlockModelResolver modelManager Lnet/minecraft/client/resources/model/ModelManager;
+accessible field net/minecraft/client/renderer/block/model/BlockStateModelWrapper model Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;
+accessible field net/minecraft/client/renderer/block/model/BlockStateModelWrapper tints Ljava/util/List;
+accessible field net/minecraft/client/renderer/block/dispatch/SingleVariant model Lnet/minecraft/client/renderer/block/dispatch/BlockStateModelPart;
+accessible field net/minecraft/client/renderer/block/dispatch/WeightedVariants list Lnet/minecraft/util/random/WeightedList;
+# Section tree walk
+accessible class net/minecraft/client/renderer/Octree$Branch
+accessible class net/minecraft/client/renderer/Octree$AxisSorting
+accessible field net/minecraft/client/renderer/Octree root Lnet/minecraft/client/renderer/Octree$Branch;
+accessible field net/minecraft/client/renderer/Octree cameraSectionCenter Lnet/minecraft/core/BlockPos;
+accessible field net/minecraft/client/renderer/Octree$Branch nodes [Lnet/minecraft/client/renderer/Octree$Node;
+accessible field net/minecraft/client/renderer/Octree$Branch boundingBox Lnet/minecraft/world/level/levelgen/structure/BoundingBox;
+accessible method net/minecraft/client/renderer/Octree isClose (DDDDDDI)Z
+
+# Section compile queue inbox
+accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$SectionTask isCancelled Ljava/util/concurrent/atomic/AtomicBoolean;
+
+# Section subsets across visible section walks
+accessible field net/minecraft/client/renderer/ViewArea sections Lnet/minecraft/client/RotatingSectionStorage;
+
+# Sky light source scan
+accessible class net/minecraft/world/level/chunk/PalettedContainer$Data
+accessible field net/minecraft/world/level/chunk/PalettedContainer data Lnet/minecraft/world/level/chunk/PalettedContainer$Data;
+accessible field net/minecraft/world/level/chunk/PalettedContainer strategy Lnet/minecraft/world/level/chunk/Strategy;
+
+# Batched animated sprites
+accessible class net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture
+accessible class net/minecraft/client/renderer/texture/SpriteContents$FrameInfo
+accessible field net/minecraft/client/renderer/texture/SpriteContents byMipLevel [Lcom/mojang/blaze3d/platform/NativeImage;
+accessible field net/minecraft/client/renderer/texture/SpriteContents animatedTexture Lnet/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture;
+accessible field net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture frames Ljava/util/List;
+accessible field net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture uniqueFrames Lit/unimi/dsi/fastutil/ints/IntList;
+accessible field net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture interpolateFrames Z
+accessible method net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture getFrameX (I)I
+accessible method net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture getFrameY (I)I
+accessible method net/minecraft/client/renderer/texture/SpriteContents$AnimationState <init> (Lnet/minecraft/client/renderer/texture/SpriteContents;Lnet/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture;Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;[Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;)V
+accessible field net/minecraft/client/renderer/texture/SpriteContents$AnimationState frame I
+accessible field net/minecraft/client/renderer/texture/SpriteContents$AnimationState subFrame I
+accessible field net/minecraft/client/renderer/texture/SpriteContents$AnimationState animationInfo Lnet/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture;
+accessible field net/minecraft/client/renderer/texture/TextureAtlasSprite padding I
+
+# Idle block entity ticks
+accessible field net/minecraft/world/level/block/entity/ChestBlockEntity chestLidController Lnet/minecraft/world/level/block/entity/ChestLidController;
+accessible field net/minecraft/world/level/block/entity/EnderChestBlockEntity chestLidController Lnet/minecraft/world/level/block/entity/ChestLidController;
+accessible field net/minecraft/world/level/block/entity/ChestLidController shouldBeOpen Z
+accessible field net/minecraft/world/level/block/entity/ChestLidController openness F
+accessible field net/minecraft/world/level/block/entity/ChestLidController oOpenness F
+accessible field net/minecraft/world/level/BaseSpawner spin D
+accessible field net/minecraft/world/level/BaseSpawner oSpin D
+accessible method net/minecraft/world/level/BaseSpawner isNearPlayer (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z
+
+# Particle group ticking
+accessible method net/minecraft/client/particle/ParticleEngine updateCount (Lnet/minecraft/core/particles/ParticleLimit;I)V
+accessible field net/minecraft/client/particle/Particle x D
+accessible field net/minecraft/client/particle/Particle y D
+accessible field net/minecraft/client/particle/Particle z D
+
+# Item display item state reuse
+mutable field net/minecraft/client/renderer/entity/state/ItemDisplayEntityRenderState item Lnet/minecraft/client/renderer/item/ItemStackRenderState;
+
+# GUI layer bounds
+accessible class net/minecraft/client/renderer/state/gui/GuiRenderState$Node
+
+# Item model lookups
+accessible field net/minecraft/client/resources/model/ModelManager bakedItemStackModels Ljava/util/Map;
+accessible field net/minecraft/client/resources/model/ModelManager itemProperties Ljava/util/Map;
+accessible field net/minecraft/client/model/geom/ModelPart cubes Ljava/util/List;
