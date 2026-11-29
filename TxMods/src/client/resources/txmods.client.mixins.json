@@ -52,7 +52,12 @@
     "TrueTypeGlyphProviderDefinitionMixin",
     "LivingEntityJumpDelayAccessor",
     "DiscardedPayloadMixin",
-    "AvatarRendererMixin"
+    "AvatarRendererMixin",
+    "ChatScreenScreenshotFolderMixin",
+    "ScreenshotFolderLinkMixin",
+    "DownloadedPackSourceMovableMixin",
+    "PackRepositoryServerPackMixin",
+    "PackSelectionModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

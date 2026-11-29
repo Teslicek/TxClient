@@ -34,7 +34,9 @@ public enum Tweak {
     DOUBLE_TAP_DROP,
     BLOCK_SERVER_FONTS,
     NO_JUMP_DELAY,
-    VOICE_CHAT;
+    VOICE_CHAT,
+    SCREENSHOT_FOLDER,
+    SERVER_PACK_CONTROL;
 
     public String id() {
         return this.name().toLowerCase(Locale.ROOT);

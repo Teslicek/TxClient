@@ -20,6 +20,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -88,6 +89,7 @@ public final class TxModsConfig {
         data.pingTarget = Mth.clamp(data.pingTarget, PING_TARGET_MIN, PING_TARGET_MAX);
         data.modList.validate();
         data.voiceChat.validate();
+        data.serverPacks.replaceAll((pack, choice) -> new ServerPackChoice(choice.enabled(), Math.max(0, choice.depth())));
         completeTweaks();
     }
 
@@ -283,6 +285,19 @@ public final class TxModsConfig {
         save();
     }
 
+    public static ServerPackChoice serverPack(UUID pack) {
+        return data.serverPacks.getOrDefault(pack, ServerPackChoice.TOP);
+    }
+
+    public static void setServerPack(UUID pack, ServerPackChoice choice) {
+        if (choice.equals(ServerPackChoice.TOP))
+            data.serverPacks.remove(pack);
+        else
+            data.serverPacks.put(pack, choice);
+
+        save();
+    }
+
     public static Path launcherAccountsFile() {
         String configured    = data.accountSwitcher.launcherDirectory;
         Path   configuredDir = null;
@@ -352,6 +367,7 @@ public final class TxModsConfig {
         public AccountSwitcherSettings     accountSwitcher     = new AccountSwitcherSettings();
         public ModListSettings             modList             = new ModListSettings();
         public VoiceChatSettings           voiceChat           = new VoiceChatSettings();
+        public Map<UUID, ServerPackChoice> serverPacks         = new HashMap<>();
     }
 
     public static final class VoiceChatSettings {
@@ -379,6 +395,12 @@ public final class TxModsConfig {
     public record VoicePlayer(int volume, boolean muted) {
 
         public static final VoicePlayer DEFAULT = new VoicePlayer(100, false);
+    }
+
+    public record ServerPackChoice(boolean enabled, int depth) {
+
+        public static final ServerPackChoice TOP = new ServerPackChoice(true, 0);
+        public static final ServerPackChoice OFF = new ServerPackChoice(false, 0);
     }
 
     public static final class ModListSettings {
