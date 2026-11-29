@@ -85,6 +85,7 @@
     "EntityRendererShadowBlockMixin",
     "EntityRendererCullBoxMixin",
     "EntityRendererMixin",
+    "PaintingRendererDirectMixin",
     "FeaturePreparedFrameOutlineMixin",
     "GameRendererMixin",
     "GameRendererBobAccessor",
