@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "package": "com.teslicek.txversionspoof.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "BlockParticleOptionMixin",
+    "ClientboundLightUpdatePacketDataMixin",
+    "ConnectionAccessor",
+    "ConnectionMixin",
+    "ClientCommonPacketListenerImplMixin",
+    "ClientConfigurationPacketListenerImplMixin",
+    "ClientLevelInvoker",
+    "ClientPacketListenerMixin",
+    "ComponentSerializationMixin",
+    "DataComponentPatchMixin",
+    "DownloadedPackSourceMixin",
+    "FilterMaskTypeMixin",
+    "ItemStackTemplateMixin",
+    "JoinMultiplayerScreenMixin",
+    "MinecraftMixin",
+    "MultiPlayerGameModeMixin",
+    "TagSlotDisplayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

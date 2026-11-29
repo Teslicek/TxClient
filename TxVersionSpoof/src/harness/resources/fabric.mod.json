@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "txversionspoof_harness",
+  "version": "1.0.0",
+  "name": "TxVersionSpoof harness",
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": [
+      "com.teslicek.txversionspoof.harness.Harness"
+    ]
+  },
+  "depends": {
+    "txversionspoof": "*"
+  }
+}
