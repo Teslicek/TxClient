@@ -11,6 +11,7 @@ import com.teslicek.txoptimizations.GpuCubeDraw;
 import com.teslicek.txoptimizations.GpuCubes;
 import com.teslicek.txoptimizations.TextureList;
 import com.teslicek.txoptimizations.TextureUniformBinding;
+import com.teslicek.txoptimizations.UniformIds;
 import com.teslicek.txoptimizations.gpu.ProfileCounters;
 import java.util.List;
 import java.util.Objects;
@@ -28,6 +29,9 @@ public abstract class PreparedRenderTypeEarlyMixin {
 
     @Unique
     private static final int PRIME = 31;
+
+    @Unique
+    private static final int DYNAMIC_TRANSFORMS = UniformIds.id("DynamicTransforms");
 
     @Shadow
     @Final
@@ -183,13 +187,13 @@ public abstract class PreparedRenderTypeEarlyMixin {
 
     @Unique
     private void txoptimizations$bindUniforms(RenderPass renderPass) {
-        renderPass.setUniform("DynamicTransforms", this.dynamicTransforms);
+        TextureUniformBinding binding = (TextureUniformBinding) renderPass;
+
+        binding.txoptimizations$setUniform(DYNAMIC_TRANSFORMS, this.dynamicTransforms);
 
         if (this.textures instanceof TextureList list) {
-            TextureUniformBinding binding = (TextureUniformBinding) renderPass;
-
             for (int index = 0; index < list.size(); index ++)
-                binding.txoptimizations$setTexture(list.get(index).name(), list.binding(index));
+                binding.txoptimizations$setTexture(list.id(index), list.binding(index));
         } else {
             for (int index = 0; index < this.textures.size(); index ++) {
                 PreparedRenderType.Texture texture = this.textures.get(index);

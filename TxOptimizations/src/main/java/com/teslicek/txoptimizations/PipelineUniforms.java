@@ -2,9 +2,14 @@ package com.teslicek.txoptimizations;
 
 public interface PipelineUniforms {
 
-    String[] txoptimizations$uniformNames();
+    int NO_SLOT = -1;
 
-    int[] txoptimizations$uniformSlots();
+    Layout txoptimizations$uniformLayout();
 
-    int txoptimizations$uniformSlot(String name);
+    record Layout(int[] ids, int[] slots, int[] slotById) {
+
+        public int slotOf(int id) {
+            return id < this.slotById.length ? this.slotById[id] : NO_SLOT;
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.teslicek.txoptimizations.mixin;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.teslicek.txoptimizations.ModelCopies;
 import com.teslicek.txoptimizations.RenderThreadStack;
 import com.teslicek.txoptimizations.TextContentCache;
@@ -10,6 +11,7 @@ import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
+import org.joml.Matrix3fc;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
@@ -39,6 +41,23 @@ public abstract class SubmitNodeCollectionMixin {
         return copy;
     }
 
+    @Unique
+    private PoseStack.@Nullable Pose txoptimizations$lastModelPose;
+
+    @Redirect(method = {"submitModel", "submitItem"}, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack$Pose;copy()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;"), require = 2)
+    private PoseStack.Pose txoptimizations$shareModelPose(PoseStack.Pose source) {
+        PoseStack.Pose last = this.txoptimizations$lastModelPose;
+
+        if (last != null && last.trustedNormals == source.trustedNormals && txoptimizations$sameBits(last.pose(), source.pose()) && txoptimizations$sameBits(last.normal(), source.normal()))
+            return last;
+
+        PoseStack.Pose copy = source.copy();
+
+        this.txoptimizations$lastModelPose = copy;
+
+        return copy;
+    }
+
     @Redirect(method = "submitText", at = @At(value = "NEW", target = "(FFLnet/minecraft/util/FormattedCharSequence;ZIII)Lnet/minecraft/client/renderer/feature/TextFeatureRenderer$Content$Text;"))
     private TextFeatureRenderer.Content.Text txoptimizations$reuseText(float x, float y, FormattedCharSequence string, boolean dropShadow, int color, int backgroundColor, int outlineColor) {
         if (!RenderThreadStack.ownsTextContent())
@@ -54,6 +73,13 @@ public abstract class SubmitNodeCollectionMixin {
             | Float.floatToRawIntBits(first.m10()) ^ Float.floatToRawIntBits(second.m10()) | Float.floatToRawIntBits(first.m11()) ^ Float.floatToRawIntBits(second.m11()) | Float.floatToRawIntBits(first.m12()) ^ Float.floatToRawIntBits(second.m12()) | Float.floatToRawIntBits(first.m13()) ^ Float.floatToRawIntBits(second.m13())
             | Float.floatToRawIntBits(first.m20()) ^ Float.floatToRawIntBits(second.m20()) | Float.floatToRawIntBits(first.m21()) ^ Float.floatToRawIntBits(second.m21()) | Float.floatToRawIntBits(first.m22()) ^ Float.floatToRawIntBits(second.m22()) | Float.floatToRawIntBits(first.m23()) ^ Float.floatToRawIntBits(second.m23())
             | Float.floatToRawIntBits(first.m30()) ^ Float.floatToRawIntBits(second.m30()) | Float.floatToRawIntBits(first.m31()) ^ Float.floatToRawIntBits(second.m31()) | Float.floatToRawIntBits(first.m32()) ^ Float.floatToRawIntBits(second.m32()) | Float.floatToRawIntBits(first.m33()) ^ Float.floatToRawIntBits(second.m33())) == 0;
+    }
+
+    @Unique
+    private static boolean txoptimizations$sameBits(Matrix3fc first, Matrix3fc second) {
+        return (Float.floatToRawIntBits(first.m00()) ^ Float.floatToRawIntBits(second.m00()) | Float.floatToRawIntBits(first.m01()) ^ Float.floatToRawIntBits(second.m01()) | Float.floatToRawIntBits(first.m02()) ^ Float.floatToRawIntBits(second.m02())
+            | Float.floatToRawIntBits(first.m10()) ^ Float.floatToRawIntBits(second.m10()) | Float.floatToRawIntBits(first.m11()) ^ Float.floatToRawIntBits(second.m11()) | Float.floatToRawIntBits(first.m12()) ^ Float.floatToRawIntBits(second.m12())
+            | Float.floatToRawIntBits(first.m20()) ^ Float.floatToRawIntBits(second.m20()) | Float.floatToRawIntBits(first.m21()) ^ Float.floatToRawIntBits(second.m21()) | Float.floatToRawIntBits(first.m22()) ^ Float.floatToRawIntBits(second.m22())) == 0;
     }
 
     @ModifyVariable(method = {"submitModel", "submitCrumblingOverlay"}, at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 2)

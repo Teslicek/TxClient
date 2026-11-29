@@ -84,13 +84,7 @@ public abstract class StagedVertexBufferDrawMixin implements GpuCubeDraw, Outlin
     private boolean txoptimizations$finished;
 
     @Unique
-    private int[] txoptimizations$sortedRefs = new int[0];
-
-    @Unique
-    private int[] txoptimizations$sortedKeys = new int[0];
-
-    @Unique
-    private byte[] txoptimizations$sortedHiddenFaces = new byte[0];
+    private GpuCubeBatch.@Nullable SortedCubes txoptimizations$sorted;
 
     @Unique
     private int txoptimizations$sortedCubes;
@@ -232,20 +226,20 @@ public abstract class StagedVertexBufferDrawMixin implements GpuCubeDraw, Outlin
         if ((hiddenFaces & ~((1 << FACES) - 1)) != 0)
             throw new IllegalArgumentException("A sorted GPU cube has hidden faces " + Integer.toBinaryString(hiddenFaces) + " beyond its " + FACES + " faces");
 
-        int cube = this.txoptimizations$sortedCubes;
+        int                      cube   = this.txoptimizations$sortedCubes;
+        GpuCubeBatch.SortedCubes sorted = this.txoptimizations$sorted;
 
-        if (cube == this.txoptimizations$sortedRefs.length) {
-            this.txoptimizations$sortedRefs        = Arrays.copyOf(this.txoptimizations$sortedRefs, Math.max(16, cube * 2));
-            this.txoptimizations$sortedKeys        = Arrays.copyOf(this.txoptimizations$sortedKeys, this.txoptimizations$sortedRefs.length * FACES);
-            this.txoptimizations$sortedHiddenFaces = Arrays.copyOf(this.txoptimizations$sortedHiddenFaces, this.txoptimizations$sortedRefs.length);
+        if (sorted == null || cube == sorted.refs().length) {
+            sorted                      = this.txoptimizations$batch().growSorted(sorted, cube);
+            this.txoptimizations$sorted = sorted;
         }
 
         if (cube == 0)
             this.txoptimizations$batch().addSortedDraw(this);
 
-        this.txoptimizations$sortedRefs[cube]        = ref;
-        this.txoptimizations$sortedHiddenFaces[cube] = (byte) hiddenFaces;
-        System.arraycopy(keys, 0, this.txoptimizations$sortedKeys, cube * FACES, FACES);
+        sorted.refs()[cube]        = ref;
+        sorted.hiddenFaces()[cube] = (byte) hiddenFaces;
+        System.arraycopy(keys, 0, sorted.keys(), cube * FACES, FACES);
         this.txoptimizations$sortedCubes ++;
     }
 
@@ -255,18 +249,22 @@ public abstract class StagedVertexBufferDrawMixin implements GpuCubeDraw, Outlin
     }
 
     @Override
-    public int[] txoptimizations$sortedRefs() {
-        return this.txoptimizations$sortedRefs;
+    public GpuCubeBatch.SortedCubes txoptimizations$sortedStore() {
+        GpuCubeBatch.SortedCubes sorted = this.txoptimizations$sorted;
+
+        if (sorted == null)
+            throw new IllegalStateException("A sorted draw has no GPU cube keys");
+
+        return sorted;
     }
 
     @Override
-    public int[] txoptimizations$sortedKeys() {
-        return this.txoptimizations$sortedKeys;
-    }
+    public GpuCubeBatch.SortedCubes txoptimizations$releaseSorted() {
+        GpuCubeBatch.SortedCubes sorted = this.txoptimizations$sortedStore();
 
-    @Override
-    public byte[] txoptimizations$sortedHiddenFaces() {
-        return this.txoptimizations$sortedHiddenFaces;
+        this.txoptimizations$sorted = null;
+
+        return sorted;
     }
 
     @Override

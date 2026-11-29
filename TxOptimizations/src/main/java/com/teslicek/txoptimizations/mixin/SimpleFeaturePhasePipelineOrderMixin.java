@@ -1,11 +1,15 @@
 package com.teslicek.txoptimizations.mixin;
 
+import com.teslicek.txoptimizations.TypedFeatureGroups;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.renderer.feature.FeatureRendererType;
+import net.minecraft.client.renderer.feature.phase.FeatureRenderPhase;
 import net.minecraft.client.renderer.feature.phase.SimpleFeatureRenderPhase;
+import net.minecraft.client.renderer.feature.submit.SubmitNode;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -54,5 +58,10 @@ public abstract class SimpleFeaturePhasePipelineOrderMixin {
             ORDERED.add(UNORDERED.get((int) order[position]));
 
         return ORDERED;
+    }
+
+    @Redirect(method = "sortFeatureInto", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/phase/FeatureRenderPhase$Output;acceptFeatureGroup(Lnet/minecraft/client/renderer/feature/FeatureRendererType;Ljava/util/Collection;Z)V"), require = 2)
+    private static void txoptimizations$acceptTypedGroup(FeatureRenderPhase.Output output, FeatureRendererType<?> featureType, Collection<? extends SubmitNode> submits, boolean strictlyOrdered) {
+        ((TypedFeatureGroups) output).txoptimizations$acceptTypedGroup(featureType, submits, strictlyOrdered);
     }
 }

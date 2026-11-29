@@ -10,11 +10,13 @@ public final class TextureList extends AbstractList<PreparedRenderType.Texture> 
 
     private final PreparedRenderType.Texture[] textures;
     private final TextureViewAndSampler[]      bindings;
+    private final int[]                        ids;
     private final int                          hash;
 
     public TextureList(PreparedRenderType.Texture[] textures) {
         this.textures = textures;
         this.bindings = new TextureViewAndSampler[textures.length];
+        this.ids      = new int[textures.length];
         this.hash     = Arrays.hashCode(textures);
 
         for (int index = 0; index < textures.length; index ++) {
@@ -24,11 +26,16 @@ public final class TextureList extends AbstractList<PreparedRenderType.Texture> 
                 throw new IllegalStateException("Render type texture " + texture.name() + " has no view or sampler: " + texture);
 
             this.bindings[index] = new TextureViewAndSampler(texture.textureView(), texture.sampler());
+            this.ids[index]      = UniformIds.id(texture.name());
         }
     }
 
     public TextureViewAndSampler binding(int index) {
         return this.bindings[index];
+    }
+
+    public int id(int index) {
+        return this.ids[index];
     }
 
     @Override

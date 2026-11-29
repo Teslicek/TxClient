@@ -39,11 +39,9 @@ public interface GpuCubeDraw {
 
     int txoptimizations$sortedCubes();
 
-    int[] txoptimizations$sortedRefs();
+    GpuCubeBatch.SortedCubes txoptimizations$sortedStore();
 
-    int[] txoptimizations$sortedKeys();
-
-    byte[] txoptimizations$sortedHiddenFaces();
+    GpuCubeBatch.SortedCubes txoptimizations$releaseSorted();
 
     void txoptimizations$setSortedDraw(boolean expanded, int firstIndex, int indexCount, long vertexOffset, long vertexBytes);
 

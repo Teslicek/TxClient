@@ -12,7 +12,9 @@ import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelExtractor.class)
 public abstract class LevelExtractorCullMixin {
@@ -20,6 +22,11 @@ public abstract class LevelExtractorCullMixin {
     @Shadow
     private EntityRenderState extractEntity(Entity entity, float partialTickTime) {
         throw new AssertionError();
+    }
+
+    @Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), require = 1)
+    private void txoptimizations$noteBlocksChanged(int sectionX, int sectionY, int sectionZ, boolean playerChanged, CallbackInfo ci) {
+        EntityCulling.noteBlocksChanged();
     }
 
     @ModifyExpressionValue(method = "extractVisibleEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/extract/LevelExtractor;isEntityVisible(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDDFJ)Z"))

@@ -9,13 +9,17 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -23,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -34,11 +39,13 @@ import org.lwjgl.system.MemoryUtil;
 
 public final class SpirvCache {
 
-    private static final String DIRECTORY   = "txoptimizations/spirv";
-    private static final int    SPIRV_MAGIC = 0x07230203;
-    private static final int    MIN_SIZE    = 20;
+    private static final String   DIRECTORY   = "txoptimizations/spirv";
+    private static final int      SPIRV_MAGIC = 0x07230203;
+    private static final int      MIN_SIZE    = 20;
+    private static final Duration UNUSED      = Duration.ofDays(14);
 
     private static final ConcurrentHashMap<Path, CompletableFuture<Boolean>> COMPILING = new ConcurrentHashMap<>();
+    private static final AtomicBoolean                                       PRUNING   = new AtomicBoolean();
 
     private static final ThreadLocal<List<String[]>> INCLUDES = ThreadLocal.withInitial(ArrayList::new);
 
@@ -68,10 +75,30 @@ public final class SpirvCache {
         for (String flag : defines.flags())
             update(digest, flag);
 
-        String shader   = HexFormat.of().formatHex(digest.digest(), 0, 16);
-        String includes = HexFormat.of().formatHex(includesDigest(configs), 0, 16);
+        String shader    = HexFormat.of().formatHex(digest.digest(), 0, 16);
+        String includes  = HexFormat.of().formatHex(includesDigest(configs), 0, 16);
+        Path   directory = Minecraft.getInstance().gameDirectory.toPath().resolve(DIRECTORY);
 
-        return Minecraft.getInstance().gameDirectory.toPath().resolve(DIRECTORY).resolve(shader + "-" + includes + ".spv");
+        if (PRUNING.compareAndSet(false, true))
+            Thread.ofPlatform().daemon().priority(Thread.MIN_PRIORITY).name("TxOptimizations SPIR-V Prune").start(() -> prune(directory));
+
+        return directory.resolve(shader + "-" + includes + ".spv");
+    }
+
+    private static void prune(Path directory) {
+        if (!Files.isDirectory(directory))
+            return;
+
+        FileTime cutoff = FileTime.from(Instant.now().minus(UNUSED));
+
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, "*.spv")) {
+            for (Path file : files) {
+                if (Files.getLastModifiedTime(file).compareTo(cutoff) < 0)
+                    Files.deleteIfExists(file);
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not prune unused SPIR-V in " + directory, exception);
+        }
     }
 
     public static SpvModule load(Path file, ShaderType type, Supplier<SpvModule> compile) {
@@ -132,6 +159,8 @@ public final class SpirvCache {
 
                 if (MemoryUtil.memGetInt(MemoryUtil.memAddress(spirv)) != SPIRV_MAGIC)
                     throw new IllegalStateException("Cached SPIR-V " + file + " does not start with the SPIR-V magic number");
+
+                Files.setLastModifiedTime(file, FileTime.from(Instant.now()));
 
                 return spirv;
             } catch (RuntimeException | IOException exception) {

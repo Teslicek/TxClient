@@ -298,6 +298,9 @@ public abstract class VulkanCommandEncoderDeferralMixin {
 
     @Inject(method = "copyBufferToTexture", at = @At("HEAD"))
     private void txoptimizations$beginTextureCopy(GpuBufferSlice source, int sourceX, int sourceY, int sourceWidth, int sourceHeight, GpuTexture destination, int destinationX, int destinationY, int copyWidth, int copyHeight, int mipLevel, int arrayLayer, CallbackInfo ci) {
+        if (sourceWidth < sourceX + copyWidth)
+            throw new IllegalStateException("Buffer to texture copy reads rows of " + sourceWidth + " texels but copies " + copyWidth + " from texel " + sourceX);
+
         long texelSize = destination.getFormat().blockSize();
         long start     = source.offset() + (sourceX + (long) sourceY * sourceWidth) * texelSize;
         long end       = start + ((long) (copyHeight - 1) * sourceWidth + copyWidth) * texelSize;

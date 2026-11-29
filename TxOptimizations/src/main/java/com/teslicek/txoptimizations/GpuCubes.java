@@ -68,6 +68,7 @@ public final class GpuCubes {
     private static final int             QUAD_VERTICES   = 4;
     private static final int             QUAD_INSTANCE   = 1;
     private static final int             STATIC_BYTES    = STATIC_FLOATS * Float.BYTES;
+    private static final int             CUBE_STATIC     = UniformIds.id("TxCubeStatic");
     private static final int             INITIAL_CUBES   = 4096;
     private static final int             RETIRE_FRAMES   = 4;
     private static final long            NORMALS_AT      = 80L;
@@ -95,6 +96,7 @@ public final class GpuCubes {
     private static int                     cubes;
     private static int                     uploadedCubes;
     private static @Nullable GpuBuffer     staticBuffer;
+    private static @Nullable GpuBufferSlice staticSlice;
     private static int                     staticCapacity;
     private static int                     generation;
     private static PoseStack.@Nullable Pose partPose;
@@ -288,6 +290,7 @@ public final class GpuCubes {
                 retire(staticBuffer);
 
             staticBuffer   = device.createBuffer(() -> "TxOptimizations GPU cube shapes", GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER | GpuBuffer.USAGE_MAP_WRITE, (long) capacity * STATIC_BYTES);
+            staticSlice    = staticBuffer.slice(0L, (long) capacity * STATIC_BYTES);
             staticCapacity = capacity;
             uploadedCubes  = 0;
         }
@@ -356,7 +359,7 @@ public final class GpuCubes {
 
     public static void bindCubes(RenderPass renderPass, GpuCubeBatch batch) {
         uploadStatic(RenderSystem.getDevice());
-        renderPass.setUniform("TxCubeStatic", staticBuffer.slice(0L, (long) staticCapacity * STATIC_BYTES));
+        ((TextureUniformBinding) renderPass).txoptimizations$setUniform(CUBE_STATIC, staticSlice);
         batch.bind(renderPass);
     }
 

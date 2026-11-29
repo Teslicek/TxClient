@@ -14,10 +14,14 @@ import net.minecraft.world.level.biome.Biome;
 public final class BiomeBlendWindow {
 
     private static final int                           SECTION       = 16;
+    private static final int                           RESOLVERS     = 8;
     private static final AtomicLong                    BIOME_CHANGES = new AtomicLong();
     private static final ThreadLocal<BiomeBlendWindow> CURRENT       = ThreadLocal.withInitial(BiomeBlendWindow::new);
 
     private final BlockPos.MutableBlockPos samplePos = new BlockPos.MutableBlockPos();
+    private final ColorResolver[]          resolvers = new ColorResolver[RESOLVERS];
+    private final int[][]                  colors    = new int[RESOLVERS][];
+    private final boolean[][]              known     = new boolean[RESOLVERS][];
 
     private Holder<?>[] biomes;
     private ClientLevel level;
@@ -81,10 +85,11 @@ public final class BiomeBlendWindow {
             window.usedLayers |= 1 << (y - window.minY);
         }
 
+        int slot = windowed ? window.slot(resolver) : -1;
+
         for (int z = pos.getZ() - radius; z <= pos.getZ() + radius; z ++) {
             for (int x = pos.getX() - radius; x <= pos.getX() + radius; x ++) {
-                Holder<?> biome = windowed ? window.biome(x, y, z) : level.getBiome(window.samplePos.set(x, y, z));
-                int       color = resolver.getColor((Biome) biome.value(), x, z);
+                int color = slot >= 0 ? window.color(slot, resolver, x, y, z) : resolver.getColor((Biome) (windowed ? window.biome(x, y, z) : level.getBiome(window.samplePos.set(x, y, z))).value(), x, z);
 
                 red   += ARGB.red(color);
                 green += ARGB.green(color);
@@ -93,6 +98,40 @@ public final class BiomeBlendWindow {
         }
 
         return ARGB.color(red / count, green / count, blue / count);
+    }
+
+    private int slot(ColorResolver resolver) {
+        for (int slot = 0; slot < RESOLVERS; slot ++) {
+            if (this.resolvers[slot] == resolver)
+                return slot;
+
+            if (this.resolvers[slot] == null) {
+                this.resolvers[slot] = resolver;
+
+                return slot;
+            }
+        }
+
+        return -1;
+    }
+
+    private int color(int slot, ColorResolver resolver, int x, int y, int z) {
+        int index = ((y - this.minY) * this.width + z - this.minZ) * this.width + x - this.minX;
+
+        if (this.colors[slot] == null || this.colors[slot].length < this.biomes.length) {
+            this.colors[slot] = new int[this.biomes.length];
+            this.known[slot]  = new boolean[this.biomes.length];
+        }
+
+        if (this.known[slot][index])
+            return this.colors[slot][index];
+
+        int color = resolver.getColor((Biome) this.biome(x, y, z).value(), x, z);
+
+        this.colors[slot][index] = color;
+        this.known[slot][index]  = true;
+
+        return color;
     }
 
     private void clear() {
@@ -107,6 +146,11 @@ public final class BiomeBlendWindow {
             int layer = Integer.numberOfTrailingZeros(layers);
 
             Arrays.fill(this.biomes, layer * area, layer * area + area, null);
+
+            for (boolean[] known : this.known) {
+                if (known != null)
+                    Arrays.fill(known, layer * area, layer * area + area, false);
+            }
         }
 
         this.usedLayers = 0;

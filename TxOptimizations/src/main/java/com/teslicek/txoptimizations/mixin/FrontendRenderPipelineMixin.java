@@ -3,8 +3,10 @@ package com.teslicek.txoptimizations.mixin;
 import com.mojang.renderpearl.frontend.FrontendRenderPipeline;
 import com.teslicek.txoptimizations.PipelinePassStamp;
 import com.teslicek.txoptimizations.PipelineUniforms;
+import com.teslicek.txoptimizations.UniformIds;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMaps;
+import java.util.Arrays;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,67 +28,51 @@ public abstract class FrontendRenderPipelineMixin implements PipelinePassStamp, 
         this.txoptimizations$validatedPass = pass;
     }
 
-    @Unique
-    private static final int NO_SLOT = -1;
-
     @Shadow
     @Final
     private Object2IntMap<String> uniformIndices;
 
     @Unique
-    private String[] txoptimizations$names;
-
-    @Unique
-    private int[] txoptimizations$slots;
+    private Layout txoptimizations$layout;
 
     @Override
-    public String[] txoptimizations$uniformNames() {
-        if (this.txoptimizations$names == null)
-            this.txoptimizations$flatten();
+    public Layout txoptimizations$uniformLayout() {
+        Layout layout = this.txoptimizations$layout;
 
-        return this.txoptimizations$names;
-    }
-
-    @Override
-    public int[] txoptimizations$uniformSlots() {
-        if (this.txoptimizations$slots == null)
-            this.txoptimizations$flatten();
-
-        return this.txoptimizations$slots;
-    }
-
-    @Override
-    public int txoptimizations$uniformSlot(String name) {
-        String[] names = this.txoptimizations$uniformNames();
-        int[]    slots = this.txoptimizations$slots;
-
-        for (int index = 0; index < names.length; index ++) {
-            if (names[index] == name)
-                return slots[index];
+        if (layout == null) {
+            layout                      = this.txoptimizations$flatten();
+            this.txoptimizations$layout = layout;
         }
 
-        for (int index = 0; index < names.length; index ++) {
-            if (names[index].equals(name))
-                return slots[index];
-        }
-
-        return NO_SLOT;
+        return layout;
     }
 
     @Unique
-    private void txoptimizations$flatten() {
-        Object2IntMap<String> map   = ((UnmodifiableObject2IntMapAccessor) this.uniformIndices).txoptimizations$map();
-        String[]              names = new String[map.size()];
-        int[]                 slots = new int[map.size()];
-        int                   index = 0;
+    private Layout txoptimizations$flatten() {
+        Object2IntMap<String> map     = ((UnmodifiableObject2IntMapAccessor) this.uniformIndices).txoptimizations$map();
+        int[]                 ids     = new int[map.size()];
+        int[]                 slots   = new int[map.size()];
+        int                   index   = 0;
+        int                   largest = -1;
 
         for (Object2IntMap.Entry<String> uniform : Object2IntMaps.fastIterable(map)) {
-            names[index] = uniform.getKey().intern();
+            ids[index]   = UniformIds.id(uniform.getKey());
             slots[index] = uniform.getIntValue();
+            largest      = Math.max(largest, ids[index]);
             index ++;
         }
 
-        this.txoptimizations$slots = slots;
-        this.txoptimizations$names = names;
+        int[] slotById = new int[largest + 1];
+
+        Arrays.fill(slotById, NO_SLOT);
+
+        for (int uniform = 0; uniform < ids.length; uniform ++) {
+            if (slotById[ids[uniform]] != NO_SLOT)
+                throw new IllegalStateException("Pipeline uniform id " + ids[uniform] + " appears twice");
+
+            slotById[ids[uniform]] = slots[uniform];
+        }
+
+        return new Layout(ids, slots, slotById);
     }
 }

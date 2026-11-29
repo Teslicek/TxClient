@@ -43,7 +43,7 @@ public final class EntityCulling {
     private static final int    TRACING_DISTANCE      = 128;
     private static final int    BLOCK_ENTITY_DISTANCE = 64;
     private static final int    HITBOX_LIMIT          = 50;
-    private static final int    BLOCK_ENTITY_INTERVAL = 5;
+    private static final int    REFRESH_INTERVAL      = 5;
     private static final int    WARMUP_TICKS          = 10;
     private static final long   VISIBLE_HOLD_MILLIS   = 1000L;
     private static final double NAME_TAG_DISTANCE     = 64.0;
@@ -57,9 +57,11 @@ public final class EntityCulling {
 
     private static volatile Snapshot snapshot;
     private static volatile Vec3     camera;
+    private static volatile int      blockVersion;
 
     private static List<BlockEntity> blockEntities;
     private static int               captureTick;
+    private static int               capturedBlockVersion;
     private static long              tickFrame = -1L;
     private static boolean           renderedSinceTick;
     private static boolean           sectionInsideView;
@@ -91,16 +93,28 @@ public final class EntityCulling {
             return;
         }
 
-        Vec3 position = minecraft.gameRenderer.mainCamera().position();
+        Vec3    position = minecraft.gameRenderer.mainCamera().position();
+        boolean refresh  = captureTick == 0;
 
-        if (captureTick == 0)
+        if (refresh)
             blockEntities = captureBlockEntities(minecraft.getBlockEntityRenderDispatcher(), level.getChunkSource(), position);
 
-        snapshot    = capture(minecraft, level, blockEntities);
-        captureTick = (captureTick + 1) % BLOCK_ENTITY_INTERVAL;
+        Snapshot captured = capture(minecraft, level, blockEntities);
+        int      version  = blockVersion;
+
+        if (refresh || version != capturedBlockVersion || !captured.equals(snapshot)) {
+            snapshot             = captured;
+            capturedBlockVersion = version;
+        }
+
+        captureTick = (captureTick + 1) % REFRESH_INTERVAL;
         camera      = position;
 
         signal();
+    }
+
+    public static void noteBlocksChanged() {
+        blockVersion ++;
     }
 
     public static boolean hidesEntity(Entity entity) {

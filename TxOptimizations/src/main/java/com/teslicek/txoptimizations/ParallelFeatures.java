@@ -51,6 +51,9 @@ public final class ParallelFeatures {
 
         allowed = false;
 
+        if (!RenderWorker.isCurrent())
+            return;
+
         boolean text     = TEXT.claimFrame();
         boolean geometry = GEOMETRY.claimFrame();
 

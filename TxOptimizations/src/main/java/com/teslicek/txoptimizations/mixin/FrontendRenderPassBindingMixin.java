@@ -10,16 +10,19 @@ import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.api.RenderPassBackend;
+import com.mojang.renderpearl.frontend.FrontendGpuDevice;
 import com.mojang.renderpearl.frontend.FrontendRenderPass;
 import com.mojang.renderpearl.frontend.FrontendRenderPipeline;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
 import com.teslicek.txoptimizations.PipelinePassStamp;
 import com.teslicek.txoptimizations.PipelineUniforms;
 import com.teslicek.txoptimizations.TextureUniformBinding;
-import java.util.HashMap;
+import com.teslicek.txoptimizations.UniformIds;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.joml.Vector4fc;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -51,10 +54,6 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
     private List<RenderPassDescriptor.Attachment<Optional<Vector4fc>>> colorAttachments;
 
     @Shadow
-    @Final
-    protected HashMap<String, Object> uniforms;
-
-    @Shadow
     private boolean constantsPushed;
 
     @Shadow
@@ -76,6 +75,9 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
     @Unique
     private long txoptimizations$uniformAlignmentMask;
 
+    @Unique
+    private Object[] txoptimizations$values;
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private void txoptimizations$numberPass(CallbackInfo ci) {
         int alignment = this.deviceLimits.minUniformOffsetAlignment();
@@ -83,9 +85,13 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         if (Integer.bitCount(alignment) != 1)
             throw new IllegalStateException("The device's minimum uniform buffer offset alignment " + alignment + " is not a power of two");
 
+        if (FrontendGpuDevice.STRICT_VALIDATION)
+            throw new IllegalStateException("Strict render pass validation reads the uniform map, which TxOptimizations replaces with uniform ids");
+
         txoptimizations$passes ++;
         this.txoptimizations$pass                 = txoptimizations$passes;
         this.txoptimizations$uniformAlignmentMask = alignment - 1L;
+        this.txoptimizations$values               = new Object[UniformIds.count()];
     }
 
     @Overwrite
@@ -106,12 +112,18 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         this.boundPipeline = frontendPipeline;
         this.backend.setPipeline(frontendPipeline.backendRenderPipeline());
 
-        PipelineUniforms layout = (PipelineUniforms) (Object) frontendPipeline;
-        String[]         names  = layout.txoptimizations$uniformNames();
-        int[]            slots  = layout.txoptimizations$uniformSlots();
+        PipelineUniforms.Layout layout = ((PipelineUniforms) (Object) frontendPipeline).txoptimizations$uniformLayout();
+        int[]                   ids    = layout.ids();
+        int[]                   slots  = layout.slots();
+        Object[]                values = this.txoptimizations$values;
 
-        for (int index = 0; index < names.length; index ++) {
-            Object value = this.uniforms.get(names[index]);
+        for (int index = 0; index < ids.length; index ++) {
+            int id = ids[index];
+
+            if (id >= values.length)
+                continue;
+
+            Object value = values[id];
 
             if (value != null)
                 this.backend.setUniform(slots[index], value);
@@ -121,20 +133,22 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
     }
 
     @Override
-    public void txoptimizations$setTexture(String name, TextureViewAndSampler binding) {
-        if (this.uniforms.get(name) == binding)
+    public void txoptimizations$setTexture(int id, TextureViewAndSampler binding) {
+        if (id < this.txoptimizations$values.length && this.txoptimizations$values[id] == binding)
             return;
 
-        this.setUniform(name, (Object) binding);
+        this.txoptimizations$setUniform(id, binding);
     }
 
     @Overwrite
     public void setUniform(String name, GpuTextureView textureView, GpuSampler sampler) {
+        int id = UniformIds.id(name);
+
         if (textureView != null && sampler != null) {
-            if (this.uniforms.get(name) instanceof TextureViewAndSampler bound && bound.view() == textureView && bound.sampler() == sampler)
+            if (id < this.txoptimizations$values.length && this.txoptimizations$values[id] instanceof TextureViewAndSampler bound && bound.view() == textureView && bound.sampler() == sampler)
                 return;
 
-            this.setUniform(name, new TextureViewAndSampler(textureView, sampler));
+            this.txoptimizations$setUniform(id, new TextureViewAndSampler(textureView, sampler));
 
             return;
         }
@@ -142,22 +156,42 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         if (textureView != null || sampler != null)
             throw new IllegalArgumentException("textureView and sampler must both or neither be null");
 
-        this.setUniform(name, (Object) null);
+        this.txoptimizations$setUniform(id, null);
     }
 
     @Overwrite
     public void setUniform(String name, GpuBufferSlice value) {
-        long offset = value.offset();
-
-        if (offset > 0L && (offset & this.txoptimizations$uniformAlignmentMask) != 0L)
-            throw new IllegalArgumentException("Uniform buffer offset must be aligned to " + (this.txoptimizations$uniformAlignmentMask + 1L));
-
-        this.setUniform(name, (Object) value);
+        this.txoptimizations$setUniform(UniformIds.id(name), value);
     }
 
     @Overwrite
     private void setUniform(String name, Object value) {
-        Object previous = value == null ? this.uniforms.remove(name) : this.uniforms.put(name, value);
+        this.txoptimizations$setUniform(UniformIds.id(name), value);
+    }
+
+    @Override
+    public void txoptimizations$setUniform(int id, @Nullable Object value) {
+        if (id < 0)
+            throw new IllegalArgumentException("Uniform id " + id + " is negative");
+
+        if (value instanceof GpuBufferSlice slice && slice.offset() > 0L && (slice.offset() & this.txoptimizations$uniformAlignmentMask) != 0L)
+            throw new IllegalArgumentException("Uniform buffer offset must be aligned to " + (this.txoptimizations$uniformAlignmentMask + 1L));
+
+        Object[] values = this.txoptimizations$values;
+
+        if (id >= values.length) {
+            int registered = UniformIds.count();
+
+            if (id >= registered)
+                throw new IllegalArgumentException("Uniform id " + id + " was never registered, only " + registered + " are");
+
+            values                      = Arrays.copyOf(values, registered);
+            this.txoptimizations$values = values;
+        }
+
+        Object previous = values[id];
+
+        values[id] = value;
 
         if (value != null && value.equals(previous))
             return;
@@ -165,10 +199,10 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         if (this.boundPipeline == null)
             return;
 
-        int uniformIndex = ((PipelineUniforms) (Object) this.boundPipeline).txoptimizations$uniformSlot(name);
+        int slot = ((PipelineUniforms) (Object) this.boundPipeline).txoptimizations$uniformLayout().slotOf(id);
 
-        if (uniformIndex != -1)
-            this.backend.setUniform(uniformIndex, value);
+        if (slot != PipelineUniforms.NO_SLOT)
+            this.backend.setUniform(slot, value);
     }
 
     @Overwrite
