@@ -11,23 +11,25 @@ import org.spongepowered.asm.mixin.Unique;
 public abstract class RenderTypeBatchSlotMixin implements BatchSlot {
 
     @Unique
-    private @Nullable Object txoptimizations$batchOwner;
+    private volatile long txoptimizations$batchGeneration = WRITING;
 
     @Unique
-    private long txoptimizations$batchGeneration;
-
-    @Unique
-    private @Nullable List<?> txoptimizations$batch;
+    private volatile @Nullable List<?> txoptimizations$batch;
 
     @Override
-    public @Nullable List<?> txoptimizations$batchFor(Object owner, long generation) {
-        return this.txoptimizations$batchOwner == owner && this.txoptimizations$batchGeneration == generation ? this.txoptimizations$batch : null;
+    public @Nullable List<?> txoptimizations$batchFor(long generation) {
+        if (this.txoptimizations$batchGeneration != generation)
+            return null;
+
+        List<?> batch = this.txoptimizations$batch;
+
+        return this.txoptimizations$batchGeneration == generation ? batch : null;
     }
 
     @Override
-    public void txoptimizations$setBatch(Object owner, long generation, List<?> batch) {
-        this.txoptimizations$batchOwner      = owner;
-        this.txoptimizations$batchGeneration = generation;
+    public void txoptimizations$setBatch(long generation, List<?> batch) {
+        this.txoptimizations$batchGeneration = WRITING;
         this.txoptimizations$batch           = batch;
+        this.txoptimizations$batchGeneration = generation;
     }
 }

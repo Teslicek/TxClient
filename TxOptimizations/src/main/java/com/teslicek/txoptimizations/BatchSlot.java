@@ -5,7 +5,9 @@ import org.jspecify.annotations.Nullable;
 
 public interface BatchSlot {
 
-    @Nullable List<?> txoptimizations$batchFor(Object owner, long generation);
+    long WRITING = -1L;
 
-    void txoptimizations$setBatch(Object owner, long generation, List<?> batch);
+    @Nullable List<?> txoptimizations$batchFor(long generation);
+
+    void txoptimizations$setBatch(long generation, List<?> batch);
 }
