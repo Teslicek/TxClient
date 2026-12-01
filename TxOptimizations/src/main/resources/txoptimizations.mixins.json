@@ -302,6 +302,7 @@
     "VertexSortingDistanceMixin",
     "VillagerProfessionLayerCacheMixin",
     "PoseRotationMixin",
+    "PoseStackLastMixin",
     "VulkanBackendCheckpointMixin",
     "DynamicTextureSkinAlphaMixin",
     "GuiRenderStateElementSortMixin",
