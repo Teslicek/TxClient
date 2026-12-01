@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.gizmos.TextGizmo;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,10 +29,7 @@ public final class TntHologram {
         if (client.level == null)
             return;
 
-        for (Entity entity : client.level.entitiesForRendering()) {
-            if (!(entity instanceof PrimedTnt tnt))
-                continue;
-
+        for (PrimedTnt tnt : ((TrackedTnt) client.level).txmods$pruneTrackedTnt()) {
             if (!frustum.isVisible(tnt.getBoundingBox()))
                 continue;
 

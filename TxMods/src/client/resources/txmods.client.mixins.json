@@ -53,6 +53,7 @@
     "LivingEntityJumpDelayAccessor",
     "DiscardedPayloadMixin",
     "CustomPayloadEncoderMixin",
+    "ClientLevelTntMixin",
     "AvatarRendererMixin",
     "ChatScreenScreenshotFolderMixin",
     "ScreenshotFolderLinkMixin",
