@@ -14,14 +14,9 @@ public record VoicePayload(Identifier id, byte[] data) implements CustomPacketPa
     }
 
     public static <B extends FriendlyByteBuf> StreamCodec<B, CustomPacketPayload> codec(Identifier id, int maxSize) {
-        return StreamCodec.of((buf, payload) -> buf.writeBytes(outgoing(id, payload).data()), buf -> incoming(id, buf, maxSize));
-    }
-
-    private static VoicePayload outgoing(Identifier id, CustomPacketPayload payload) {
-        if (!(payload instanceof VoicePayload voice))
-            throw new IllegalStateException("TxMods voice chat cannot write the payload " + payload + " on channel " + id);
-
-        return voice;
+        return StreamCodec.of((buf, payload) -> {
+            throw new IllegalStateException("TxMods voice chat payloads are written by CustomPayloadEncoderMixin, yet the codec of channel " + id + " was asked to write " + payload);
+        }, buf -> incoming(id, buf, maxSize));
     }
 
     private static CustomPacketPayload incoming(Identifier id, FriendlyByteBuf buf, int maxSize) {

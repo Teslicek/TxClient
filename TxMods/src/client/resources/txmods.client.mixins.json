@@ -52,6 +52,7 @@
     "TrueTypeGlyphProviderDefinitionMixin",
     "LivingEntityJumpDelayAccessor",
     "DiscardedPayloadMixin",
+    "CustomPayloadEncoderMixin",
     "AvatarRendererMixin",
     "ChatScreenScreenshotFolderMixin",
     "ScreenshotFolderLinkMixin",
