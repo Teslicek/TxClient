@@ -65,17 +65,17 @@ public final class ProfileCommands {
 
             return 1;
         })).then(literal("background").then(literal("on").executes(command -> {
-            PassiveProfile.setEnabled(true);
-            feedback("Background profiler is on");
+            PassiveProfile.setBackgroundProfiles(true);
+            feedback("Background profiles are on");
 
             return 1;
         })).then(literal("off").executes(command -> {
-            PassiveProfile.setEnabled(false);
-            feedback("Background profiler is off");
+            PassiveProfile.setBackgroundProfiles(false);
+            feedback("Background profiles are off");
 
             return 1;
         })).executes(command -> {
-            feedback("Background profiler is " + (PassiveProfile.isEnabled() ? "on" : "off"));
+            feedback("Background profiles are " + (PassiveProfile.backgroundProfiles() ? "on" : "off"));
 
             return 1;
         })).executes(command -> {

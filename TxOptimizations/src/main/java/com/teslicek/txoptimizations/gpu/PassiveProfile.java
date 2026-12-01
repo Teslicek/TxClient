@@ -53,6 +53,7 @@ public final class PassiveProfile {
     private static final ExecutorService   WRITER            = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("TxOptimizations Passive Profile").daemon().factory());
 
     private static Recording recording;
+    private static boolean   backgroundProfiles;
     private static long      windowStart;
     private static long      windowNanos;
     private static long      longestNanos;
@@ -61,26 +62,12 @@ public final class PassiveProfile {
     private PassiveProfile() {
     }
 
-    public static boolean isEnabled() {
-        return recording != null;
+    public static boolean backgroundProfiles() {
+        return backgroundProfiles;
     }
 
-    public static void setEnabled(boolean enabled) {
-        if (enabled == isEnabled())
-            return;
-
-        if (enabled) {
-            start();
-
-            return;
-        }
-
-        Recording stopped = recording;
-
-        recording   = null;
-        windowStart = 0L;
-        resetWindow();
-        WRITER.execute(stopped::close);
+    public static void setBackgroundProfiles(boolean enabled) {
+        backgroundProfiles = enabled;
     }
 
     public static void start() {
@@ -138,7 +125,7 @@ public final class PassiveProfile {
         resetWindow();
         WRITER.execute(() -> save(saved, directory, name, summary));
 
-        if (!GpuPassProfiler.isBusy())
+        if (backgroundProfiles && !GpuPassProfiler.isBusy())
             GpuPassProfiler.startBackground();
     }
 
