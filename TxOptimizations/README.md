@@ -992,6 +992,10 @@ Less live memory means shorter and rarer garbage collections.
 
 Typing a command in chat updates the usage hint once the suggestions arrive, on whichever thread finished them. Measuring that hint can bake a new font glyph, which records a texture upload into the render thread's command buffer from another thread and crashed the NVIDIA driver. The update now runs on the render thread, and is skipped if newer suggestions replaced it in the meantime.
 
+### Entity data id crash in singleplayer
+
+Every kind of entity numbers its synced data values from one shared table that maps each entity class to the last id it defined. Vanilla keeps that table in a plain hash map: a class adds its ids when it is first loaded, on whichever thread loads it, and every new entity reads the table, on the render thread and on the integrated server thread alike. When both create entities of classes that were not loaded yet, a read can land in the middle of the map growing, which crashed the game with an index out of bounds error while a world with many kinds of entities loaded. Reads now go to a finished copy of the table, and adding a class builds a new copy under a lock and publishes it in one step, so a read always sees a complete table. Every class gets the same ids as before, which servers rely on, and reading costs the same lookup as before.
+
 ## Build
 
 ```

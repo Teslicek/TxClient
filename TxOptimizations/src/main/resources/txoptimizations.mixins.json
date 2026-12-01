@@ -305,6 +305,7 @@
     "VillagerProfessionLayerCacheMixin",
     "PoseRotationMixin",
     "PoseStackLastMixin",
+    "ClassTreeIdRegistrySafeMixin",
     "VulkanBackendCheckpointMixin",
     "DynamicTextureSkinAlphaMixin",
     "GuiRenderStateElementSortMixin",
