@@ -19,9 +19,9 @@ public final class CubeVertices {
 
     public static final int FACES    = 6;
     public static final int VERTICES = 24;
-    public static final int CORNERS  = 8;
     public static final int VALUES   = 7 + VERTICES * 2;
 
+    private static final int         CORNERS       = 8;
     private static final int         FACE_VERTICES = 4;
     private static final int         DOWN_FACE     = 0;
     private static final int         UP_FACE       = 1;
@@ -231,7 +231,7 @@ public final class CubeVertices {
         transformCorners(matrix, values[BOUNDS], values[BOUNDS + 1], values[BOUNDS + 2], values[BOUNDS + 3], values[BOUNDS + 4], values[BOUNDS + 5], X, Y, Z);
     }
 
-    public static void transformCorners(Matrix4fc matrix, float x0, float y0, float z0, float x1, float y1, float z1, float[] xs, float[] ys, float[] zs) {
+    private static void transformCorners(Matrix4fc matrix, float x0, float y0, float z0, float x1, float y1, float z1, float[] xs, float[] ys, float[] zs) {
         int properties = matrix.properties();
 
         if ((properties & Matrix4fc.PROPERTY_IDENTITY) != 0) {

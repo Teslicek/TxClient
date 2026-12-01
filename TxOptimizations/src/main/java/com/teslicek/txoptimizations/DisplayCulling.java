@@ -17,14 +17,12 @@ public final class DisplayCulling {
     private static final int   TEXT_LINE_HEIGHT = 10;
     private static final float TEXT_MARGIN      = 2.0F;
     private static final float GIZMO_MARGIN     = 16.0F;
+    private static final float AXIS_SLACK       = 4.0E-6F;
 
     private static final Matrix4f            VIEW_PROJECTION = new Matrix4f();
     private static final Matrix4f            GIZMO_CLIP      = new Matrix4f();
     private static final FrustumIntersection FRUSTUM         = new FrustumIntersection();
     private static final FrustumIntersection GIZMO_FRUSTUM   = new FrustumIntersection();
-    private static final float[]             CORNER_X        = new float[CubeVertices.CORNERS];
-    private static final float[]             CORNER_Y        = new float[CubeVertices.CORNERS];
-    private static final float[]             CORNER_Z        = new float[CubeVertices.CORNERS];
 
     private static boolean active;
     private static double  cameraX;
@@ -140,25 +138,36 @@ public final class DisplayCulling {
     }
 
     private static boolean isBoxHidden(Matrix4fc pose, float boxMinX, float boxMinY, float boxMinZ, float boxMaxX, float boxMaxY, float boxMaxZ) {
-        CubeVertices.transformCorners(pose, boxMinX, boxMinY, boxMinZ, boxMaxX, boxMaxY, boxMaxZ, CORNER_X, CORNER_Y, CORNER_Z);
+        if ((pose.properties() & Matrix4fc.PROPERTY_TRANSLATION) != 0)
+            return !FRUSTUM.testAab(boxMinX + pose.m30(), boxMinY + pose.m31(), boxMinZ + pose.m32(), boxMaxX + pose.m30(), boxMaxY + pose.m31(), boxMaxZ + pose.m32());
 
-        float minX = Float.POSITIVE_INFINITY;
-        float minY = Float.POSITIVE_INFINITY;
-        float minZ = Float.POSITIVE_INFINITY;
-        float maxX = Float.NEGATIVE_INFINITY;
-        float maxY = Float.NEGATIVE_INFINITY;
-        float maxZ = Float.NEGATIVE_INFINITY;
-        int   used = boxMinZ == boxMaxZ ? CubeVertices.CORNERS / 2 : CubeVertices.CORNERS;
+        float centerX = (boxMinX + boxMaxX) * 0.5F;
+        float centerY = (boxMinY + boxMaxY) * 0.5F;
+        float centerZ = (boxMinZ + boxMaxZ) * 0.5F;
+        float extentX = Math.abs(boxMaxX - boxMinX) * 0.5F;
+        float extentY = Math.abs(boxMaxY - boxMinY) * 0.5F;
+        float extentZ = Math.abs(boxMaxZ - boxMinZ) * 0.5F;
+        float outX    = center(pose.m00(), pose.m10(), pose.m20(), pose.m30(), centerX, centerY, centerZ);
+        float outY    = center(pose.m01(), pose.m11(), pose.m21(), pose.m31(), centerX, centerY, centerZ);
+        float outZ    = center(pose.m02(), pose.m12(), pose.m22(), pose.m32(), centerX, centerY, centerZ);
+        float radiusX = radius(pose.m00(), pose.m10(), pose.m20(), pose.m30(), centerX, centerY, centerZ, extentX, extentY, extentZ);
+        float radiusY = radius(pose.m01(), pose.m11(), pose.m21(), pose.m31(), centerX, centerY, centerZ, extentX, extentY, extentZ);
+        float radiusZ = radius(pose.m02(), pose.m12(), pose.m22(), pose.m32(), centerX, centerY, centerZ, extentX, extentY, extentZ);
 
-        for (int corner = 0; corner < used; corner ++) {
-            minX = Math.min(minX, CORNER_X[corner]);
-            minY = Math.min(minY, CORNER_Y[corner]);
-            minZ = Math.min(minZ, CORNER_Z[corner]);
-            maxX = Math.max(maxX, CORNER_X[corner]);
-            maxY = Math.max(maxY, CORNER_Y[corner]);
-            maxZ = Math.max(maxZ, CORNER_Z[corner]);
-        }
+        return !FRUSTUM.testAab(outX - radiusX, outY - radiusY, outZ - radiusZ, outX + radiusX, outY + radiusY, outZ + radiusZ);
+    }
 
-        return !FRUSTUM.testAab(minX, minY, minZ, maxX, maxY, maxZ);
+    private static float center(float fromX, float fromY, float fromZ, float offset, float x, float y, float z) {
+        return Math.fma(fromX, x, Math.fma(fromY, y, Math.fma(fromZ, z, offset)));
+    }
+
+    private static float radius(float fromX, float fromY, float fromZ, float offset, float centerX, float centerY, float centerZ, float extentX, float extentY, float extentZ) {
+        float scaleX = Math.abs(fromX);
+        float scaleY = Math.abs(fromY);
+        float scaleZ = Math.abs(fromZ);
+        float spread = scaleX * extentX + scaleY * extentY + scaleZ * extentZ;
+        float reach  = Math.abs(offset) + scaleX * (Math.abs(centerX) + extentX) + scaleY * (Math.abs(centerY) + extentY) + scaleZ * (Math.abs(centerZ) + extentZ);
+
+        return spread + reach * AXIS_SLACK;
     }
 }
