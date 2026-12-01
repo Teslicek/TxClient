@@ -97,6 +97,8 @@
     "EnvironmentAttributeValueCacheMixin",
     "FeaturePreparedFrameIndexedMixin",
     "FeatureRenderPhaseGroupsMixin",
+    "FeatureSubmitsBatchSlotMixin",
+    "RenderTypeBatchSlotMixin",
     "PhaseSubmitGrouperGroupsMixin",
     "FeatureRendererTypeLabelMixin",
     "FeaturePreparedGroupAccessor",
