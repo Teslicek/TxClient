@@ -54,6 +54,7 @@ public final class PassiveProfile {
 
     private static Recording recording;
     private static boolean   backgroundProfiles;
+    private static boolean   throttledBefore;
     private static long      windowStart;
     private static long      windowNanos;
     private static long      longestNanos;
@@ -106,8 +107,12 @@ public final class PassiveProfile {
         windowNanos += frameNanos;
         longestNanos = Math.max(longestNanos, frameNanos);
 
-        if (frameNanos > LONGEST_NANOS[LONGEST_FRAMES - 1] && Minecraft.getInstance().getFramerateLimitTracker().getThrottleReason() == FramerateLimitTracker.FramerateThrottleReason.NONE)
+        boolean throttled = Minecraft.getInstance().getFramerateLimitTracker().getThrottleReason() != FramerateLimitTracker.FramerateThrottleReason.NONE;
+
+        if (frameNanos > LONGEST_NANOS[LONGEST_FRAMES - 1] && !throttled && !throttledBefore)
             keepLongest(frameNanos);
+
+        throttledBefore = throttled;
 
         HISTOGRAM[(int) Math.min(frameNanos / BUCKET_NANOS, BUCKETS)] ++;
 
