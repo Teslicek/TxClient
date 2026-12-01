@@ -99,6 +99,8 @@
     "FeatureRenderPhaseGroupsMixin",
     "FeatureSubmitsBatchSlotMixin",
     "RenderTypeBatchSlotMixin",
+    "ItemLayerQuadSplitMixin",
+    "SubmitNodeCollectionItemSplitMixin",
     "PhaseSubmitGrouperGroupsMixin",
     "FeatureRendererTypeLabelMixin",
     "FeaturePreparedGroupAccessor",

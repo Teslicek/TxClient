@@ -220,6 +220,10 @@ Every group of feature submits built two fresh hash maps, one from render type t
 
 Every model and custom geometry submit is filed into its render phase's batch for its render type through a hash map lookup (2.5% of the main thread in the monster benchmark's crowd). Each render type now also remembers the batch it was last filed into, together with the phase and the number of times that phase has been cleared. While both still match, the next submit goes straight into that batch, which is the same list the map holds, so batches fill in the same order. Clearing a phase is the only place batches leave the map, and it raises the phase's count, so a render type never hands out a batch from before the clear. In live A/B tests that switched it every 64 frames, frame time fell by 1.2, 4.1 and 4.5 µs at the monster benchmark's overview (3.4 standard errors in the last two runs) and by 1.3 µs from the side over two runs, and did not change in the crowd.
 
+### Item submit split
+
+Submitting an item read its model's quad record twice to choose between the solid and the translucent phase and checked both lists for emptiness. For the hundreds of item displays in a scene those were the first reads of that model data on the main thread that frame (`ItemQuads.translucent` was the largest single entry in item display submission). A model's quad record never changes, so each item layer now keeps both lists and whether each is empty, next to the record they came from, and the submission takes them from the layer it is submitting, which is already in cache. A layer that holds another record works them out again first, and a submit from anywhere else reads the record as before. In live A/B tests that switched it every 64 frames, frame time fell by 6.8, 7.3 and 10.3 µs at the monster benchmark's overview (5.8, 8.3 and 10.9 standard errors) and did not change from the side or in the crowd; one run that also switched the submit batches in the same path read 9.4 µs higher.
+
 ### Attribute lookups
 
 Every attribute read, such as an entity's scale or name tag distance each frame, looked the attribute up with `computeIfAbsent` and a freshly allocated lookup function. Attribute instances are never removed from an entity's attribute map, so the lookup now reads the map first and only falls back to vanilla's `computeIfAbsent` with the same creation function when the attribute is not there yet.
@@ -325,6 +329,10 @@ Living entities turn their pose to face their body direction every frame, and ot
 ### Pose stack top
 
 Every translate, rotate, scale and submit asks the pose stack for its top pose, which vanilla looks up in its list by index each time, thousands of times per frame with many entities and displays. The stack now also keeps a reference to its top pose, set when the stack is created and whenever a pose is pushed or popped, the only two places the top changes, so asking for it is a field read of the same object the list holds. In live A/B tests that switched it every 64 frames, frame time fell by 7.7 and 12.9 µs at the monster benchmark's overview (5.9 and 16.2 standard errors in two builds) and did not change from the side or in the crowd.
+
+### Shared submit poses
+
+Model and item submits share one copy of the pose when consecutive submits have the same pose matrix and normal matrix, which was checked by comparing all 25 values every time. Consecutive submits mostly belong to different entities and differ in position, so the comparison now looks at the matrix state flags and the translation first and stops at the first difference; only matching translations go on to the full comparison, so the same poses are shared. In live A/B tests that switched it every 64 frames, frame time fell by 4.4 µs at the monster benchmark's overview (4.4 standard errors), 1.5 µs from the side (3.8) and 0.2 µs in the crowd.
 
 ### Parallel feature building
 
