@@ -12,7 +12,9 @@ import com.teslicek.txoptimizations.GpuCubeDraw;
 import com.teslicek.txoptimizations.GpuCubes;
 import com.teslicek.txoptimizations.ItemShapes;
 import com.teslicek.txoptimizations.NormalCache;
+import com.teslicek.txoptimizations.SubmitTouch;
 import java.util.List;
+import net.minecraft.client.renderer.feature.FeatureFrameContext;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -41,6 +43,24 @@ public abstract class ItemFeatureQuadLoopMixin {
     @Shadow
     private static int getLayerColorSafe(int[] tintLayers, BakedQuad.MaterialInfo material) {
         throw new AssertionError();
+    }
+
+    @Shadow
+    private void prepareSubmit(ItemFeatureRenderer.Submit submit) {
+        throw new AssertionError();
+    }
+
+    @Overwrite
+    protected void buildGroup(FeatureFrameContext context, List<ItemFeatureRenderer.Submit> submits) {
+        int size = submits.size();
+        int sum  = 0;
+
+        for (int index = 0; index < size; index ++) {
+            sum += SubmitTouch.item(submits, index);
+            this.prepareSubmit(submits.get(index));
+        }
+
+        SubmitTouch.publish(sum);
     }
 
     @Overwrite

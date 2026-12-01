@@ -20,6 +20,7 @@
     "RenderTypeFeatureRendererMixin",
     "RenderTypeFeatureRendererGroupMixin",
     "StagedVertexBufferListAccessor",
+    "StagedVertexBufferScratchMixin",
     "TextureManagerMixin",
     "LevelExtractorMixin",
     "LevelRendererMixin",

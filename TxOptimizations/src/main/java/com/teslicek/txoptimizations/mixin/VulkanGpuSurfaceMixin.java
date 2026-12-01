@@ -66,7 +66,13 @@ public abstract class VulkanGpuSurfaceMixin {
     private static final long ALL_COMMANDS = 65536L;
 
     @Unique
-    private static final long MEMORY_READ_WRITE = 98304L;
+    private static final long NO_STAGE = 0L;
+
+    @Unique
+    private static final long COLOR_OUTPUT_STAGE = 1024L;
+
+    @Unique
+    private static final long COLOR_WRITE = 256L;
 
     @Unique
     private static final int LAYOUT_UNDEFINED = 0;
@@ -164,7 +170,7 @@ public abstract class VulkanGpuSurfaceMixin {
 
         encoder.waitSemaphore(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, ALL_COMMANDS);
         encoder.execute(blit);
-        encoder.signalSemaphore(this.presentSemaphores[index], 0L, TRANSFER_STAGE);
+        encoder.signalSemaphore(this.presentSemaphores[index], 0L, ALL_COMMANDS);
         ci.cancel();
     }
 
@@ -295,7 +301,7 @@ public abstract class VulkanGpuSurfaceMixin {
 
             toPresent.srcStageMask(TRANSFER_STAGE);
             toPresent.srcAccessMask(TRANSFER_WRITE);
-            toPresent.dstStageMask(ALL_COMMANDS);
+            toPresent.dstStageMask(NO_STAGE);
             toPresent.dstAccessMask(0L);
             toPresent.oldLayout(LAYOUT_TRANSFER_DESTINATION);
             toPresent.newLayout(LAYOUT_PRESENT);
@@ -308,8 +314,8 @@ public abstract class VulkanGpuSurfaceMixin {
 
             memory.srcStageMask(TRANSFER_STAGE);
             memory.srcAccessMask(TRANSFER_READ);
-            memory.dstStageMask(ALL_COMMANDS);
-            memory.dstAccessMask(MEMORY_READ_WRITE);
+            memory.dstStageMask(COLOR_OUTPUT_STAGE | TRANSFER_STAGE);
+            memory.dstAccessMask(COLOR_WRITE | TRANSFER_WRITE);
             KHRSynchronization2.vkCmdPipelineBarrier2KHR(blit, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(memory).pImageMemoryBarriers(toPresent));
             VulkanUtils.crashIfFailure(this.device, VK12.vkEndCommandBuffer(blit), "Failed to end the screen copy command buffer");
         }

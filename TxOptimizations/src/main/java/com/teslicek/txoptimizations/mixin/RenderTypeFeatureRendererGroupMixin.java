@@ -6,13 +6,13 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.teslicek.txoptimizations.DrawScratch;
+import com.teslicek.txoptimizations.DrawScratchHolder;
 import com.teslicek.txoptimizations.FixedTransformType;
 import com.teslicek.txoptimizations.GpuCubeDraw;
 import com.teslicek.txoptimizations.OutlineDraw;
 import com.teslicek.txoptimizations.OutlineDrawGroup;
 import com.teslicek.txoptimizations.ParallelFeatures;
-import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.List;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
@@ -72,71 +72,67 @@ public abstract class RenderTypeFeatureRendererGroupMixin implements OutlineDraw
     }
 
     @Unique
-    private static final int NOT_FOUND = -1;
-
-    @Unique
     private static final int LINEAR_SEARCH_LIMIT = 8;
 
-    @Unique
-    private Object2IntOpenHashMap<PreparedRenderType> txoptimizations$index;
+    @Shadow
+    @Final
+    private StagedVertexBuffer stagedBuffer;
+
+    @Shadow
+    @Final
+    private boolean canReorder;
 
     @Redirect(method = "getOrAddDraw", at = @At(value = "INVOKE", target = "Ljava/util/List;indexOf(Ljava/lang/Object;)I"))
     private int txoptimizations$findIndexed(List<PreparedRenderType> list, Object type) {
-        if (this.txoptimizations$index != null)
-            return this.txoptimizations$index.getInt(type);
+        DrawScratch scratch = this.txoptimizations$scratch();
+
+        if (scratch.indexed())
+            return scratch.position((PreparedRenderType) type);
 
         for (int position = 0; position < list.size(); position ++) {
             if (list.get(position).equals(type))
                 return position;
         }
 
-        return NOT_FOUND;
+        return DrawScratch.NOT_FOUND;
     }
 
     @Redirect(method = "getOrAddDraw", at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z", ordinal = 1))
     private boolean txoptimizations$indexAdded(List<PreparedRenderType> list, Object type) {
-        boolean added = list.add((PreparedRenderType) type);
+        boolean     added   = list.add((PreparedRenderType) type);
+        DrawScratch scratch = this.txoptimizations$scratch();
 
-        if (this.txoptimizations$index != null) {
-            this.txoptimizations$index.putIfAbsent((PreparedRenderType) type, list.size() - 1);
-
-            return added;
-        }
-
-        if (list.size() > LINEAR_SEARCH_LIMIT) {
-            Object2IntOpenHashMap<PreparedRenderType> index = new Object2IntOpenHashMap<>(list.size() * 2);
-
-            index.defaultReturnValue(NOT_FOUND);
-
-            for (int position = 0; position < list.size(); position ++)
-                index.putIfAbsent(list.get(position), position);
-
-            this.txoptimizations$index = index;
-        }
+        if (scratch.indexed())
+            scratch.addIndex((PreparedRenderType) type, list.size() - 1);
+        else if (list.size() > LINEAR_SEARCH_LIMIT)
+            scratch.index(list);
 
         return added;
     }
-
-    @Shadow
-    @Final
-    private boolean canReorder;
-
-    @Unique
-    private final Reference2ObjectOpenHashMap<RenderType, StagedVertexBuffer.Draw> txoptimizations$drawByType = new Reference2ObjectOpenHashMap<>();
 
     @WrapOperation(method = "getVertexBuilder", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/RenderTypeFeatureRenderer$Group;getOrAddDraw(Lnet/minecraft/client/renderer/rendertype/RenderType;)Lnet/minecraft/client/renderer/StagedVertexBuffer$Draw;"), require = 1)
     private StagedVertexBuffer.Draw txoptimizations$reuseDrawByType(@Coerce Object group, RenderType renderType, Operation<StagedVertexBuffer.Draw> original) {
         if (!this.canReorder || !renderType.canConsolidateConsecutiveGeometry() || !((FixedTransformType) renderType).txoptimizations$fixedTransform())
             return original.call(group, renderType);
 
-        StagedVertexBuffer.Draw draw = this.txoptimizations$drawByType.get(renderType);
+        DrawScratch             scratch = this.txoptimizations$scratch();
+        StagedVertexBuffer.Draw draw    = scratch.draw(renderType);
 
         if (draw != null)
             return draw;
 
         draw = original.call(group, renderType);
-        this.txoptimizations$drawByType.put(renderType, draw);
+        scratch.putDraw(renderType, draw);
 
         return draw;
+    }
+
+    @Unique
+    private DrawScratch txoptimizations$scratch() {
+        DrawScratch scratch = ((DrawScratchHolder) this.stagedBuffer).txoptimizations$drawScratch();
+
+        scratch.claim(this);
+
+        return scratch;
     }
 }
