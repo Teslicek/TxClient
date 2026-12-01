@@ -99,6 +99,9 @@ public abstract class RenderTypeFeatureRendererGroupMixin implements OutlineDraw
 
     @Redirect(method = "getOrAddDraw", at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z", ordinal = 1))
     private boolean txoptimizations$indexAdded(List<PreparedRenderType> list, Object type) {
+        if (!this.canReorder)
+            return list.add((PreparedRenderType) type);
+
         boolean     added   = list.add((PreparedRenderType) type);
         DrawScratch scratch = this.txoptimizations$scratch();
 

@@ -187,6 +187,9 @@ public final class ParallelFeatures {
                 if (!(((TextFeatureRenderer.Submit) submits.get(index)).content() instanceof TextFeatureRenderer.Content.Text text))
                     continue;
 
+                if (laidOut(text, font, generation))
+                    continue;
+
                 if (text.outlineColor() != 0 && !remember(text, font, generation, true, TextLayoutCache.ensure(font, text.string(), text.x(), text.y(), text.outlineColor(), false, 0, true)))
                     return false;
 
@@ -196,6 +199,12 @@ public final class ParallelFeatures {
         }
 
         return TextLayoutCache.entryClears() == clears;
+    }
+
+    private static boolean laidOut(TextFeatureRenderer.Content.Text text, Font font, int generation) {
+        TextLayouts layouts = (TextLayouts) (Object) text;
+
+        return layouts.txoptimizations$layout(font, generation, false) != null && (text.outlineColor() == 0 || layouts.txoptimizations$layout(font, generation, true) != null);
     }
 
     private static boolean remember(TextFeatureRenderer.Content.Text text, Font font, int generation, boolean outline, Font.@Nullable PreparedText layout) {
