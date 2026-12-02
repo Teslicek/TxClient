@@ -8,15 +8,17 @@ import org.jspecify.annotations.Nullable;
 public final class ModelReplay {
 
     private static final int INITIAL = 1 << 12;
-    private static final int FIELDS  = 5;
+    private static final int FIELDS  = 6;
     private static final int LIGHT   = 0;
     private static final int OVERLAY = 1;
     private static final int COLOR   = 2;
     private static final int START   = 3;
     private static final int COUNT   = 4;
+    private static final int NEXT    = 5;
 
     private static int[]                    entries = new int[INITIAL * FIELDS];
     private static PoseStack.Pose[]         poses   = new PoseStack.Pose[INITIAL];
+    private static Object[]                 models  = new Object[INITIAL];
     private static int                      entryCount;
     private static int[][]                  shapes  = new int[INITIAL][];
     private static int[]                    slots   = new int[INITIAL];
@@ -39,7 +41,15 @@ public final class ModelReplay {
     }
 
     public static boolean replay(Object model, Object state, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color) {
-        if (!(state instanceof ReplayState replayState) || replayState.txoptimizations$replayModel() != model)
+        if (!(state instanceof ReplayState replayState) || replayState.txoptimizations$replayStamp() != stamp)
+            return false;
+
+        int entry = replayState.txoptimizations$replayEntry();
+
+        while (entry >= 0 && models[entry] != model)
+            entry = entries[entry * FIELDS + NEXT];
+
+        if (entry < 0)
             return false;
 
         GpuCubeDraw draw = GpuCubes.modelDraw(buffer);
@@ -54,8 +64,7 @@ public final class ModelReplay {
         if (replayState.txoptimizations$replayStamp() != stamp)
             return false;
 
-        int entry = replayState.txoptimizations$replayEntry();
-        int at    = entry * FIELDS;
+        int at = entry * FIELDS;
 
         if (entries[at + LIGHT] != light || entries[at + OVERLAY] != overlay || entries[at + COLOR] != color || !PoseBits.same(poses[entry], pose))
             return false;
@@ -145,19 +154,22 @@ public final class ModelReplay {
 
         if (entryCount == poses.length) {
             poses   = Arrays.copyOf(poses, entryCount * 2);
+            models  = Arrays.copyOf(models, entryCount * 2);
             entries = Arrays.copyOf(entries, entryCount * 2 * FIELDS);
         }
 
         int at = entryCount * FIELDS;
 
         poses[entryCount]     = recordedPose;
+        models[entryCount]    = owner;
         entries[at + LIGHT]   = light;
         entries[at + OVERLAY] = overlay;
         entries[at + COLOR]   = color;
         entries[at + START]   = start;
         entries[at + COUNT]   = used - start;
+        entries[at + NEXT]    = recorded.txoptimizations$replayStamp() == stamp ? recorded.txoptimizations$replayEntry() : -1;
 
-        recorded.txoptimizations$setReplay(stamp, owner, entryCount);
+        recorded.txoptimizations$setReplay(stamp, entryCount);
         entryCount ++;
     }
 
