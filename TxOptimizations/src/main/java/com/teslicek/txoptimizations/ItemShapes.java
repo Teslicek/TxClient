@@ -11,13 +11,27 @@ public record ItemShapes(List<BakedQuad> quads, int generation, int[] shapes, in
         ItemShapesSlot slot = (ItemShapesSlot) (Object) quads.getFirst();
         ItemShapes     memo = slot.txoptimizations$itemShapes();
 
-        if (memo != null && memo.quads == quads && memo.generation == GpuCubes.generation())
+        if (memo != null && memo.generation == GpuCubes.generation() && (memo.quads == quads || sameQuads(memo.quads, quads)))
             return memo;
 
         memo = read(quads);
         slot.txoptimizations$setItemShapes(memo);
 
         return memo;
+    }
+
+    private static boolean sameQuads(List<BakedQuad> kept, List<BakedQuad> quads) {
+        int size = quads.size();
+
+        if (kept.size() != size)
+            return false;
+
+        for (int index = 0; index < size; index ++) {
+            if (kept.get(index) != quads.get(index))
+                return false;
+        }
+
+        return true;
     }
 
     private static ItemShapes read(List<BakedQuad> quads) {
