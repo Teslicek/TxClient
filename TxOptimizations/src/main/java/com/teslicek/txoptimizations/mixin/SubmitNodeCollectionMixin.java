@@ -5,6 +5,7 @@ import com.teslicek.txoptimizations.ModelCopies;
 import com.teslicek.txoptimizations.ModelReplay;
 import com.teslicek.txoptimizations.PoseBits;
 import com.teslicek.txoptimizations.RenderThreadStack;
+import com.teslicek.txoptimizations.SubmitArena;
 import com.teslicek.txoptimizations.TextContentCache;
 import com.teslicek.txoptimizations.TextLayoutCache;
 import net.minecraft.client.gui.Font;
@@ -54,6 +55,9 @@ public abstract class SubmitNodeCollectionMixin {
 
     @Redirect(method = {"submitModel", "submitItem"}, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack$Pose;copy()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;"), require = 2)
     private PoseStack.Pose txoptimizations$shareModelPose(PoseStack.Pose source) {
+        if (SubmitArena.isOpen())
+            return SubmitArena.pose(source);
+
         boolean        global = RenderThreadStack.isMain();
         PoseStack.Pose last   = global ? txoptimizations$globalModelPose : this.txoptimizations$lastModelPose;
 

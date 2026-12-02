@@ -46,6 +46,8 @@ public final class RenderStateBuffers {
         current             ^= 1;
         extractionHandedOff  = false;
 
+        SubmitArena.reset(current);
+
         GameRenderState next = trees[current];
 
         ((GameRendererStateAccessor) renderer).txoptimizations$setGameRenderState(next);

@@ -13,6 +13,7 @@ import com.teslicek.txoptimizations.LevelProjection;
 import com.teslicek.txoptimizations.PersistentRingBuffer;
 import com.teslicek.txoptimizations.RenderStateBuffers;
 import com.teslicek.txoptimizations.RenderWorker;
+import com.teslicek.txoptimizations.SubmitArena;
 import java.util.Collection;
 import java.util.HashSet;
 import net.minecraft.client.DeltaTracker;
@@ -129,7 +130,10 @@ public abstract class GameRendererMixin {
         storage.setUseImprovedTransparency(this.useImprovedTransparency());
 
         try (Gizmos.TemporaryCollection ignored = levelRenderer.collectPerFrameRenderThreadGizmos()) {
+            SubmitArena.begin();
             accessor.txoptimizations$submitFeatures(state.levelRenderState, storage, this.shouldRenderBlockOutline());
+        } finally {
+            SubmitArena.end();
         }
 
         RenderStateBuffers.setAlwaysOnTopGizmos(accessor.txoptimizations$frameHasAlwaysOnTopGizmos());
