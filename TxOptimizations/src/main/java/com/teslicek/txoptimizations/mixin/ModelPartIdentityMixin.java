@@ -24,6 +24,12 @@ import org.spongepowered.asm.mixin.Unique;
 @Mixin(value = ModelPart.class, priority = 999)
 public abstract class ModelPartIdentityMixin implements ModelPartTree {
 
+    @Unique
+    private static final int ONE_BITS = Float.floatToRawIntBits(1.0F);
+
+    @Unique
+    private static final int SIGN_BIT = 0x80000000;
+
     @Shadow
     public float x;
 
@@ -324,6 +330,9 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
 
     @Unique
     private boolean txoptimizations$isIdentity() {
-        return this.x == 0.0F && this.y == 0.0F && this.z == 0.0F && this.xRot == 0.0F && this.yRot == 0.0F && this.zRot == 0.0F && this.xScale == 1.0F && this.yScale == 1.0F && this.zScale == 1.0F;
+        int zeros = Float.floatToRawIntBits(this.x) | Float.floatToRawIntBits(this.y) | Float.floatToRawIntBits(this.z) | Float.floatToRawIntBits(this.xRot) | Float.floatToRawIntBits(this.yRot) | Float.floatToRawIntBits(this.zRot);
+        int ones  = Float.floatToRawIntBits(this.xScale) ^ ONE_BITS | Float.floatToRawIntBits(this.yScale) ^ ONE_BITS | Float.floatToRawIntBits(this.zScale) ^ ONE_BITS;
+
+        return (zeros & ~SIGN_BIT | ones) == 0;
     }
 }
