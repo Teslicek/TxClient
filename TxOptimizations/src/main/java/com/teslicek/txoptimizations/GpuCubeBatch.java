@@ -90,22 +90,27 @@ public final class GpuCubeBatch implements AutoCloseable {
     }
 
     public int addRefs(int[] shapes, int pose) {
-        int first = this.refCount;
+        return this.addRefs(shapes, 0, shapes.length, pose);
+    }
 
-        if (first + shapes.length > this.refCapacity) {
-            this.refCapacity = Math.max(this.refCapacity * 2, first + shapes.length);
+    public int addRefs(int[] shapes, int from, int to, int pose) {
+        int first = this.refCount;
+        int count = to - from;
+
+        if (first + count > this.refCapacity) {
+            this.refCapacity = Math.max(this.refCapacity * 2, first + count);
             this.refs        = reallocate(this.refs, (long) this.refCapacity * GpuCubes.REF_BYTES);
         }
 
         long at       = this.refs + (long) first * GpuCubes.REF_BYTES;
         long poseBits = poseBits(pose);
 
-        for (int shape : shapes) {
-            MemoryUtil.memPutLong(at, shapeBits(shape) | poseBits);
+        for (int index = from; index < to; index ++) {
+            MemoryUtil.memPutLong(at, shapeBits(shapes[index]) | poseBits);
             at += GpuCubes.REF_BYTES;
         }
 
-        this.refCount = first + shapes.length;
+        this.refCount = first + count;
 
         return first;
     }

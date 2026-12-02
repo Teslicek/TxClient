@@ -73,7 +73,9 @@ public abstract class ItemFeatureQuadLoopMixin {
         this.quadInstance.setLightCoords(submit.lightCoords());
         this.quadInstance.setOverlayCoords(submit.overlayCoords());
 
-        if (this.txoptimizations$putShapes(submit))
+        int done = this.txoptimizations$putSegments(submit);
+
+        if (done == submit.quads().size())
             return;
 
         ItemStackRenderState.FoilType foilType      = submit.foilType();
@@ -86,7 +88,7 @@ public abstract class ItemFeatureQuadLoopMixin {
         RenderType                    lastType      = null;
         VertexConsumer                builder       = null;
         boolean                       consolidates  = false;
-        int                           index         = 0;
+        int                           index         = done;
 
         if (normalChosen)
             NormalCache.select(pose);
@@ -121,36 +123,52 @@ public abstract class ItemFeatureQuadLoopMixin {
     }
 
     @Unique
-    private boolean txoptimizations$putShapes(ItemFeatureRenderer.Submit submit) {
+    private int txoptimizations$putSegments(ItemFeatureRenderer.Submit submit) {
         ItemStackRenderState.FoilType foilType = submit.foilType();
 
         if (foilType == ItemStackRenderState.FoilType.SPECIAL || submit.displayContext() == ItemDisplayContext.GUI || !NormalCache.usable())
-            return false;
+            return 0;
 
-        ItemShapes memo       = ItemShapes.of(submit.quads());
-        int[]      shapes     = memo.shapes();
-        RenderType renderType = foilType == ItemStackRenderState.FoilType.NONE ? memo.renderType() : memo.glintRenderType();
+        ItemShapes   memo        = ItemShapes.of(submit.quads());
+        RenderType[] renderTypes = foilType == ItemStackRenderState.FoilType.NONE ? memo.renderTypes() : memo.glintRenderTypes();
+        int[]        starts      = memo.starts();
+        int          segment     = 0;
 
-        if (shapes == null || !renderType.canConsolidateConsecutiveGeometry())
-            return false;
+        while (segment < renderTypes.length) {
+            RenderType renderType = renderTypes[segment];
 
-        VertexConsumer builder = ((ItemFeatureRenderer) (Object) this).getVertexBuilder(renderType);
+            if (!renderType.canConsolidateConsecutiveGeometry())
+                break;
 
-        if (!(builder instanceof DirectVertexBuffer direct) || direct.txoptimizations$format() != DefaultVertexFormat.ENTITY)
-            return false;
+            VertexConsumer builder = ((ItemFeatureRenderer) (Object) this).getVertexBuilder(renderType);
 
-        GpuCubeDraw draw = GpuCubes.beginItem(builder, submit.overlayCoords());
+            if (!(builder instanceof DirectVertexBuffer direct) || direct.txoptimizations$format() != DefaultVertexFormat.ENTITY)
+                break;
 
-        if (draw == null)
-            return false;
+            GpuCubeDraw draw = GpuCubes.beginItem(builder, submit.overlayCoords());
 
-        GpuCubeBatch batch       = draw.txoptimizations$batch();
-        int          rawVertices = draw.txoptimizations$rawVertices() + direct.txoptimizations$vertexCount();
-        int          slot        = GpuCubes.itemPose(batch, submit.pose(), getLayerColorSafe(submit.tintLayers(), memo.tint()), LightCoordsUtil.lightCoordsWithEmission(submit.lightCoords(), memo.lightEmission()));
+            if (draw == null)
+                break;
 
-        draw.txoptimizations$addRefs(GpuCubeDraw.QUADS, batch.addRefs(shapes, slot), shapes.length, rawVertices);
+            GpuCubeBatch batch       = draw.txoptimizations$batch();
+            int          rawVertices = draw.txoptimizations$rawVertices() + direct.txoptimizations$vertexCount();
+            int          from        = starts[segment];
+            int          firstRef    = -1;
 
-        return true;
+            do {
+                int slot = GpuCubes.itemPose(batch, submit.pose(), getLayerColorSafe(submit.tintLayers(), memo.tints()[segment]), LightCoordsUtil.lightCoordsWithEmission(submit.lightCoords(), memo.emissions()[segment]));
+                int ref  = batch.addRefs(memo.shapes(), starts[segment], starts[segment + 1], slot);
+
+                if (firstRef < 0)
+                    firstRef = ref;
+
+                segment ++;
+            } while (segment < renderTypes.length && renderTypes[segment] == renderType);
+
+            draw.txoptimizations$addRefs(GpuCubeDraw.QUADS, firstRef, starts[segment] - from, rawVertices);
+        }
+
+        return starts[segment];
     }
 
     @Unique

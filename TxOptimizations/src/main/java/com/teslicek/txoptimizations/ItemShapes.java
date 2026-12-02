@@ -1,11 +1,11 @@
 package com.teslicek.txoptimizations;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
-import org.jspecify.annotations.Nullable;
 
-public record ItemShapes(List<BakedQuad> quads, int generation, int @Nullable [] shapes, RenderType renderType, RenderType glintRenderType, int tint, int lightEmission) {
+public record ItemShapes(List<BakedQuad> quads, int generation, int[] shapes, int[] starts, RenderType[] renderTypes, RenderType[] glintRenderTypes, int[] tints, int[] emissions) {
 
     public static ItemShapes of(List<BakedQuad> quads) {
         ItemShapesSlot slot = (ItemShapesSlot) (Object) quads.getFirst();
@@ -14,27 +14,47 @@ public record ItemShapes(List<BakedQuad> quads, int generation, int @Nullable []
         if (memo != null && memo.quads == quads && memo.generation == GpuCubes.generation())
             return memo;
 
-        BakedQuad.MaterialInfo material = quads.getFirst().materialInfo();
-
-        memo = new ItemShapes(quads, GpuCubes.generation(), read(quads), material.itemRenderType(), material.itemGlintRenderType(), material.isTinted() ? material.tintIndex() : -1, material.lightEmission());
+        memo = read(quads);
         slot.txoptimizations$setItemShapes(memo);
 
         return memo;
     }
 
-    private static int @Nullable [] read(List<BakedQuad> quads) {
-        BakedQuad.MaterialInfo material = quads.getFirst().materialInfo();
-        int[]                  shapes   = new int[quads.size()];
+    private static ItemShapes read(List<BakedQuad> quads) {
+        int[]                        shapes    = new int[quads.size()];
+        List<BakedQuad.MaterialInfo> materials = new ArrayList<>();
+        List<Integer>                starts    = new ArrayList<>();
 
         for (int index = 0; index < shapes.length; index ++) {
             BakedQuad quad = quads.get(index);
 
-            if (quad.materialInfo() != material)
-                return null;
-
             shapes[index] = ((GpuCube) (Object) quad).txoptimizations$gpuIndex();
+
+            if (materials.isEmpty() || materials.getLast() != quad.materialInfo()) {
+                materials.add(quad.materialInfo());
+                starts.add(index);
+            }
         }
 
-        return shapes;
+        int          count            = materials.size();
+        int[]        segmentStarts    = new int[count + 1];
+        RenderType[] renderTypes      = new RenderType[count];
+        RenderType[] glintRenderTypes = new RenderType[count];
+        int[]        tints            = new int[count];
+        int[]        emissions        = new int[count];
+
+        for (int segment = 0; segment < count; segment ++) {
+            BakedQuad.MaterialInfo material = materials.get(segment);
+
+            segmentStarts[segment]    = starts.get(segment);
+            renderTypes[segment]      = material.itemRenderType();
+            glintRenderTypes[segment] = material.itemGlintRenderType();
+            tints[segment]            = material.isTinted() ? material.tintIndex() : -1;
+            emissions[segment]        = material.lightEmission();
+        }
+
+        segmentStarts[count] = shapes.length;
+
+        return new ItemShapes(quads, GpuCubes.generation(), shapes, segmentStarts, renderTypes, glintRenderTypes, tints, emissions);
     }
 }
