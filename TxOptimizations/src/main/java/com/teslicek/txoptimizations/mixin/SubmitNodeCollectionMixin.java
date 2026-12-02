@@ -49,9 +49,13 @@ public abstract class SubmitNodeCollectionMixin {
     @Unique
     private PoseStack.@Nullable Pose txoptimizations$lastModelPose;
 
+    @Unique
+    private static PoseStack.@Nullable Pose txoptimizations$globalModelPose;
+
     @Redirect(method = {"submitModel", "submitItem"}, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack$Pose;copy()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;"), require = 2)
     private PoseStack.Pose txoptimizations$shareModelPose(PoseStack.Pose source) {
-        PoseStack.Pose last = this.txoptimizations$lastModelPose;
+        boolean        global = RenderThreadStack.isMain();
+        PoseStack.Pose last   = global ? txoptimizations$globalModelPose : this.txoptimizations$lastModelPose;
 
         if (last != null && PoseBits.same(last, source))
             return last;
@@ -59,6 +63,9 @@ public abstract class SubmitNodeCollectionMixin {
         PoseStack.Pose copy = source.copy();
 
         this.txoptimizations$lastModelPose = copy;
+
+        if (global)
+            txoptimizations$globalModelPose = copy;
 
         return copy;
     }
