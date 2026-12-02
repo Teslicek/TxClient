@@ -46,6 +46,11 @@ public abstract class ItemFeatureQuadLoopMixin {
     }
 
     @Shadow
+    private static int getLayerColorSafe(int[] tintLayers, int tintIndex) {
+        throw new AssertionError();
+    }
+
+    @Shadow
     private void prepareSubmit(ItemFeatureRenderer.Submit submit) {
         throw new AssertionError();
     }
@@ -67,6 +72,9 @@ public abstract class ItemFeatureQuadLoopMixin {
     private void prepareMainSubmit(ItemFeatureRenderer.Submit submit) {
         this.quadInstance.setLightCoords(submit.lightCoords());
         this.quadInstance.setOverlayCoords(submit.overlayCoords());
+
+        if (this.txoptimizations$putShapes(submit))
+            return;
 
         ItemStackRenderState.FoilType foilType      = submit.foilType();
         boolean                       special       = foilType == ItemStackRenderState.FoilType.SPECIAL;
@@ -113,6 +121,39 @@ public abstract class ItemFeatureQuadLoopMixin {
     }
 
     @Unique
+    private boolean txoptimizations$putShapes(ItemFeatureRenderer.Submit submit) {
+        ItemStackRenderState.FoilType foilType = submit.foilType();
+
+        if (foilType == ItemStackRenderState.FoilType.SPECIAL || submit.displayContext() == ItemDisplayContext.GUI || !NormalCache.usable())
+            return false;
+
+        ItemShapes memo       = ItemShapes.of(submit.quads());
+        int[]      shapes     = memo.shapes();
+        RenderType renderType = foilType == ItemStackRenderState.FoilType.NONE ? memo.renderType() : memo.glintRenderType();
+
+        if (shapes == null || !renderType.canConsolidateConsecutiveGeometry())
+            return false;
+
+        VertexConsumer builder = ((ItemFeatureRenderer) (Object) this).getVertexBuilder(renderType);
+
+        if (!(builder instanceof DirectVertexBuffer direct) || direct.txoptimizations$format() != DefaultVertexFormat.ENTITY)
+            return false;
+
+        GpuCubeDraw draw = GpuCubes.beginItem(builder, submit.overlayCoords());
+
+        if (draw == null)
+            return false;
+
+        GpuCubeBatch batch       = draw.txoptimizations$batch();
+        int          rawVertices = draw.txoptimizations$rawVertices() + direct.txoptimizations$vertexCount();
+        int          slot        = GpuCubes.itemPose(batch, submit.pose(), getLayerColorSafe(submit.tintLayers(), memo.tint()), LightCoordsUtil.lightCoordsWithEmission(submit.lightCoords(), memo.lightEmission()));
+
+        draw.txoptimizations$addRefs(GpuCubeDraw.QUADS, batch.addRefs(shapes, slot), shapes.length, rawVertices);
+
+        return true;
+    }
+
+    @Unique
     private int txoptimizations$putRun(VertexConsumer builder, ItemFeatureRenderer.Submit submit, int from, RenderType renderType) {
         if (!(builder instanceof DirectVertexBuffer direct) || direct.txoptimizations$format() != DefaultVertexFormat.ENTITY)
             return 0;
@@ -120,21 +161,6 @@ public abstract class ItemFeatureQuadLoopMixin {
         List<BakedQuad>               quads    = submit.quads();
         ItemStackRenderState.FoilType foilType = submit.foilType();
         GpuCubeDraw                   draw     = submit.displayContext() == ItemDisplayContext.GUI ? null : GpuCubes.beginItem(builder, submit.overlayCoords());
-
-        if (draw != null && from == 0) {
-            int[] shapes = ItemShapes.of(quads).shapes();
-
-            if (shapes != null) {
-                BakedQuad.MaterialInfo material    = quads.getFirst().materialInfo();
-                GpuCubeBatch           batch       = draw.txoptimizations$batch();
-                int                    rawVertices = draw.txoptimizations$rawVertices() + direct.txoptimizations$vertexCount();
-                int                    slot        = GpuCubes.itemPose(batch, submit.pose(), getLayerColorSafe(submit.tintLayers(), material), LightCoordsUtil.lightCoordsWithEmission(submit.lightCoords(), material.lightEmission()));
-
-                draw.txoptimizations$addRefs(GpuCubeDraw.QUADS, batch.addRefs(shapes, slot), shapes.length, rawVertices);
-
-                return shapes.length;
-            }
-        }
 
         int end = from + 1;
 
