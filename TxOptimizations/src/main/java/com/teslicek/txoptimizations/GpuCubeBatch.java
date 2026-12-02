@@ -47,6 +47,7 @@ public final class GpuCubeBatch implements AutoCloseable {
     private int                 refCapacity  = INITIAL_REFS;
     private int                 refCount;
     private int                 longestRun;
+    private long                epoch;
 
     private @Nullable GpuBuffer      current;
     private @Nullable GpuBufferSlice poseSlice;
@@ -223,7 +224,12 @@ public final class GpuCubeBatch implements AutoCloseable {
         return buffer;
     }
 
+    public long epoch() {
+        return this.epoch;
+    }
+
     public void reset() {
+        this.epoch ++;
         this.poseCount    = 0;
         this.refCount     = 0;
         this.longestRun   = 0;

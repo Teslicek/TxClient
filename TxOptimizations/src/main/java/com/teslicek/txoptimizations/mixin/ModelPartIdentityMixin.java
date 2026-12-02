@@ -7,6 +7,7 @@ import com.teslicek.txoptimizations.GpuCubeBatch;
 import com.teslicek.txoptimizations.GpuCubeDraw;
 import com.teslicek.txoptimizations.GpuCubes;
 import com.teslicek.txoptimizations.ModelPartTree;
+import com.teslicek.txoptimizations.ModelReplay;
 import com.teslicek.txoptimizations.ModelPoseTree;
 import com.teslicek.txoptimizations.ModelRotation;
 import com.teslicek.txoptimizations.SkinAlpha;
@@ -198,6 +199,8 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
             int[] shapes = draw == null ? null : part.txoptimizations$shapes();
 
             if (shapes == null) {
+                ModelReplay.breakRecording();
+
                 if (runCount > 0) {
                     draw.txoptimizations$addRefs(GpuCubeDraw.CUBES, runFirst, runCount, runRaw);
                     runCount = 0;
@@ -219,6 +222,9 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
             } else {
                 batch.addRefs(shapes, lastSlot);
             }
+
+            if (ModelReplay.isRecording())
+                ModelReplay.record(shapes, lastSlot);
 
             runCount += shapes.length;
         }
