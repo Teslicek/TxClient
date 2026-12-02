@@ -883,7 +883,7 @@ Water sections keep about half their translucent vertex data, sort about half th
 
 ### Frozen tick passengers
 
-While ticking is frozen (`/tick freeze`), every frame and every tick asks each entity how many players ride it, to decide whether it still moves smoothly, and the answer always came from a new stream over all of its passengers and their passengers. An entity without passengers now answers 0 straight away, which is the count the empty stream returned. An entity that carries passengers counts them through the same stream as before.
+While ticking is frozen (`/tick freeze`), every frame and every tick asks each entity how many players ride it, to decide whether it still moves smoothly, and the answer always came from a new stream over all of its passengers and their passengers. An entity without passengers now answers 0 straight away, which is the count the empty stream returned. An entity that carries passengers now counts them with a loop over its passengers and, through the same method, their passengers, instead of building streams for every one of them. Only `Entity` declares the count and the stream it used, and no entity overrides how it lists itself and its passengers, so the loop finds exactly the players the stream did. The monster benchmark keeps ticking frozen, and there, in live A/B tests that switched it every 64 frames, frame time from behind fell by 0.86 and 0.89 µs in two separate runs (2.0 and 2.2 standard errors), with no change in the crowd or from the side.
 
 ### Section update lookups
 

@@ -3,7 +3,6 @@ package com.teslicek.txoptimizations.mixin;
 import com.google.common.collect.ImmutableList;
 import com.teslicek.txoptimizations.SharedFlags;
 import java.util.Optional;
-import java.util.stream.Stream;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.Entity;
@@ -21,17 +20,21 @@ public abstract class EntityEarlyMixin implements SharedFlags {
     @Shadow
     private ImmutableList<Entity> passengers;
 
-    @Shadow
-    private Stream<Entity> getIndirectPassengersStream() {
-        throw new AssertionError();
-    }
-
     @Overwrite
     public int countPlayerPassengers() {
         if (this.passengers.isEmpty())
             return 0;
 
-        return (int) this.getIndirectPassengersStream().filter(passenger -> passenger instanceof Player).count();
+        int players = 0;
+
+        for (Entity passenger : this.passengers) {
+            if (passenger instanceof Player)
+                players ++;
+
+            players += passenger.countPlayerPassengers();
+        }
+
+        return players;
     }
 
     @Shadow
