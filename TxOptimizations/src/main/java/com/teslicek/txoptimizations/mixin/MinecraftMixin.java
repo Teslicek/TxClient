@@ -241,11 +241,12 @@ public abstract class MinecraftMixin {
     @ModifyExpressionValue(method = "renderFrame", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;windowSurfaceNeedsReconfiguring:Z", opcode = Opcodes.GETFIELD))
     private boolean txoptimizations$deferAcquire(boolean needsReconfiguring) {
         boolean reconfigure = this.txoptimizations$needsReconfiguring;
+        boolean early       = reconfigure || this.options.enableVsync().get();
 
-        if (reconfigure)
+        if (early)
             RenderWorker.awaitFrame();
 
-        this.txoptimizations$acquireDeferred = !reconfigure;
+        this.txoptimizations$acquireDeferred = !early;
         this.txoptimizations$holdFrame       = !this.txoptimizations$worldShown && this.level != null && this.gui.screen() instanceof LevelLoadingScreen;
 
         if (this.level != null && !this.txoptimizations$holdFrame)
