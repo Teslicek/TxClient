@@ -10,6 +10,7 @@ import com.teslicek.txoptimizations.BackgroundVertexCopy;
 import com.teslicek.txoptimizations.ClientClock;
 import com.teslicek.txoptimizations.CompactTerrain;
 import com.teslicek.txoptimizations.DisplayCulling;
+import com.teslicek.txoptimizations.ModelReplay;
 import com.teslicek.txoptimizations.OutlineScissor;
 import com.teslicek.txoptimizations.PackedGizmoPrimitives;
 import com.teslicek.txoptimizations.PackedTerrain;
@@ -146,6 +147,7 @@ public abstract class LevelRendererMixin {
     @Inject(method = "submitFeatures", at = @At("HEAD"))
     private void txoptimizations$beginDisplayCulling(LevelRenderState levelRenderState, SubmitNodeCollector submitNodeCollector, boolean renderOutline, CallbackInfo ci) {
         DisplayCulling.begin(levelRenderState.cameraRenderState.pos);
+        ModelReplay.beginSubmissions();
     }
 
     @Inject(method = "submitFeatures", at = @At("RETURN"))

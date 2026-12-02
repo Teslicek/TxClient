@@ -7,4 +7,8 @@ public interface ReplayState {
     int txoptimizations$replayEntry();
 
     void txoptimizations$setReplay(long stamp, int entry);
+
+    void txoptimizations$countSubmit(long frame);
+
+    int txoptimizations$submitCount();
 }

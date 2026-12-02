@@ -36,6 +36,7 @@ public final class ModelReplay {
     private static int                      light;
     private static int                      overlay;
     private static int                      color;
+    private static long                     submitFrame;
 
     private ModelReplay() {
     }
@@ -89,11 +90,20 @@ public final class ModelReplay {
         return true;
     }
 
+    public static void beginSubmissions() {
+        submitFrame ++;
+    }
+
+    public static void countSubmit(Object state) {
+        if (state instanceof ReplayState replayState)
+            replayState.txoptimizations$countSubmit(submitFrame);
+    }
+
     public static void begin(Object model, Object state, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color) {
         if (recording)
             throw new IllegalStateException("A model replay is already being recorded");
 
-        if (!(state instanceof ReplayState replayState))
+        if (!(state instanceof ReplayState replayState) || replayState.txoptimizations$submitCount() < 2)
             return;
 
         GpuCubeDraw draw = GpuCubes.modelDraw(buffer);

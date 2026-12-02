@@ -14,6 +14,12 @@ public abstract class EntityRenderStateReplayMixin implements ReplayState {
     @Unique
     private int txoptimizations$replayEntry;
 
+    @Unique
+    private long txoptimizations$submitFrame;
+
+    @Unique
+    private int txoptimizations$submitCount;
+
     @Override
     public long txoptimizations$replayStamp() {
         return this.txoptimizations$replayStamp;
@@ -28,5 +34,20 @@ public abstract class EntityRenderStateReplayMixin implements ReplayState {
     public void txoptimizations$setReplay(long stamp, int entry) {
         this.txoptimizations$replayStamp = stamp;
         this.txoptimizations$replayEntry = entry;
+    }
+
+    @Override
+    public void txoptimizations$countSubmit(long frame) {
+        if (this.txoptimizations$submitFrame != frame) {
+            this.txoptimizations$submitFrame = frame;
+            this.txoptimizations$submitCount = 0;
+        }
+
+        this.txoptimizations$submitCount ++;
+    }
+
+    @Override
+    public int txoptimizations$submitCount() {
+        return this.txoptimizations$submitCount;
     }
 }

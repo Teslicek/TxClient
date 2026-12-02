@@ -2,6 +2,7 @@ package com.teslicek.txoptimizations.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.teslicek.txoptimizations.ModelCopies;
+import com.teslicek.txoptimizations.ModelReplay;
 import com.teslicek.txoptimizations.PoseBits;
 import com.teslicek.txoptimizations.RenderThreadStack;
 import com.teslicek.txoptimizations.TextContentCache;
@@ -10,6 +11,8 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.UvMapping;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
@@ -18,8 +21,10 @@ import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SubmitNodeCollection.class)
 public abstract class SubmitNodeCollectionMixin {
@@ -64,6 +69,11 @@ public abstract class SubmitNodeCollectionMixin {
             return new TextFeatureRenderer.Content.Text(x, y, string, dropShadow, color, backgroundColor, outlineColor);
 
         return TextContentCache.text(x, y, string, dropShadow, color, backgroundColor, outlineColor);
+    }
+
+    @Inject(method = "submitModel", at = @At("HEAD"), require = 1)
+    private void txoptimizations$countModelSubmit(Model<?> model, Object state, PoseStack poseStack, RenderType renderType, int lightCoords, int overlayCoords, int tintedColor, @Nullable UvMapping uvMapping, int outlineColor, CallbackInfo ci) {
+        ModelReplay.countSubmit(state);
     }
 
     @ModifyVariable(method = {"submitModel", "submitCrumblingOverlay"}, at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 2)
