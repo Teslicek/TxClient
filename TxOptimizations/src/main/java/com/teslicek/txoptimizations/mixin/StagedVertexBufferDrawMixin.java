@@ -154,7 +154,7 @@ public abstract class StagedVertexBufferDrawMixin implements GpuCubeDraw, Outlin
         if (this.txoptimizations$finished)
             throw new IllegalStateException("A GPU shape was added to a staged draw after it was drawn");
 
-        if (kind != CUBES && kind != QUADS)
+        if (kind != CUBES && kind != QUADS && kind != SPLIT)
             throw new IllegalArgumentException("Unknown GPU shape kind " + kind);
 
         if (rawVertices != this.txoptimizations$rawMark) {
@@ -174,7 +174,7 @@ public abstract class StagedVertexBufferDrawMixin implements GpuCubeDraw, Outlin
             run = count;
         }
 
-        this.txoptimizations$batch().noteRun(run * (kind == CUBES ? GpuCubes.CUBE_INDICES : GpuCubes.QUAD_INDICES));
+        this.txoptimizations$batch().noteRun(run * (kind == QUADS ? GpuCubes.QUAD_INDICES : GpuCubes.CUBE_INDICES));
         this.txoptimizations$nextRef  = firstRef + count;
         this.txoptimizations$nextKind = kind;
         this.txoptimizations$hasCubes = true;

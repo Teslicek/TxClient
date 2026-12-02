@@ -15,25 +15,38 @@ public abstract class EntityRenderStateReplayMixin implements ReplayState {
     private int txoptimizations$replayEntry;
 
     @Unique
+    private long txoptimizations$splitReplayStamp;
+
+    @Unique
+    private int txoptimizations$splitReplayEntry;
+
+    @Unique
     private long txoptimizations$submitFrame;
 
     @Unique
     private int txoptimizations$submitCount;
 
     @Override
-    public long txoptimizations$replayStamp() {
-        return this.txoptimizations$replayStamp;
+    public long txoptimizations$replayStamp(int lane) {
+        return lane == ReplayState.RENDER ? this.txoptimizations$replayStamp : this.txoptimizations$splitReplayStamp;
     }
 
     @Override
-    public int txoptimizations$replayEntry() {
-        return this.txoptimizations$replayEntry;
+    public int txoptimizations$replayEntry(int lane) {
+        return lane == ReplayState.RENDER ? this.txoptimizations$replayEntry : this.txoptimizations$splitReplayEntry;
     }
 
     @Override
-    public void txoptimizations$setReplay(long stamp, int entry) {
-        this.txoptimizations$replayStamp = stamp;
-        this.txoptimizations$replayEntry = entry;
+    public void txoptimizations$setReplay(int lane, long stamp, int entry) {
+        if (lane == ReplayState.RENDER) {
+            this.txoptimizations$replayStamp = stamp;
+            this.txoptimizations$replayEntry = entry;
+
+            return;
+        }
+
+        this.txoptimizations$splitReplayStamp = stamp;
+        this.txoptimizations$splitReplayEntry = entry;
     }
 
     @Override

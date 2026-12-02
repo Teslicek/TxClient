@@ -9,4 +9,8 @@ public interface ModelPartOwner {
     @Nullable Object txoptimizations$owner();
 
     void txoptimizations$claim(Object model);
+
+    boolean txoptimizations$parented();
+
+    void txoptimizations$markParented();
 }

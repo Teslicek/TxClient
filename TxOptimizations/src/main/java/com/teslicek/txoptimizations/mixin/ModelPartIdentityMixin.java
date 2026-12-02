@@ -109,8 +109,8 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
     private int txoptimizations$shapesGeneration = -1;
 
     @Unique
-    private int @Nullable [] txoptimizations$shapes() {
-        if (this.txoptimizations$shapesGeneration == GpuCubes.generation())
+    private int @Nullable [] txoptimizations$shapes(int generation) {
+        if (this.txoptimizations$shapesGeneration == generation)
             return this.txoptimizations$shapes;
 
         int[] shapes = new int[this.cubes.size()];
@@ -125,19 +125,58 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
         }
 
         this.txoptimizations$shapes           = shapes;
-        this.txoptimizations$shapesGeneration = GpuCubes.generation();
+        this.txoptimizations$shapesGeneration = generation;
 
         return shapes;
     }
 
     @Overwrite
     public void render(PoseStack poseStack, VertexConsumer buffer, int lightCoords, int overlayCoords, int color) {
-        this.txoptimizations$renderFrom(poseStack.last(), buffer, lightCoords, overlayCoords, color);
+        this.txoptimizations$renderFrom(poseStack.last(), buffer, GpuCubes.modelDraw(buffer), null, lightCoords, overlayCoords, color);
     }
 
     @Override
-    public void txoptimizations$renderFrom(PoseStack.Pose pose, VertexConsumer buffer, int lightCoords, int overlayCoords, int color) {
-        this.txoptimizations$renderArray(pose, ModelPoseTree.current(), buffer, lightCoords, overlayCoords, color);
+    public void txoptimizations$renderFrom(PoseStack.Pose pose, VertexConsumer buffer, @Nullable GpuCubeDraw draw, @Nullable ModelReplay replay, int lightCoords, int overlayCoords, int color) {
+        this.txoptimizations$renderArray(pose, ModelPoseTree.current(), buffer, draw, draw == null ? null : draw.txoptimizations$batch(), replay, GpuCubes.generation(), lightCoords, overlayCoords, color);
+    }
+
+    @Override
+    public void txoptimizations$renderInto(PoseStack.Pose pose, GpuCubeBatch batch, ModelReplay replay, int generation, int lightCoords, int overlayCoords, int color) {
+        this.txoptimizations$renderArray(pose, ModelPoseTree.current(), null, null, batch, replay, generation, lightCoords, overlayCoords, color);
+    }
+
+    @Unique
+    private int txoptimizations$splitGeneration = -1;
+
+    @Unique
+    private int txoptimizations$splitWeight;
+
+    @Override
+    public int txoptimizations$splitWeight() {
+        int generation = GpuCubes.generation();
+
+        if (this.txoptimizations$splitGeneration == generation)
+            return this.txoptimizations$splitWeight;
+
+        if (this.txoptimizations$treeParts == null)
+            this.txoptimizations$buildTree();
+
+        ModelPart[] parts  = this.txoptimizations$treeParts;
+        int         weight = parts.length;
+
+        for (ModelPart part : parts) {
+            ModelPartIdentityMixin self = (ModelPartIdentityMixin) (Object) part;
+
+            if (self.txoptimizations$hasCubes && self.txoptimizations$shapes(generation) == null) {
+                weight = -parts.length;
+                break;
+            }
+        }
+
+        this.txoptimizations$splitWeight     = weight;
+        this.txoptimizations$splitGeneration = generation;
+
+        return weight;
     }
 
     @Unique
@@ -153,7 +192,7 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
     private int txoptimizations$treeHeight;
 
     @Unique
-    private void txoptimizations$renderArray(PoseStack.Pose parent, ModelPoseTree tree, VertexConsumer buffer, int lightCoords, int overlayCoords, int color) {
+    private void txoptimizations$renderArray(PoseStack.Pose parent, ModelPoseTree tree, @Nullable VertexConsumer buffer, @Nullable GpuCubeDraw draw, @Nullable GpuCubeBatch batch, @Nullable ModelReplay replay, int generation, int lightCoords, int overlayCoords, int color) {
         ModelPart[] parts = this.txoptimizations$treeParts;
 
         if (parts == null) {
@@ -161,17 +200,16 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
             parts = this.txoptimizations$treeParts;
         }
 
-        int[]            ends   = this.txoptimizations$treeEnds;
-        int[]            depths = this.txoptimizations$treeDepths;
-        PoseStack.Pose[] chain  = tree.chain(this.txoptimizations$treeHeight + 2);
+        int[]            ends      = this.txoptimizations$treeEnds;
+        int[]            depths    = this.txoptimizations$treeDepths;
+        PoseStack.Pose[] chain     = tree.chain(this.txoptimizations$treeHeight + 2);
+        boolean          recording = replay != null && replay.isRecording();
 
         chain[0] = parent;
 
-        GpuCubeDraw  draw     = GpuCubes.modelDraw(buffer);
-        GpuCubeBatch batch    = draw == null ? null : draw.txoptimizations$batch();
-        int          runFirst = -1;
-        int          runCount = 0;
-        int          runRaw   = 0;
+        int            runFirst = -1;
+        int            runCount = 0;
+        int            runRaw   = 0;
         PoseStack.Pose lastPose = null;
         int            lastSlot = 0;
 
@@ -196,10 +234,14 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
             if (!part.txoptimizations$hasCubes || part.skipDraw)
                 continue;
 
-            int[] shapes = draw == null ? null : part.txoptimizations$shapes();
+            int[] shapes = batch == null ? null : part.txoptimizations$shapes(generation);
 
             if (shapes == null) {
-                ModelReplay.breakRecording();
+                if (buffer == null)
+                    throw new IllegalStateException("A model part without GPU shapes was built into a split GPU cube batch");
+
+                if (recording)
+                    replay.breakRecording();
 
                 if (runCount > 0) {
                     draw.txoptimizations$addRefs(GpuCubeDraw.CUBES, runFirst, runCount, runRaw);
@@ -217,19 +259,19 @@ public abstract class ModelPartIdentityMixin implements ModelPartTree {
             }
 
             if (runCount == 0) {
-                runRaw   = GpuCubes.rawVertices(draw, buffer);
+                runRaw   = draw == null ? 0 : GpuCubes.rawVertices(draw, buffer);
                 runFirst = batch.addRefs(shapes, lastSlot);
             } else {
                 batch.addRefs(shapes, lastSlot);
             }
 
-            if (ModelReplay.isRecording())
-                ModelReplay.record(shapes, lastSlot);
+            if (recording)
+                replay.record(shapes, lastSlot);
 
             runCount += shapes.length;
         }
 
-        if (runCount > 0)
+        if (runCount > 0 && draw != null)
             draw.txoptimizations$addRefs(GpuCubeDraw.CUBES, runFirst, runCount, runRaw);
     }
 

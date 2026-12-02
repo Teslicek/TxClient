@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.teslicek.txoptimizations.GpuCubeBatch;
 import com.teslicek.txoptimizations.GpuCubeDraw;
 import com.teslicek.txoptimizations.GpuCubes;
 import com.teslicek.txoptimizations.TextureList;
@@ -129,6 +130,9 @@ public abstract class PreparedRenderTypeEarlyMixin {
 
         ProfileCounters.countCubeSegments(cubes);
 
+        GpuCubeBatch batch = cubes.txoptimizations$batch();
+        boolean      bound = false;
+
         for (int segment = 0; segment < cubes.txoptimizations$segments(); segment ++) {
             int start  = cubes.txoptimizations$segmentStart(segment);
             int length = cubes.txoptimizations$segmentLength(segment);
@@ -139,17 +143,24 @@ public abstract class PreparedRenderTypeEarlyMixin {
             if (raw && (start % 4 != 0 || length % 4 != 0))
                 throw new IllegalStateException("Vertices between GPU cubes do not form whole quads: " + length + " vertices from " + start);
 
-            this.txoptimizations$setPipeline(renderPass, raw ? renderPipeline : GpuCubes.variant(renderPipeline));
-            RenderSystem.bindDefaultUniforms(renderPass);
-            this.txoptimizations$bindUniforms(renderPass);
-
             if (raw) {
+                this.txoptimizations$setPipeline(renderPass, renderPipeline);
+                RenderSystem.bindDefaultUniforms(renderPass);
+                this.txoptimizations$bindUniforms(renderPass);
                 this.txoptimizations$drawVertices(info, renderPass, start / 4 * 6, length / 4 * 6);
+                bound = false;
                 continue;
             }
 
-            GpuCubes.bindCubes(renderPass, cubes.txoptimizations$batch());
-            GpuCubes.drawShapes(renderPass, kind, start, length);
+            if (!bound) {
+                this.txoptimizations$setPipeline(renderPass, GpuCubes.variant(renderPipeline));
+                RenderSystem.bindDefaultUniforms(renderPass);
+                this.txoptimizations$bindUniforms(renderPass);
+                GpuCubes.bindCubes(renderPass, batch);
+                bound = true;
+            }
+
+            GpuCubes.drawShapes(renderPass, batch, kind, start, length);
         }
 
         renderPass.popDebugGroup();

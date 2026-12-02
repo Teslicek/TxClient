@@ -8,6 +8,7 @@ public interface GpuCubeDraw {
     int RAW   = 0;
     int CUBES = 1;
     int QUADS = 2;
+    int SPLIT = 3;
 
     void txoptimizations$setBatch(GpuCubeBatch batch);
 

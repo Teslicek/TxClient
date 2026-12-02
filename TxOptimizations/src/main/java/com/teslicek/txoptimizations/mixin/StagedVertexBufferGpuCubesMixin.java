@@ -24,13 +24,20 @@ public abstract class StagedVertexBufferGpuCubesMixin implements CubeBatchOwner 
     private BufferBuilder lastVertexBuilder;
 
     @Unique
-    private final GpuCubeBatch txoptimizations$cubes = new GpuCubeBatch("staged vertices");
+    private final GpuCubeBatch txoptimizations$splitCubes = new GpuCubeBatch("split staged vertices", true, null);
+
+    @Unique
+    private final GpuCubeBatch txoptimizations$cubes = new GpuCubeBatch("staged vertices", false, this.txoptimizations$splitCubes);
 
     @Override
     public GpuCubeBatch txoptimizations$cubes() {
         return this.txoptimizations$cubes;
     }
 
+    @Override
+    public GpuCubeBatch txoptimizations$splitCubes() {
+        return this.txoptimizations$splitCubes;
+    }
 
     @Inject(method = "appendDraw(Lcom/mojang/renderpearl/api/vertex/VertexFormat;Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;Lcom/mojang/blaze3d/vertex/VertexSorting;)Lnet/minecraft/client/renderer/StagedVertexBuffer$Draw;", at = @At("RETURN"))
     private void txoptimizations$giveCubeBatch(CallbackInfoReturnable<StagedVertexBuffer.Draw> cir) {
@@ -63,6 +70,7 @@ public abstract class StagedVertexBufferGpuCubesMixin implements CubeBatchOwner 
     private void txoptimizations$resetCubes(CallbackInfo ci) {
         ((BackgroundVertexCopy) this).txoptimizations$awaitVertexCopy();
         this.txoptimizations$cubes.reset();
+        this.txoptimizations$splitCubes.reset();
     }
 
     @Inject(method = "endFrame", at = @At("TAIL"))
@@ -73,5 +81,6 @@ public abstract class StagedVertexBufferGpuCubesMixin implements CubeBatchOwner 
     @Inject(method = "close", at = @At("TAIL"))
     private void txoptimizations$closeCubes(CallbackInfo ci) {
         this.txoptimizations$cubes.close();
+        this.txoptimizations$splitCubes.close();
     }
 }

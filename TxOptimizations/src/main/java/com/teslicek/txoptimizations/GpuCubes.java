@@ -67,6 +67,7 @@ public final class GpuCubes {
     private static final int             QUAD_FLOATS     = 21;
     private static final int             QUAD_VERTICES   = 4;
     private static final int             QUAD_INSTANCE   = 1;
+    private static final int             POSE_BASE_SHIFT = 1;
     private static final int             STATIC_BYTES    = STATIC_FLOATS * Float.BYTES;
     private static final int             CUBE_STATIC     = UniformIds.id("TxCubeStatic");
     private static final int             INITIAL_CUBES   = 4096;
@@ -363,17 +364,20 @@ public final class GpuCubes {
         batch.bind(renderPass);
     }
 
-    public static void drawShapes(RenderPass renderPass, int kind, int firstShape, int shapeCount) {
-        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-        boolean                             cubes   = kind == GpuCubeDraw.CUBES;
+    public static void drawShapes(RenderPass renderPass, GpuCubeBatch batch, int kind, int firstShape, int shapeCount) {
+        RenderSystem.AutoStorageIndexBuffer indices  = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        boolean                             appended = kind == GpuCubeDraw.SPLIT;
+        boolean                             cubes    = kind == GpuCubeDraw.CUBES || appended;
 
         if (!cubes && kind != GpuCubeDraw.QUADS)
             throw new IllegalArgumentException("Unknown GPU shape kind " + kind);
 
-        int count = shapeCount * (cubes ? CUBE_INDICES : QUAD_INDICES);
+        int count    = shapeCount * (cubes ? CUBE_INDICES : QUAD_INDICES);
+        int first    = appended ? batch.appendedRefBase() + firstShape : firstShape;
+        int instance = appended ? batch.appendedPoseBase() << POSE_BASE_SHIFT : cubes ? 0 : QUAD_INSTANCE;
 
         renderPass.setIndexBuffer(indices.getBuffer(count), indices.type());
-        renderPass.drawIndexed(count, 1, 0, firstShape * (cubes ? CUBE_VERTICES : QUAD_VERTICES), cubes ? 0 : QUAD_INSTANCE);
+        renderPass.drawIndexed(count, 1, 0, first * (cubes ? CUBE_VERTICES : QUAD_VERTICES), instance);
     }
 
     public static void requestIndices(int indexCount) {
@@ -389,7 +393,7 @@ public final class GpuCubes {
         return STATIC_FLOATS;
     }
 
-    public static void writePose(long address, PoseStack.Pose pose, int light, int overlay, int color) {
+    public static void writePose(long address, PoseStack.Pose pose, int light, int overlay, int color, int @Nullable [] normals) {
         Matrix4f matrix = pose.pose();
 
         matrix.getToAddress(address);
@@ -404,10 +408,10 @@ public final class GpuCubes {
             return;
         }
 
-        NormalCache.selectAll(pose);
+        int[] packed = normals == null ? NormalCache.selectAll(pose) : NormalCache.packAll(pose, normals);
 
         for (int direction = 0; direction < CubeVertices.FACES; direction ++)
-            VertexBytes.putPaddedNormal(address + NORMALS_AT + direction * 4L, NormalCache.selected(direction));
+            VertexBytes.putPaddedNormal(address + NORMALS_AT + direction * 4L, packed[direction]);
 
         MemoryUtil.memPutInt(address + TRUSTED_AT, 0);
     }
@@ -564,11 +568,11 @@ public final class GpuCubes {
             + "    float x;\n"
             + "    float y;\n"
             + "    float z;\n"
-            + "    if (gl_InstanceIndex == " + QUAD_INSTANCE + ") {\n"
+            + "    if ((gl_InstanceIndex & " + QUAD_INSTANCE + ") != 0) {\n"
             + "        int corner = gl_VertexIndex & 3;\n"
             + "        uvec2 ref = texelFetch(TxCubeRefs, gl_VertexIndex >> 2).xy;\n"
             + "        int quad = int(ref.x);\n"
-            + "        pose = int(ref.y);\n"
+            + "        pose = int(ref.y) + (gl_InstanceIndex >> " + POSE_BASE_SHIFT + ");\n"
             + "        x = txShape(quad, corner * 3);\n"
             + "        y = txShape(quad, corner * 3 + 1);\n"
             + "        z = txShape(quad, corner * 3 + 2);\n"
@@ -579,7 +583,7 @@ public final class GpuCubes {
             + "        int slot = gl_VertexIndex - cubeVertex * 24;\n"
             + "        uvec2 ref = texelFetch(TxCubeRefs, cubeVertex).xy;\n"
             + "        int cube = int(ref.x);\n"
-            + "        pose = int(ref.y);\n"
+            + "        pose = int(ref.y) + (gl_InstanceIndex >> " + POSE_BASE_SHIFT + ");\n"
             + "        bool mirrored = txShape(cube, 0) != 0.0;\n"
             + "        int corner = mirrored ? TX_MIRRORED[slot] : TX_PLAIN[slot];\n"
             + "        x = txShape(cube, (corner & 1) == 0 ? 1 : 4);\n"

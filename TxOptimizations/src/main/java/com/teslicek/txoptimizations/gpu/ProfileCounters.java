@@ -86,7 +86,9 @@ public final class ProfileCounters {
         int segments = draw.txoptimizations$segments();
 
         for (int segment = 0; segment < segments; segment ++) {
-            if (draw.txoptimizations$segmentKind(segment) == GpuCubeDraw.CUBES)
+            int kind = draw.txoptimizations$segmentKind(segment);
+
+            if (kind == GpuCubeDraw.CUBES || kind == GpuCubeDraw.SPLIT)
                 cubeSegments ++;
         }
 

@@ -2,6 +2,7 @@ package com.teslicek.txoptimizations.mixin;
 
 import com.teslicek.txoptimizations.ModelPartOwner;
 import com.teslicek.txoptimizations.ModelTwin;
+import com.teslicek.txoptimizations.SplitModel;
 import java.util.List;
 import java.util.function.Function;
 import net.minecraft.client.model.Model;
@@ -18,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Model.class)
-public abstract class ModelClaimPartsMixin implements ModelTwin {
+public abstract class ModelClaimPartsMixin implements ModelTwin, SplitModel {
 
     @Shadow
     @Final
@@ -30,6 +31,18 @@ public abstract class ModelClaimPartsMixin implements ModelTwin {
     @Unique
     private boolean txoptimizations$copy;
 
+    @Unique
+    private long txoptimizations$splitGroup;
+
+    @Unique
+    private int txoptimizations$splitSlot;
+
+    @Unique
+    private int txoptimizations$aloneVersion = -1;
+
+    @Unique
+    private boolean txoptimizations$alone;
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private void txoptimizations$claimParts(ModelPart root, Function<Identifier, RenderType> renderType, CallbackInfo ci) {
         if (((Object) this).getClass() == Model.Simple.class)
@@ -37,6 +50,8 @@ public abstract class ModelClaimPartsMixin implements ModelTwin {
 
         for (ModelPart part : this.allParts)
             ((ModelPartOwner) (Object) part).txoptimizations$claim(this);
+
+        SplitModel.OWNERSHIP.incrementAndGet();
     }
 
     @Override
@@ -53,5 +68,37 @@ public abstract class ModelClaimPartsMixin implements ModelTwin {
     public void txoptimizations$setTwin(@Nullable Model<?> twin, boolean copy) {
         this.txoptimizations$twin = twin;
         this.txoptimizations$copy = copy;
+    }
+
+    @Override
+    public long txoptimizations$splitGroup() {
+        return this.txoptimizations$splitGroup;
+    }
+
+    @Override
+    public int txoptimizations$splitSlot() {
+        return this.txoptimizations$splitSlot;
+    }
+
+    @Override
+    public void txoptimizations$setSplitSlot(long group, int slot) {
+        this.txoptimizations$splitGroup = group;
+        this.txoptimizations$splitSlot  = slot;
+    }
+
+    @Override
+    public int txoptimizations$aloneVersion() {
+        return this.txoptimizations$aloneVersion;
+    }
+
+    @Override
+    public boolean txoptimizations$alone() {
+        return this.txoptimizations$alone;
+    }
+
+    @Override
+    public void txoptimizations$setAlone(int version, boolean alone) {
+        this.txoptimizations$aloneVersion = version;
+        this.txoptimizations$alone        = alone;
     }
 }

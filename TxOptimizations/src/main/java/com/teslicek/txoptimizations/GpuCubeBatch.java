@@ -34,11 +34,13 @@ public final class GpuCubeBatch implements AutoCloseable {
     private static final int      POSE_NORMAL   = UniformIds.id("TxPoseNormal");
     private static final int      CUBE_REFS     = UniformIds.id("TxCubeRefs");
 
-    private final String            label;
-    private final GpuBufferRing     texels;
-    private final GpuBufferRing     sorted;
-    private final List<GpuCubeDraw> sortedDraws = new ArrayList<>();
-    private final List<SortedCubes> spareSorted = new ArrayList<>();
+    private final String                 label;
+    private final int @Nullable []       normals;
+    private final @Nullable GpuCubeBatch appended;
+    private final GpuBufferRing          texels;
+    private final GpuBufferRing          sorted;
+    private final List<GpuCubeDraw>      sortedDraws = new ArrayList<>();
+    private final List<SortedCubes>      spareSorted = new ArrayList<>();
 
     private long                poses        = MemoryUtil.nmemAlloc((long) INITIAL_POSES * GpuCubes.POSE_BYTES);
     private int                 poseCapacity = INITIAL_POSES;
@@ -48,6 +50,8 @@ public final class GpuCubeBatch implements AutoCloseable {
     private int                 refCount;
     private int                 longestRun;
     private long                epoch;
+    private int                 appendedRefBase;
+    private int                 appendedPoseBase;
 
     private @Nullable GpuBuffer      current;
     private @Nullable GpuBufferSlice poseSlice;
@@ -58,13 +62,15 @@ public final class GpuCubeBatch implements AutoCloseable {
     private boolean             copyQueued;
     private boolean[]           hiddenQuads  = new boolean[0];
 
-    public GpuCubeBatch(String label) {
+    public GpuCubeBatch(String label, boolean packsNormals, @Nullable GpuCubeBatch appended) {
         if (this.poses == MemoryUtil.NULL || this.refs == MemoryUtil.NULL)
             throw new OutOfMemoryError("Could not allocate GPU cube records for " + label);
 
-        this.label  = label;
-        this.texels = new GpuBufferRing("TxOptimizations GPU cubes of " + label, GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER | GpuBuffer.USAGE_MAP_WRITE);
-        this.sorted = new GpuBufferRing("TxOptimizations sorted GPU cubes of " + label, GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE);
+        this.label    = label;
+        this.normals  = packsNormals ? new int[FACES] : null;
+        this.appended = appended;
+        this.texels   = new GpuBufferRing("TxOptimizations GPU cubes of " + label, GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER | GpuBuffer.USAGE_MAP_WRITE);
+        this.sorted   = new GpuBufferRing("TxOptimizations sorted GPU cubes of " + label, GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE);
     }
 
     public int pose(PoseStack.Pose pose, int light, int overlay, int color) {
@@ -73,7 +79,7 @@ public final class GpuCubeBatch implements AutoCloseable {
             this.poses         = reallocate(this.poses, (long) this.poseCapacity * GpuCubes.POSE_BYTES);
         }
 
-        GpuCubes.writePose(this.poses + (long) this.poseCount * GpuCubes.POSE_BYTES, pose, light, overlay, color);
+        GpuCubes.writePose(this.poses + (long) this.poseCount * GpuCubes.POSE_BYTES, pose, light, overlay, color, this.normals);
 
         return this.poseCount ++;
     }
@@ -115,6 +121,10 @@ public final class GpuCubeBatch implements AutoCloseable {
         return first;
     }
 
+    public int refCount() {
+        return this.refCount;
+    }
+
     public void noteRun(int indices) {
         this.longestRun = Math.max(this.longestRun, indices);
     }
@@ -140,23 +150,24 @@ public final class GpuCubeBatch implements AutoCloseable {
     }
 
     public void upload(GpuDevice device) {
-        if (this.current != null || this.refCount == 0)
+        GpuCubeBatch appended = this.appendedBatch();
+
+        if (this.current != null || this.refCount + appended.refCount == 0)
             return;
 
-        long poseBytes = (long) this.poseCount * GpuCubes.POSE_BYTES;
-        long refBytes  = (long) this.refCount * GpuCubes.REF_BYTES;
+        long poseBytes = (long) (this.poseCount + appended.poseCount) * GpuCubes.POSE_BYTES;
+        long refBytes  = (long) (this.refCount + appended.refCount) * GpuCubes.REF_BYTES;
 
-        this.current   = this.texels.acquire(device, 2L * Math.max(poseBytes, refBytes));
-        this.half      = this.current.size() / 2L;
-        this.poseSlice = this.current.slice(this.half, this.half);
-        this.refSlice  = this.current.slice(0L, this.half);
+        this.current          = this.texels.acquire(device, 2L * Math.max(poseBytes, refBytes));
+        this.half             = this.current.size() / 2L;
+        this.poseSlice        = this.current.slice(this.half, this.half);
+        this.refSlice         = this.current.slice(0L, this.half);
+        this.appendedRefBase  = this.refCount;
+        this.appendedPoseBase = this.poseCount;
 
         if (this.copyQueued) {
             try (GpuBufferSlice.MappedView view = this.current.slice(0L, this.half + poseBytes).map(false, true)) {
-                long target = MemoryUtil.memAddress(view.data());
-
-                MemoryUtil.memCopy(this.refs, target, refBytes);
-                MemoryUtil.memCopy(this.poses, target + this.half, poseBytes);
+                this.copyInto(MemoryUtil.memAddress(view.data()));
             }
         } else {
             this.copyView = this.current.slice(0L, this.half + poseBytes).map(false, true);
@@ -173,10 +184,13 @@ public final class GpuCubeBatch implements AutoCloseable {
         if (this.copyView == null || this.copyQueued)
             return;
 
-        long target = MemoryUtil.memAddress(this.copyView.data());
+        GpuCubeBatch appended = this.appendedBatch();
+        long         target   = MemoryUtil.memAddress(this.copyView.data());
 
         copies.add(this.refs, target, this.refCount * GpuCubes.REF_BYTES);
+        copies.add(appended.refs, target + (long) this.refCount * GpuCubes.REF_BYTES, appended.refCount * GpuCubes.REF_BYTES);
         copies.add(this.poses, target + this.half, this.poseCount * GpuCubes.POSE_BYTES);
+        copies.add(appended.poses, target + this.half + (long) this.poseCount * GpuCubes.POSE_BYTES, appended.poseCount * GpuCubes.POSE_BYTES);
 
         this.copyQueued = true;
     }
@@ -185,11 +199,7 @@ public final class GpuCubeBatch implements AutoCloseable {
         if (this.copyView == null || this.copyQueued)
             return;
 
-        long target = MemoryUtil.memAddress(this.copyView.data());
-
-        MemoryUtil.memCopy(this.refs, target, (long) this.refCount * GpuCubes.REF_BYTES);
-        MemoryUtil.memCopy(this.poses, target + this.half, (long) this.poseCount * GpuCubes.POSE_BYTES);
-
+        this.copyInto(MemoryUtil.memAddress(this.copyView.data()));
         this.copyView.close();
         this.copyView = null;
     }
@@ -201,6 +211,14 @@ public final class GpuCubeBatch implements AutoCloseable {
         this.copyView.close();
         this.copyView   = null;
         this.copyQueued = false;
+    }
+
+    public int appendedRefBase() {
+        return this.appendedRefBase;
+    }
+
+    public int appendedPoseBase() {
+        return this.appendedPoseBase;
     }
 
     public void bind(RenderPass renderPass) {
@@ -257,6 +275,26 @@ public final class GpuCubeBatch implements AutoCloseable {
         MemoryUtil.nmemFree(this.refs);
         this.poses = MemoryUtil.NULL;
         this.refs  = MemoryUtil.NULL;
+    }
+
+    private GpuCubeBatch appendedBatch() {
+        GpuCubeBatch appended = this.appended;
+
+        if (appended == null)
+            throw new IllegalStateException("GPU cubes of " + this.label + " are uploaded without the batch appended to them");
+
+        return appended;
+    }
+
+    private void copyInto(long target) {
+        GpuCubeBatch appended  = this.appendedBatch();
+        long         refBytes  = (long) this.refCount * GpuCubes.REF_BYTES;
+        long         poseBytes = (long) this.poseCount * GpuCubes.POSE_BYTES;
+
+        MemoryUtil.memCopy(this.refs, target, refBytes);
+        MemoryUtil.memCopy(appended.refs, target + refBytes, (long) appended.refCount * GpuCubes.REF_BYTES);
+        MemoryUtil.memCopy(this.poses, target + this.half, poseBytes);
+        MemoryUtil.memCopy(appended.poses, target + this.half + poseBytes, (long) appended.poseCount * GpuCubes.POSE_BYTES);
     }
 
     private void uploadSorted(GpuDevice device) {
@@ -336,8 +374,8 @@ public final class GpuCubeBatch implements AutoCloseable {
 
                 int kind = draw.txoptimizations$segmentKind(segment);
 
-                if (kind == GpuCubeDraw.QUADS)
-                    throw new IllegalStateException("A sorted draw holds GPU quads, which are only drawn unsorted");
+                if (kind != GpuCubeDraw.RAW && kind != GpuCubeDraw.CUBES)
+                    throw new IllegalStateException("A sorted draw holds GPU shapes of kind " + kind + ", which are only drawn unsorted");
 
                 if (kind == GpuCubeDraw.RAW) {
                     copyRaw((StagedVertexBuffer.Draw) draw, start, length, at);

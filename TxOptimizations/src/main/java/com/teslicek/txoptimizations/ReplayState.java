@@ -2,11 +2,14 @@ package com.teslicek.txoptimizations;
 
 public interface ReplayState {
 
-    long txoptimizations$replayStamp();
+    int RENDER = 0;
+    int SPLIT  = 1;
 
-    int txoptimizations$replayEntry();
+    long txoptimizations$replayStamp(int lane);
 
-    void txoptimizations$setReplay(long stamp, int entry);
+    int txoptimizations$replayEntry(int lane);
+
+    void txoptimizations$setReplay(int lane, long stamp, int entry);
 
     void txoptimizations$countSubmit(long frame);
 

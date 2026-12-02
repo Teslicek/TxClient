@@ -1,7 +1,6 @@
 package com.teslicek.txoptimizations;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 
@@ -16,78 +15,70 @@ public final class ModelReplay {
     private static final int COUNT   = 4;
     private static final int NEXT    = 5;
 
-    private static int[]                    entries = new int[INITIAL * FIELDS];
-    private static PoseStack.Pose[]         poses   = new PoseStack.Pose[INITIAL];
-    private static Object[]                 models  = new Object[INITIAL];
-    private static int                      entryCount;
-    private static int[][]                  shapes  = new int[INITIAL][];
-    private static int[]                    slots   = new int[INITIAL];
-    private static int                      used;
-    private static long                     stamp   = 1L;
-    private static @Nullable GpuCubeBatch   batch;
-    private static long                     batchEpoch;
-    private static int                      generation;
-    private static boolean                  recording;
-    private static boolean                  broken;
-    private static int                      start;
-    private static @Nullable ReplayState    state;
-    private static @Nullable Object         model;
-    private static PoseStack.@Nullable Pose pose;
-    private static int                      light;
-    private static int                      overlay;
-    private static int                      color;
-    private static long                     submitFrame;
+    public static final int         NONE   = -1;
+    public static final ModelReplay RENDER = new ModelReplay(ReplayState.RENDER);
+    public static final ModelReplay SPLIT  = new ModelReplay(ReplayState.SPLIT);
 
-    private ModelReplay() {
+    private static long submitFrame;
+
+    private final int                lane;
+    private int[]                    entries = new int[INITIAL * FIELDS];
+    private PoseStack.Pose[]         poses   = new PoseStack.Pose[INITIAL];
+    private Object[]                 models  = new Object[INITIAL];
+    private int                      entryCount;
+    private int[][]                  shapes  = new int[INITIAL][];
+    private int[]                    slots   = new int[INITIAL];
+    private int                      used;
+    private long                     stamp   = 1L;
+    private @Nullable GpuCubeBatch   batch;
+    private long                     batchEpoch;
+    private int                      generation;
+    private boolean                  recording;
+    private boolean                  broken;
+    private int                      start;
+    private @Nullable ReplayState    state;
+    private @Nullable Object         model;
+    private PoseStack.@Nullable Pose pose;
+    private int                      light;
+    private int                      overlay;
+    private int                      color;
+
+    private ModelReplay(int lane) {
+        this.lane = lane;
     }
 
-    public static boolean replay(Object model, Object state, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color) {
-        if (!(state instanceof ReplayState replayState) || replayState.txoptimizations$replayStamp() != stamp)
-            return false;
+    public int replay(Object model, Object state, PoseStack.Pose pose, GpuCubeBatch target, int generation, int light, int overlay, int color) {
+        if (!(state instanceof ReplayState replayState) || replayState.txoptimizations$replayStamp(this.lane) != this.stamp)
+            return NONE;
 
-        int entry = replayState.txoptimizations$replayEntry();
+        int entry = replayState.txoptimizations$replayEntry(this.lane);
 
-        while (entry >= 0 && models[entry] != model)
-            entry = entries[entry * FIELDS + NEXT];
+        while (entry >= 0 && this.models[entry] != model)
+            entry = this.entries[entry * FIELDS + NEXT];
 
         if (entry < 0)
-            return false;
+            return NONE;
 
-        GpuCubeDraw draw = GpuCubes.modelDraw(buffer);
+        this.sync(target, generation);
 
-        if (draw == null)
-            return false;
-
-        GpuCubeBatch target = draw.txoptimizations$batch();
-
-        sync(target);
-
-        if (replayState.txoptimizations$replayStamp() != stamp)
-            return false;
+        if (replayState.txoptimizations$replayStamp(this.lane) != this.stamp)
+            return NONE;
 
         int at = entry * FIELDS;
 
-        if (entries[at + LIGHT] != light || entries[at + OVERLAY] != overlay || entries[at + COLOR] != color || !PoseBits.same(poses[entry], pose))
-            return false;
+        if (this.entries[at + LIGHT] != light || this.entries[at + OVERLAY] != overlay || this.entries[at + COLOR] != color || !PoseBits.same(this.poses[entry], pose))
+            return NONE;
 
-        int count = entries[at + COUNT];
+        int from = this.entries[at + START];
+        int to   = from + this.entries[at + COUNT];
+        int refs = 0;
 
-        if (count == 0)
-            return true;
-
-        int from  = entries[at + START];
-        int raw   = GpuCubes.rawVertices(draw, buffer);
-        int first = target.addRefs(shapes[from], slots[from]);
-        int refs  = shapes[from].length;
-
-        for (int index = from + 1; index < from + count; index ++) {
-            target.addRefs(shapes[index], slots[index]);
-            refs += shapes[index].length;
+        for (int index = from; index < to; index ++) {
+            target.addRefs(this.shapes[index], this.slots[index]);
+            refs += this.shapes[index].length;
         }
 
-        draw.txoptimizations$addRefs(GpuCubeDraw.CUBES, first, refs, raw);
-
-        return true;
+        return refs;
     }
 
     public static void beginSubmissions() {
@@ -99,104 +90,97 @@ public final class ModelReplay {
             replayState.txoptimizations$countSubmit(submitFrame);
     }
 
-    public static void begin(Object model, Object state, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color) {
-        if (recording)
+    public void begin(Object model, Object state, PoseStack.Pose pose, GpuCubeBatch target, int generation, int light, int overlay, int color) {
+        if (this.recording)
             throw new IllegalStateException("A model replay is already being recorded");
 
         if (!(state instanceof ReplayState replayState) || replayState.txoptimizations$submitCount() < 2)
             return;
 
-        GpuCubeDraw draw = GpuCubes.modelDraw(buffer);
+        this.sync(target, generation);
 
-        if (draw == null)
-            return;
-
-        sync(draw.txoptimizations$batch());
-
-        ModelReplay.recording = true;
-        ModelReplay.broken    = false;
-        ModelReplay.start     = used;
-        ModelReplay.state     = replayState;
-        ModelReplay.model     = model;
-        ModelReplay.pose      = pose;
-        ModelReplay.light     = light;
-        ModelReplay.overlay   = overlay;
-        ModelReplay.color     = color;
+        this.recording = true;
+        this.broken    = false;
+        this.start     = this.used;
+        this.state     = replayState;
+        this.model     = model;
+        this.pose      = pose;
+        this.light     = light;
+        this.overlay   = overlay;
+        this.color     = color;
     }
 
-    public static boolean isRecording() {
-        return recording;
+    public boolean isRecording() {
+        return this.recording;
     }
 
-    public static void record(int[] partShapes, int slot) {
-        if (used == slots.length) {
-            shapes = Arrays.copyOf(shapes, used * 2);
-            slots  = Arrays.copyOf(slots, used * 2);
+    public void record(int[] partShapes, int slot) {
+        if (this.used == this.slots.length) {
+            this.shapes = Arrays.copyOf(this.shapes, this.used * 2);
+            this.slots  = Arrays.copyOf(this.slots, this.used * 2);
         }
 
-        shapes[used] = partShapes;
-        slots[used]  = slot;
-        used ++;
+        this.shapes[this.used] = partShapes;
+        this.slots[this.used]  = slot;
+        this.used ++;
     }
 
-    public static void breakRecording() {
-        broken = true;
+    public void breakRecording() {
+        this.broken = true;
     }
 
-    public static void end() {
-        if (!recording)
+    public void end() {
+        if (!this.recording)
             return;
 
-        ReplayState    recorded     = state;
-        Object         owner        = model;
-        PoseStack.Pose recordedPose = pose;
+        ReplayState    recorded     = this.state;
+        Object         owner        = this.model;
+        PoseStack.Pose recordedPose = this.pose;
 
-        recording = false;
-        state     = null;
-        model     = null;
-        pose      = null;
+        this.recording = false;
+        this.state     = null;
+        this.model     = null;
+        this.pose      = null;
 
-        if (broken) {
-            used = start;
+        if (this.broken) {
+            this.used = this.start;
 
             return;
         }
 
-        if (entryCount == poses.length) {
-            poses   = Arrays.copyOf(poses, entryCount * 2);
-            models  = Arrays.copyOf(models, entryCount * 2);
-            entries = Arrays.copyOf(entries, entryCount * 2 * FIELDS);
+        if (this.entryCount == this.poses.length) {
+            this.poses   = Arrays.copyOf(this.poses, this.entryCount * 2);
+            this.models  = Arrays.copyOf(this.models, this.entryCount * 2);
+            this.entries = Arrays.copyOf(this.entries, this.entryCount * 2 * FIELDS);
         }
 
-        int at = entryCount * FIELDS;
+        int at = this.entryCount * FIELDS;
 
-        poses[entryCount]     = recordedPose;
-        models[entryCount]    = owner;
-        entries[at + LIGHT]   = light;
-        entries[at + OVERLAY] = overlay;
-        entries[at + COLOR]   = color;
-        entries[at + START]   = start;
-        entries[at + COUNT]   = used - start;
-        entries[at + NEXT]    = recorded.txoptimizations$replayStamp() == stamp ? recorded.txoptimizations$replayEntry() : -1;
+        this.poses[this.entryCount]  = recordedPose;
+        this.models[this.entryCount] = owner;
+        this.entries[at + LIGHT]     = this.light;
+        this.entries[at + OVERLAY]   = this.overlay;
+        this.entries[at + COLOR]     = this.color;
+        this.entries[at + START]     = this.start;
+        this.entries[at + COUNT]     = this.used - this.start;
+        this.entries[at + NEXT]      = recorded.txoptimizations$replayStamp(this.lane) == this.stamp ? recorded.txoptimizations$replayEntry(this.lane) : -1;
 
-        recorded.txoptimizations$setReplay(stamp, entryCount);
-        entryCount ++;
+        recorded.txoptimizations$setReplay(this.lane, this.stamp, this.entryCount);
+        this.entryCount ++;
     }
 
-    private static void sync(GpuCubeBatch target) {
-        int current = GpuCubes.generation();
-
-        if (target == batch && target.epoch() == batchEpoch && current == generation)
+    private void sync(GpuCubeBatch target, int current) {
+        if (target == this.batch && target.epoch() == this.batchEpoch && current == this.generation)
             return;
 
-        if (recording)
+        if (this.recording)
             throw new IllegalStateException("The GPU cube batch changed while a model replay was being recorded");
 
-        batch      = target;
-        batchEpoch = target.epoch();
-        generation = current;
-        used       = 0;
-        entryCount = 0;
-        stamp ++;
+        this.batch      = target;
+        this.batchEpoch = target.epoch();
+        this.generation = current;
+        this.used       = 0;
+        this.entryCount = 0;
+        this.stamp ++;
     }
 }

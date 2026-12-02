@@ -9,6 +9,12 @@ import org.joml.Vector3fc;
 public final class NormalCache {
 
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final int         DOWN       = Direction.DOWN.ordinal();
+    private static final int         UP         = Direction.UP.ordinal();
+    private static final int         NORTH      = Direction.NORTH.ordinal();
+    private static final int         SOUTH      = Direction.SOUTH.ordinal();
+    private static final int         WEST       = Direction.WEST.ordinal();
+    private static final int         EAST       = Direction.EAST.ordinal();
     private static final int[]       OPPOSITES  = opposites();
     private static final int         ALL        = (1 << DIRECTIONS.length) - 1;
     private static final int[]       MATRIX     = new int[9];
@@ -45,19 +51,26 @@ public final class NormalCache {
         known     = 0;
     }
 
-    public static void selectAll(PoseStack.Pose pose) {
+    public static int[] selectAll(PoseStack.Pose pose) {
         select(pose);
 
         if (known == ALL)
-            return;
+            return PACKED;
 
+        packAll(pose, PACKED);
+        known = ALL;
+
+        return PACKED;
+    }
+
+    public static int[] packAll(PoseStack.Pose pose, int[] packed) {
         Matrix3f matrix = pose.normal();
 
-        keepAxis(Direction.DOWN, packed(-matrix.m10, -matrix.m11, -matrix.m12, pose.trustedNormals));
-        keepAxis(Direction.NORTH, packed(-matrix.m20, -matrix.m21, -matrix.m22, pose.trustedNormals));
-        keepAxis(Direction.WEST, packed(-matrix.m00, -matrix.m01, -matrix.m02, pose.trustedNormals));
+        keepAxis(packed, DOWN, UP, packed(-matrix.m10, -matrix.m11, -matrix.m12, pose.trustedNormals));
+        keepAxis(packed, NORTH, SOUTH, packed(-matrix.m20, -matrix.m21, -matrix.m22, pose.trustedNormals));
+        keepAxis(packed, WEST, EAST, packed(-matrix.m00, -matrix.m01, -matrix.m02, pose.trustedNormals));
 
-        known = ALL;
+        return packed;
     }
 
     public static int selected(int direction) {
@@ -113,11 +126,9 @@ public final class NormalCache {
         return VertexBytes.packNormal(nx * scalar, ny * scalar, nz * scalar);
     }
 
-    private static void keepAxis(Direction direction, int normal) {
-        int index = direction.ordinal();
-
-        PACKED[index]            = normal;
-        PACKED[OPPOSITES[index]] = VertexBytes.flipNormal(normal);
+    private static void keepAxis(int[] packed, int index, int opposite, int normal) {
+        packed[index]    = normal;
+        packed[opposite] = VertexBytes.flipNormal(normal);
     }
 
     private static boolean matches(Matrix3f matrix) {
