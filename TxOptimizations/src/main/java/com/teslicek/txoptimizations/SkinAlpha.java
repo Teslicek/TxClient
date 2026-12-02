@@ -3,6 +3,7 @@ package com.teslicek.txoptimizations;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.model.geom.ModelPart;
@@ -15,8 +16,7 @@ public final class SkinAlpha {
     private static final String                         CUTOUT  = "ALPHA_CUTOUT";
     private static final String                         SAMPLER = "Sampler0";
     private static final int                            MARGIN  = 1;
-    private static final Map<GpuTextureView, SkinAlpha> SKINS   = new ConcurrentHashMap<>();
-    private static final Map<RenderPipeline, Boolean>   CUTOUTS = new ConcurrentHashMap<>();
+    private static final Map<GpuTextureView, SkinAlpha> SKINS = new ConcurrentHashMap<>();
 
     private final int                          width;
     private final int                          height;
@@ -51,15 +51,31 @@ public final class SkinAlpha {
     }
 
     public static @Nullable SkinAlpha of(PreparedRenderType prepared) {
-        if (!CUTOUTS.computeIfAbsent(prepared.pipeline(), SkinAlpha::discardsTransparent))
+        if (!discards(prepared.pipeline()))
             return null;
 
-        for (PreparedRenderType.Texture texture : prepared.textures()) {
+        List<PreparedRenderType.Texture> textures = prepared.textures();
+
+        for (int index = 0; index < textures.size(); index ++) {
+            PreparedRenderType.Texture texture = textures.get(index);
+
             if (texture.name().equals(SAMPLER))
                 return SKINS.get(texture.textureView());
         }
 
         return null;
+    }
+
+    private static boolean discards(RenderPipeline pipeline) {
+        CutoutPipeline cutout = (CutoutPipeline) pipeline;
+        int            state  = cutout.txoptimizations$cutoutState();
+
+        if (state == CutoutPipeline.UNKNOWN) {
+            state = discardsTransparent(pipeline) ? CutoutPipeline.DISCARDS : CutoutPipeline.KEEPS;
+            cutout.txoptimizations$setCutoutState(state);
+        }
+
+        return state == CutoutPipeline.DISCARDS;
     }
 
     public static int allFaces(ModelPart.Cube cube) {

@@ -3,13 +3,18 @@ package com.teslicek.txoptimizations.mixin;
 import com.teslicek.txoptimizations.AttributeVersion;
 import com.teslicek.txoptimizations.CullingHead;
 import com.teslicek.txoptimizations.CullingHeadTracker;
+import com.teslicek.txoptimizations.NameTagAttributes;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.EntityEquipment;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -20,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityMixin implements CullingHead {
+public abstract class LivingEntityMixin implements CullingHead, NameTagAttributes {
 
     @Shadow
     @Final
@@ -75,5 +80,43 @@ public abstract class LivingEntityMixin implements CullingHead {
         }
 
         return this.txoptimizations$scale;
+    }
+
+    @Unique
+    private @Nullable AttributeInstance txoptimizations$nameTagDistance;
+
+    @Unique
+    private @Nullable AttributeInstance txoptimizations$belowNameDistance;
+
+    @Shadow
+    public abstract @Nullable AttributeInstance getAttribute(Holder<Attribute> attribute);
+
+    @Override
+    public AttributeInstance txoptimizations$nameTagAttribute(Holder<Attribute> attribute) {
+        if (attribute == Attributes.NAME_TAG_DISTANCE) {
+            if (this.txoptimizations$nameTagDistance == null)
+                this.txoptimizations$nameTagDistance = this.txoptimizations$requireAttribute(attribute);
+
+            return this.txoptimizations$nameTagDistance;
+        }
+
+        if (attribute == Attributes.BELOW_NAME_DISTANCE) {
+            if (this.txoptimizations$belowNameDistance == null)
+                this.txoptimizations$belowNameDistance = this.txoptimizations$requireAttribute(attribute);
+
+            return this.txoptimizations$belowNameDistance;
+        }
+
+        throw new IllegalStateException("Name tags read the unexpected attribute " + attribute.getRegisteredName());
+    }
+
+    @Unique
+    private AttributeInstance txoptimizations$requireAttribute(Holder<Attribute> attribute) {
+        AttributeInstance instance = this.getAttribute(attribute);
+
+        if (instance == null)
+            throw new IllegalStateException(((Object) this).getClass().getName() + " has no " + attribute.getRegisteredName() + " attribute");
+
+        return instance;
     }
 }

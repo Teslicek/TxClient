@@ -3,7 +3,9 @@ package com.teslicek.txoptimizations.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.teslicek.txoptimizations.CullingHead;
+import com.teslicek.txoptimizations.LayerPoses;
 import com.teslicek.txoptimizations.ModelCopies;
+import com.teslicek.txoptimizations.NameTagAttributes;
 import java.util.List;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.entity.ArmorStandRenderer;
@@ -15,8 +17,11 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.layers.WingsLayer;
 import net.minecraft.client.renderer.entity.state.ArmorStandRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.item.ItemStack;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
@@ -24,7 +29,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
@@ -65,5 +72,27 @@ public abstract class LivingEntityRendererMixin {
     @Redirect(method = "submit", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;model:Lnet/minecraft/client/model/EntityModel;", opcode = Opcodes.GETFIELD, ordinal = 1), require = 1)
     private EntityModel<?> txoptimizations$poseTwinForLayers(LivingEntityRenderer<?, ?, ?> renderer) {
         return ModelCopies.mainModel(renderer.getModel());
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    @Redirect(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Ljava/lang/Object;)V"), require = 1)
+    private void txoptimizations$poseForLayers(EntityModel model, Object state) {
+        if (LayerPoses.canDefer(model)) {
+            LayerPoses.defer(model, state);
+
+            return;
+        }
+
+        model.setupAnim(state);
+    }
+
+    @Inject(method = "submit", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V"), require = 1)
+    private void txoptimizations$finishLayerPose(CallbackInfo ci) {
+        LayerPoses.finish();
+    }
+
+    @Redirect(method = "extractNameTags(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getAttribute(Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance;"), require = 2)
+    private AttributeInstance txoptimizations$nameTagAttribute(LivingEntity entity, Holder<Attribute> attribute) {
+        return ((NameTagAttributes) entity).txoptimizations$nameTagAttribute(attribute);
     }
 }

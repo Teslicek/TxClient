@@ -1,6 +1,7 @@
 package com.teslicek.txoptimizations.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.teslicek.txoptimizations.AvatarModelLookup;
 import com.teslicek.txoptimizations.AvatarSkins;
 import com.teslicek.txoptimizations.ModelCopies;
@@ -75,5 +76,9 @@ public abstract class EntityRenderDispatcherMixin {
         List<Object> copies    = List.of(EntityRenderers.createEntityRenderers(context), EntityRenderers.<AbstractClientPlayer>createAvatarRenderers(context), EntityRenderers.<ClientMannequin>createAvatarRenderers(context));
 
         ModelCopies.replace(ModelCopies.Source.ENTITIES, originals, copies);
+    }
+
+    @Redirect(method = "submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lnet/minecraft/client/renderer/state/level/CameraRenderState;DDDLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(DDD)V", ordinal = 2), require = 1)
+    private void txoptimizations$skipTranslateBeforePop(PoseStack poseStack, double x, double y, double z) {
     }
 }
