@@ -91,6 +91,11 @@ public abstract class LivingEntityRendererMixin {
         LayerPoses.finish();
     }
 
+    @Redirect(method = "extractRenderState(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;shouldRender(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;)Z"), require = 1)
+    private boolean txoptimizations$clearEmptyHead(ItemStack head, EquipmentSlot slot) {
+        return head.isEmpty() || HumanoidArmorLayer.shouldRender(head, slot);
+    }
+
     @Redirect(method = "extractNameTags(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getAttribute(Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance;"), require = 2)
     private AttributeInstance txoptimizations$nameTagAttribute(LivingEntity entity, Holder<Attribute> attribute) {
         return ((NameTagAttributes) entity).txoptimizations$nameTagAttribute(attribute);

@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -66,6 +67,27 @@ public abstract class EntityEarlyMixin implements SharedFlags {
             this.txoptimizations$customName = (Component) ((Optional<?>) value).orElse(null);
         else if (accessor == DATA_CUSTOM_NAME_VISIBLE)
             this.txoptimizations$customNameVisible = (Boolean) value;
+    }
+
+    @Shadow
+    @Final
+    protected static int FLAG_ONFIRE;
+
+    @Shadow
+    private int remainingFireTicks;
+
+    @Shadow
+    public abstract Level level();
+
+    @Shadow
+    public abstract boolean fireImmune();
+
+    @Overwrite
+    public boolean isOnFire() {
+        if (this.remainingFireTicks <= 0 && !this.getSharedFlag(FLAG_ONFIRE))
+            return false;
+
+        return !this.fireImmune() && (this.remainingFireTicks > 0 || this.level() != null && this.level().isClientSide());
     }
 
     @Overwrite

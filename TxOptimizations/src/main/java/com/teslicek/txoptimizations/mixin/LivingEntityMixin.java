@@ -5,6 +5,9 @@ import com.teslicek.txoptimizations.CullingHead;
 import com.teslicek.txoptimizations.CullingHeadTracker;
 import com.teslicek.txoptimizations.NameTagAttributes;
 import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEquipment;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,7 +28,22 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityMixin implements CullingHead, NameTagAttributes {
+public abstract class LivingEntityMixin extends Entity implements CullingHead, NameTagAttributes {
+
+    private LivingEntityMixin(EntityType<?> type, Level level) {
+        super(type, level);
+    }
+
+    @Shadow
+    public abstract boolean hasEffect(Holder<MobEffect> effect);
+
+    @Overwrite
+    public boolean isCurrentlyGlowing() {
+        if (this.level().isClientSide())
+            return this.getSharedFlag(FLAG_GLOWING);
+
+        return this.hasEffect(MobEffects.GLOWING) || super.isCurrentlyGlowing();
+    }
 
     @Shadow
     @Final

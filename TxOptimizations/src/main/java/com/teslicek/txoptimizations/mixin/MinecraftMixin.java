@@ -40,6 +40,7 @@ import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.ServerReconfigScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -100,6 +101,11 @@ public abstract class MinecraftMixin {
 
     @Shadow
     public abstract MapTextureManager getMapTextureManager();
+
+    @Redirect(method = "shouldEntityAppearGlowing", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isSpectator()Z"), require = 1)
+    private boolean txoptimizations$checkOutlineKeyFirst(LocalPlayer player) {
+        return this.options.keySpectatorOutlines.isDown() && player.isSpectator();
+    }
 
     @Inject(method = "onResourceLoadFinished", at = @At("RETURN"))
     private void txoptimizations$applyResourcePackAtlasFeatures(CallbackInfo ci) {
