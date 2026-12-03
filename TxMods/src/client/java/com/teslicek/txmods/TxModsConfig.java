@@ -49,8 +49,9 @@ public final class TxModsConfig {
 
     private static final List<String> RETIRED_TWEAKS = List.of("FORCE_VULKAN");
 
-    private static Data    data   = new Data();
-    private static boolean loaded = false;
+    private static Data             data   = new Data();
+    private static boolean          loaded = false;
+    private static volatile boolean fullbrightActive;
 
     private TxModsConfig() {
     }
@@ -141,12 +142,20 @@ public final class TxModsConfig {
     }
 
     public static boolean fullbright() {
-        return enabled(Tweak.FULLBRIGHT) && data.fullbright;
+        if (!loaded)
+            throw new IllegalStateException("TxMods config was read before it was loaded");
+
+        return fullbrightActive;
     }
 
     public static void setFullbright(boolean enabled) {
         data.fullbright = enabled;
+        refreshFullbright();
         save();
+    }
+
+    private static void refreshFullbright() {
+        fullbrightActive = enabled(Tweak.FULLBRIGHT) && data.fullbright;
     }
 
     public static boolean antiAfk() {
@@ -310,6 +319,7 @@ public final class TxModsConfig {
 
     public static void setTweak(Tweak tweak, boolean enabled) {
         data.tweaks.put(tweak, enabled);
+        refreshFullbright();
         save();
     }
 
@@ -329,6 +339,7 @@ public final class TxModsConfig {
             complete.put(tweak, data.tweaks.getOrDefault(tweak, true));
 
         data.tweaks = complete;
+        refreshFullbright();
     }
 
     private static void dropRetiredTweaks(JsonObject root) {
