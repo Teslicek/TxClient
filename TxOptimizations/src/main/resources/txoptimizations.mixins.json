@@ -303,6 +303,7 @@
     "UnmodifiableObject2IntMapAccessor",
     "VertexFormatElementCacheMixin",
     "VertexSortingDistanceMixin",
+    "VillagerDataTexturesMixin",
     "VillagerProfessionLayerCacheMixin",
     "PoseRotationMixin",
     "PoseStackLastMixin",

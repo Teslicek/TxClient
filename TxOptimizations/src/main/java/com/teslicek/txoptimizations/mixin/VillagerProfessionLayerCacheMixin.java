@@ -1,11 +1,10 @@
 package com.teslicek.txoptimizations.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.teslicek.txoptimizations.VillagerTextureSlot;
 import com.teslicek.txoptimizations.VillagerTextures;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.VillagerLikeModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -51,12 +50,6 @@ public abstract class VillagerProfessionLayerCacheMixin<S extends LivingEntityRe
     @Final
     private M noHatBabyModel;
 
-    @Unique
-    private final Map<VillagerData, VillagerTextures> txoptimizations$adultTextures = new HashMap<>();
-
-    @Unique
-    private final Map<VillagerData, VillagerTextures> txoptimizations$babyTextures = new HashMap<>();
-
     protected VillagerProfessionLayerCacheMixin(RenderLayerParent<S, M> renderer) {
         super(renderer);
     }
@@ -98,8 +91,8 @@ public abstract class VillagerProfessionLayerCacheMixin<S extends LivingEntityRe
 
     @Unique
     private VillagerTextures txoptimizations$textures(VillagerData data, boolean baby) {
-        Map<VillagerData, VillagerTextures> cache    = baby ? this.txoptimizations$babyTextures : this.txoptimizations$adultTextures;
-        VillagerTextures                    textures = cache.get(data);
+        VillagerTextureSlot slot     = (VillagerTextureSlot) (Object) data;
+        VillagerTextures    textures = slot.txoptimizations$getTextures(this, baby);
 
         if (textures != null)
             return textures;
@@ -114,7 +107,7 @@ public abstract class VillagerProfessionLayerCacheMixin<S extends LivingEntityRe
         Identifier                  level         = professional == null || profession.is(VillagerProfession.NITWIT) ? null : this.getIdentifier("profession_level", LEVEL_LOCATIONS.get(Mth.clamp(data.level(), 1, LEVEL_LOCATIONS.size())));
 
         textures = new VillagerTextures(hatVisible, typeTexture, professional, level);
-        cache.put(data, textures);
+        slot.txoptimizations$setTextures(this, baby, textures);
 
         return textures;
     }
