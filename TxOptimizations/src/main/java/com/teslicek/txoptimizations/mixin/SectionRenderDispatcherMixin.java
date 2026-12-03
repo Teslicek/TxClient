@@ -1,6 +1,7 @@
 package com.teslicek.txoptimizations.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.StagingBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.teslicek.txoptimizations.CompactTerrain;
@@ -25,8 +26,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SectionRenderDispatcherMixin implements SectionMeshReleases {
 
     @ModifyExpressionValue(method = "lambda$new$0", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/vertex/VertexFormat;getVertexSize()I"), require = 1)
-    private int txoptimizations$compactAlignment(int vertexSize) {
-        return CompactTerrain.bufferAlignment(vertexSize);
+    private int txoptimizations$compactAlignment(int vertexSize, @Local(argsOnly = true) ChunkSectionLayer layer) {
+        return CompactTerrain.bufferAlignment(layer, vertexSize);
     }
 
     @Unique

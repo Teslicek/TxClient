@@ -1,5 +1,6 @@
 package com.teslicek.txoptimizations.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.IndexType;
@@ -24,7 +25,7 @@ public abstract class ChunkSectionsToRenderPackedTerrainMixin {
     }
 
     @ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;getCompiledPipeline(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;"), require = 1)
-    private RenderPipeline txoptimizations$compactTerrain(RenderPipeline pipeline) {
-        return PackedTerrain.terrainPipeline(pipeline);
+    private RenderPipeline txoptimizations$compactTerrain(RenderPipeline pipeline, @Local(argsOnly = true) ChunkSectionLayer layer) {
+        return PackedTerrain.terrainPipeline(layer, pipeline);
     }
 }

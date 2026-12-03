@@ -11,8 +11,8 @@ import org.lwjgl.system.MemoryUtil;
 
 public final class CompactTerrain {
 
-    public static final int          VERTEX_SIZE = 20;
-    public static final VertexFormat FORMAT      = VertexFormat.builder(0).addAttribute("PositionData", GpuFormat.RG32_UINT).addAttribute("Color", GpuFormat.RGBA8_UNORM).addAttribute("UVLight", GpuFormat.RG32_UINT).build();
+    private static final VertexFormat OPAQUE      = VertexFormat.builder(0).addAttribute("TerrainData", GpuFormat.RGBA32_UINT).build();
+    private static final VertexFormat TRANSLUCENT = VertexFormat.builder(0).addAttribute("TerrainData", GpuFormat.RGBA32_UINT).addAttribute("Color", GpuFormat.RGBA8_UNORM).build();
 
     private static final int    SOURCE_SIZE    = 28;
     private static final int    COLOR_OFFSET   = 12;
@@ -29,6 +29,21 @@ public final class CompactTerrain {
     private static final int    LIGHT_SHIFT    = 24;
     private static final int    LIGHT_MAX      = 255;
     private static final int    SHORT_BITS     = 16;
+    private static final int    SHORT_MASK     = (1 << SHORT_BITS) - 1;
+    private static final int    BYTE_MASK      = 255;
+    private static final int    RGB_MASK       = (1 << 24) - 1;
+    private static final int    GRAY           = 0x010101;
+    private static final int    ALPHA_SHIFT    = 24;
+    private static final int    KIND_SHIFT     = 30;
+    private static final int    FINE_FLAT      = 1;
+    private static final int    FINE_GRAY      = 2;
+    private static final int    TRANSPARENT    = 3;
+    private static final int    FRACTION_BITS  = 4;
+    private static final int    FRACTION_MASK  = (1 << FRACTION_BITS) - 1;
+    private static final int    TEXTURE_BITS   = 7;
+
+    private static final int TEXTURE_FRACTION = (1 << TEXTURE_BITS) - 1;
+    private static final int FINE_TEXTURE_MAX = (1 << 20) - 1;
 
     private static volatile boolean active;
 
@@ -39,17 +54,21 @@ public final class CompactTerrain {
         return active;
     }
 
-    public static int bufferAlignment(int vanillaVertexSize) {
+    public static VertexFormat format(ChunkSectionLayer layer) {
+        return layer.translucent() ? TRANSLUCENT : OPAQUE;
+    }
+
+    public static int bufferAlignment(ChunkSectionLayer layer, int vanillaVertexSize) {
         active = PackedTerrain.isPackedSource();
 
-        return active ? VERTEX_SIZE : vanillaVertexSize;
+        return active ? format(layer).getVertexSize() : vanillaVertexSize;
     }
 
     public static int vertexSize(ChunkSectionLayer layer) {
-        return active ? VERTEX_SIZE : layer.pipeline(false).getVertexFormatBinding(0).getVertexSize();
+        return (active ? format(layer) : layer.pipeline(false).getVertexFormatBinding(0)).getVertexSize();
     }
 
-    public static void encode(MeshData mesh) {
+    public static void encode(ChunkSectionLayer layer, MeshData mesh) {
         VertexFormat format = mesh.drawState().format();
 
         requireElement(format, "Position", GpuFormat.RGB32_FLOAT, 0);
@@ -66,11 +85,13 @@ public final class CompactTerrain {
         if ((long) vertices * SOURCE_SIZE != buffer.remaining())
             throw new IllegalStateException(vertices + " terrain vertices of " + SOURCE_SIZE + " bytes do not fill " + buffer.remaining() + " bytes");
 
-        encodeVertices(MemoryUtil.memAddress(buffer), vertices);
-        ((ByteBufferResultAccessor) mesh.vertexBufferSlice()).txoptimizations$setSize(vertices * VERTEX_SIZE);
+        int vertexSize = format(layer).getVertexSize();
+
+        encodeVertices(MemoryUtil.memAddress(buffer), vertices, vertexSize, layer.translucent());
+        ((ByteBufferResultAccessor) mesh.vertexBufferSlice()).txoptimizations$setSize(vertices * vertexSize);
     }
 
-    public static void encodeVertices(long base, int vertices) {
+    private static void encodeVertices(long base, int vertices, int vertexSize, boolean translucent) {
         for (int vertex = 0; vertex < vertices; vertex ++) {
             long source = base + (long) vertex * SOURCE_SIZE;
             int  x      = position(MemoryUtil.memGetFloat(source));
@@ -80,32 +101,82 @@ public final class CompactTerrain {
             int  u      = uv(MemoryUtil.memGetFloat(source + UV_OFFSET));
             int  v      = uv(MemoryUtil.memGetFloat(source + UV_OFFSET + 4L));
             int  light  = MemoryUtil.memGetInt(source + LIGHT_OFFSET);
-            long target = base + (long) vertex * VERTEX_SIZE;
+            int  block  = light((short) light);
+            int  sky    = light((short) (light >> SHORT_BITS));
+            long target = base + (long) vertex * vertexSize;
+
+            if (!translucent) {
+                putOpaque(target, x, y, z, color, u, v, block, sky);
+                continue;
+            }
 
             MemoryUtil.memPutInt(target, x | y << POSITION_BITS);
             MemoryUtil.memPutInt(target + 4L, y >>> POSITION_SPLIT | z << POSITION_HIGH);
-            MemoryUtil.memPutInt(target + 8L, color);
-            MemoryUtil.memPutInt(target + 12L, u | light((short) light) << LIGHT_SHIFT);
-            MemoryUtil.memPutInt(target + 16L, v | light((short) (light >> SHORT_BITS)) << LIGHT_SHIFT);
+            MemoryUtil.memPutInt(target + 8L, u | block << LIGHT_SHIFT);
+            MemoryUtil.memPutInt(target + 12L, v | sky << LIGHT_SHIFT);
+            MemoryUtil.memPutInt(target + 16L, color);
         }
     }
 
-    private static int position(float value) {
-        long quantized = Math.round((value + POSITION_BIAS) * POSITION_SCALE);
+    private static void putOpaque(long target, int x, int y, int z, int color, int u, int v, int block, int sky) {
+        int     red      = color & BYTE_MASK;
+        int     rgb      = color & RGB_MASK;
+        int     alpha    = color >>> ALPHA_SHIFT;
+        int     light    = block | sky << 8;
+        int     fraction = x & FRACTION_MASK | (y & FRACTION_MASK) << FRACTION_BITS | (z & FRACTION_MASK) << FRACTION_BITS * 2;
+        boolean fine     = alpha == BYTE_MASK && (fraction | (u | v) & TEXTURE_FRACTION) != 0;
 
-        if (quantized < 0 || quantized > POSITION_MAX)
+        if (fine && rgb == red * GRAY) {
+            int fineU = Math.min(rounded(u, TEXTURE_BITS - FRACTION_BITS), FINE_TEXTURE_MAX);
+            int fineV = Math.min(rounded(v, TEXTURE_BITS - FRACTION_BITS), FINE_TEXTURE_MAX);
+
+            putVertex(target, x >> FRACTION_BITS, y >> FRACTION_BITS, z >> FRACTION_BITS, light, red | fraction << 8 | (fineU & FRACTION_MASK) << 20 | (fineV & FRACTION_MASK) << ALPHA_SHIFT | FINE_GRAY << KIND_SHIFT, fineU >> FRACTION_BITS, fineV >> FRACTION_BITS);
+            return;
+        }
+
+        if (fine && ((block | sky) & FRACTION_MASK) == 0) {
+            putVertex(target, x >> FRACTION_BITS, y >> FRACTION_BITS, z >> FRACTION_BITS, fraction | block << 8, rgb | sky >> FRACTION_BITS << ALPHA_SHIFT | FINE_FLAT << KIND_SHIFT, texture(u), texture(v));
+            return;
+        }
+
+        putVertex(target, gridded(x), gridded(y), gridded(z), light, alpha == BYTE_MASK ? rgb : rgb | alpha >>> 2 << ALPHA_SHIFT | TRANSPARENT << KIND_SHIFT, texture(u), texture(v));
+    }
+
+    private static void putVertex(long target, int x, int y, int z, int extra, int color, int u, int v) {
+        MemoryUtil.memPutInt(target, x | y << SHORT_BITS);
+        MemoryUtil.memPutInt(target + 4L, z | extra << SHORT_BITS);
+        MemoryUtil.memPutInt(target + 8L, color);
+        MemoryUtil.memPutInt(target + 12L, u | v << SHORT_BITS);
+    }
+
+    private static int gridded(int position) {
+        return Math.min(rounded(position, FRACTION_BITS), SHORT_MASK);
+    }
+
+    private static int texture(int value) {
+        return Math.min(rounded(value, TEXTURE_BITS), SHORT_MASK);
+    }
+
+    private static int rounded(int value, int bits) {
+        return value + (1 << bits - 1) >> bits;
+    }
+
+    private static int position(float value) {
+        double steps = (value + POSITION_BIAS) * POSITION_SCALE + 0.5;
+
+        if (steps < 0.0 || steps >= POSITION_MAX + 1.0)
             throw new IllegalStateException("Terrain vertex coordinate " + value + " is outside the compact range of -8 to 24 blocks around its section");
 
-        return (int) quantized;
+        return (int) steps;
     }
 
     private static int uv(float value) {
-        long quantized = Math.round(value * UV_SCALE);
+        double steps = value * UV_SCALE + 0.5;
 
-        if (quantized < 0 || quantized > UV_MAX)
+        if (steps < 0.0 || steps >= UV_MAX + 1.0)
             throw new IllegalStateException("Terrain texture coordinate " + value + " is outside the atlas");
 
-        return (int) quantized;
+        return (int) steps;
     }
 
     private static int light(short value) {

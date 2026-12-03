@@ -73,7 +73,7 @@ public abstract class CompiledSectionMeshEarlyMixin implements SectionAllocation
                 FacingCulling.groupQuads(entry.getValue(), record, DrawRecords.facing(record, layer.ordinal()));
 
             if (CompactTerrain.active())
-                CompactTerrain.encode(entry.getValue());
+                CompactTerrain.encode(layer, entry.getValue());
         }
 
         this.txoptimizations$drawRecord = record;
