@@ -271,6 +271,9 @@ public abstract class MinecraftMixin {
 
     @Redirect(method = "renderFrame", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;acquireNextTexture()V"))
     private void txoptimizations$publishAcquireFailure(GpuSurface surface) throws SurfaceException {
+        if (surface.isAcquired())
+            return;
+
         try {
             surface.acquireNextTexture();
         } catch (SurfaceException exception) {
@@ -337,7 +340,8 @@ public abstract class MinecraftMixin {
 
     @WrapOperation(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V"), require = 1)
     private void txoptimizations$renderInRenderJob(GameRenderer renderer, Operation<Void> original) {
-        boolean                       acquire = this.txoptimizations$acquireDeferred && !this.txoptimizations$holdFrame;
+        boolean                       hold    = this.txoptimizations$holdFrame;
+        boolean                       acquire = this.txoptimizations$acquireDeferred && !hold;
         int                           width   = this.window.getWidth();
         int                           height  = this.window.getHeight();
         boolean                       vsync   = this.options.enableVsync().get();
@@ -348,7 +352,7 @@ public abstract class MinecraftMixin {
         this.txoptimizations$acquireDeferred = false;
         this.txoptimizations$timerRequested  = false;
 
-        RenderWorker.start(() -> txoptimizations$handOff(), () -> this.txoptimizations$renderJob(renderer, original, acquire, width, height, vsync, uploads, hud, timer));
+        RenderWorker.start(() -> txoptimizations$handOff(), () -> this.txoptimizations$renderJob(renderer, original, hold, acquire, width, height, vsync, uploads, hud, timer));
     }
 
     @Unique
@@ -359,7 +363,7 @@ public abstract class MinecraftMixin {
     }
 
     @Unique
-    private void txoptimizations$renderJob(GameRenderer renderer, Operation<Void> original, boolean acquire, int width, int height, boolean vsync, List<AnimationUploads.Upload> uploads, List<HudFrameOps.Op> hud, boolean timer) {
+    private void txoptimizations$renderJob(GameRenderer renderer, Operation<Void> original, boolean hold, boolean acquire, int width, int height, boolean vsync, List<AnimationUploads.Upload> uploads, List<HudFrameOps.Op> hud, boolean timer) {
         FramePath.beginFrame(PresentThread.canDeferAcquire(this.windowSurface));
 
         boolean timed = timer && this.timerQuery.getStatus() == TimerQuery.Status.NOT_RECORDING;
@@ -375,10 +379,10 @@ public abstract class MinecraftMixin {
 
         original.call(renderer);
 
-        if (acquire)
+        if (acquire && !this.windowSurface.isAcquired())
             this.txoptimizations$configureAndAcquire(width, height, vsync);
 
-        if (this.windowSurface.isAcquired()) {
+        if (!hold && this.windowSurface.isAcquired()) {
             GpuTextureView colorTexture = this.gameRenderer.mainRenderTarget().getColorTextureView();
 
             if (colorTexture == null)
@@ -398,6 +402,10 @@ public abstract class MinecraftMixin {
         }
 
         FramePath.frameSubmitted();
+
+        if (acquire && !FramePath.frameUsesWorker() && !this.windowSurfaceNeedsReconfiguring && !this.windowSurface.isSuboptimal())
+            this.txoptimizations$acquire();
+
         GpuTimerRelay.publish(this.timerQuery);
         RenderSystem.getDynamicUniforms().reset();
         this.levelRenderer.endFrame();
@@ -420,6 +428,11 @@ public abstract class MinecraftMixin {
             }
         }
 
+        this.txoptimizations$acquire();
+    }
+
+    @Unique
+    private void txoptimizations$acquire() {
         if (this.surfaceIsInvalid)
             return;
 

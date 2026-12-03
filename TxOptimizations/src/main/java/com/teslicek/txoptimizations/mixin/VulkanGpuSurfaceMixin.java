@@ -9,6 +9,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
+import com.mojang.renderpearl.backend.vulkan.VulkanQueue;
 import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
 import com.teslicek.txoptimizations.PresentThread;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
@@ -353,6 +354,18 @@ public abstract class VulkanGpuSurfaceMixin {
     @Inject(method = {"close", "configure", "acquireNextTexture"}, at = @At("HEAD"))
     private void txoptimizations$drainPresentThread(CallbackInfo ci) {
         PresentThread.drain();
+    }
+
+    @Inject(method = {"close", "configure"}, at = @At("HEAD"))
+    private void txoptimizations$discardAcquired(CallbackInfo ci) {
+        if (this.currentImageIndex == -1)
+            return;
+
+        try (VulkanQueue.Submission submission = this.device.graphicsQueue().beginSubmit()) {
+            submission.waitSemaphore(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, ALL_COMMANDS);
+        }
+
+        this.currentImageIndex = -1;
     }
 
     @Inject(method = "isSuboptimal", at = @At("HEAD"))
