@@ -11,4 +11,8 @@ public interface ItemDisplayCullCache {
     void txoptimizations$remember(Display.RenderState renderState, Display.ItemDisplay.ItemRenderState itemState, Object models, float radius);
 
     void txoptimizations$forget();
+
+    boolean txoptimizations$isOnScreen();
+
+    void txoptimizations$setOnScreen(boolean onScreen);
 }

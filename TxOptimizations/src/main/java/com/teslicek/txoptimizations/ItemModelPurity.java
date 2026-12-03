@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.item.EmptyModel;
 import net.minecraft.client.renderer.item.MissingItemModel;
 import net.minecraft.client.renderer.item.RangeSelectItemModel;
 import net.minecraft.client.renderer.item.SelectItemModel;
+import net.minecraft.client.renderer.item.SpecialModelWrapper;
 import net.minecraft.client.renderer.item.properties.conditional.Broken;
 import net.minecraft.client.renderer.item.properties.conditional.BundleHasSelectedItem;
 import net.minecraft.client.renderer.item.properties.conditional.ComponentMatches;
@@ -31,10 +32,14 @@ import net.minecraft.client.renderer.item.properties.select.ContextEntityType;
 import net.minecraft.client.renderer.item.properties.select.DisplayContext;
 import net.minecraft.client.renderer.item.properties.select.ItemBlockState;
 import net.minecraft.client.renderer.item.properties.select.TrimMaterialProperty;
+import net.minecraft.client.renderer.special.BannerSpecialRenderer;
+import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
+import net.minecraft.client.renderer.special.ShieldSpecialRenderer;
+import net.minecraft.client.renderer.special.SpecialModelRenderer;
 
 public final class ItemModelPurity {
 
-    private static final Set<Class<?>> PURE_MODELS     = Set.of(CompositeModel.class, ConditionalItemModel.class, CuboidItemModelWrapper.class, EmptyModel.class, MissingItemModel.class, RangeSelectItemModel.class, SelectItemModel.class);
+    private static final Set<Class<?>> PURE_MODELS     = Set.of(CompositeModel.class, ConditionalItemModel.class, CuboidItemModelWrapper.class, EmptyModel.class, MissingItemModel.class, RangeSelectItemModel.class, SelectItemModel.class, SpecialModelWrapper.class);
     private static final Set<Class<?>> PURE_PROPERTIES = Set.of(
         Broken.class,
         BundleHasSelectedItem.class,
@@ -101,8 +106,8 @@ public final class ItemModelPurity {
         }
     }
 
-    public static void markImpure() {
-        if (tracking)
+    public static void checkSpecial(SpecialModelRenderer<?> renderer) {
+        if (tracking && !(renderer instanceof NoDataSpecialModelRenderer || renderer instanceof BannerSpecialRenderer || renderer instanceof ShieldSpecialRenderer))
             impure = true;
     }
 }

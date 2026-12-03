@@ -7,4 +7,8 @@ public interface ItemCullingBounds {
 
     @Nullable
     AABB txoptimizations$cullingBounds();
+
+    boolean txoptimizations$isOnScreen();
+
+    void txoptimizations$setOnScreen(boolean onScreen);
 }

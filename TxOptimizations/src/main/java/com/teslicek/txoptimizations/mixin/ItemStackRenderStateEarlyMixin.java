@@ -67,6 +67,19 @@ public abstract class ItemStackRenderStateEarlyMixin implements ItemCullingBound
         this.txoptimizations$culling    = null;
     }
 
+    @Unique
+    private boolean txoptimizations$onScreen;
+
+    @Override
+    public boolean txoptimizations$isOnScreen() {
+        return this.txoptimizations$onScreen;
+    }
+
+    @Override
+    public void txoptimizations$setOnScreen(boolean onScreen) {
+        this.txoptimizations$onScreen = onScreen;
+    }
+
     @Override
     public AABB txoptimizations$cullingBounds() {
         AABB model = this.cachedModelBoundingBox;

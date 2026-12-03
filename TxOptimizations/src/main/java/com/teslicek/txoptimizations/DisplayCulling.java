@@ -58,10 +58,12 @@ public final class DisplayCulling {
     }
 
     public static boolean isHidden(ItemStackRenderState item, Matrix4fc pose) {
-        if (!active)
+        ItemCullingBounds bounds = (ItemCullingBounds) item;
+
+        if (!active || bounds.txoptimizations$isOnScreen())
             return false;
 
-        AABB box = ((ItemCullingBounds) item).txoptimizations$cullingBounds();
+        AABB box = bounds.txoptimizations$cullingBounds();
 
         if (box == null)
             return false;

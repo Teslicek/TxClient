@@ -106,6 +106,8 @@ public final class DisplayPreCull {
         Display.RenderState  renderState = display.renderState();
         Object               models      = Minecraft.getInstance().getModelManager().bakedItemStackModels;
 
+        ((ItemCullingBounds) state.item).txoptimizations$setOnScreen(cache.txoptimizations$isOnScreen());
+
         if (state.interpolationProgress != 1.0F || renderState == null || display.itemRenderState() == null) {
             cache.txoptimizations$forget();
             return;
@@ -133,27 +135,35 @@ public final class DisplayPreCull {
     }
 
     public static boolean isHidden(Display.ItemDisplay display, float partialTicks) {
+        int place = place(display, partialTicks);
+
+        ((ItemDisplayCullCache) display).txoptimizations$setOnScreen(place == FrustumIntersection.INSIDE);
+
+        return place == FrustumIntersection.OUTSIDE;
+    }
+
+    private static int place(Display.ItemDisplay display, float partialTicks) {
         if (FRAMES[RenderStateBuffers.parity()] != ClientClock.frame())
-            return false;
+            return FrustumIntersection.INTERSECT;
 
         ItemDisplayCullCache cache       = (ItemDisplayCullCache) display;
         Display.RenderState  renderState = display.renderState();
 
         if (renderState == null || display.hasCustomName() || display.getVehicle() != null || renderState.shadowRadius().get(1.0F) != 0.0F)
-            return false;
+            return FrustumIntersection.INTERSECT;
 
         if (!cache.txoptimizations$matches(renderState, display.itemRenderState(), Minecraft.getInstance().getModelManager().bakedItemStackModels) || display.calculateInterpolationProgress(partialTicks) != 1.0F)
-            return false;
+            return FrustumIntersection.INTERSECT;
 
         if (cache.txoptimizations$radius() == NOT_CULLABLE)
-            return false;
+            return FrustumIntersection.INTERSECT;
 
         float  radius = Math.max(cache.txoptimizations$radius(), Math.abs(display.getEyeHeight()) + HITBOX_REACH) + RADIUS_SLACK;
         double x      = Mth.lerp(partialTicks, display.xOld, display.getX()) - cameraX;
         double y      = Mth.lerp(partialTicks, display.yOld, display.getY()) - cameraY;
         double z      = Mth.lerp(partialTicks, display.zOld, display.getZ()) - cameraZ;
 
-        return !FRUSTUM.testSphere((float) x, (float) y, (float) z, radius);
+        return FRUSTUM.intersectSphere((float) x, (float) y, (float) z, radius);
     }
 
     private static ItemModel plainModel(Display.ItemDisplay display) {

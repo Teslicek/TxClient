@@ -23,6 +23,19 @@ public abstract class DisplayItemDisplayMixin implements ItemDisplayCullCache, I
     @Unique
     private float txoptimizations$cullRadius;
 
+    @Unique
+    private boolean txoptimizations$onScreen;
+
+    @Override
+    public boolean txoptimizations$isOnScreen() {
+        return this.txoptimizations$onScreen;
+    }
+
+    @Override
+    public void txoptimizations$setOnScreen(boolean onScreen) {
+        this.txoptimizations$onScreen = onScreen;
+    }
+
     @Override
     public boolean txoptimizations$matches(Display.RenderState renderState, Display.ItemDisplay.ItemRenderState itemState, Object models) {
         return this.txoptimizations$cullModels == models && this.txoptimizations$cullRenderState == renderState && this.txoptimizations$cullItemState == itemState;
