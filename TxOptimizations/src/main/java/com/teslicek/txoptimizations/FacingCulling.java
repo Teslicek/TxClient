@@ -14,28 +14,37 @@ import org.lwjgl.system.MemoryUtil;
 
 public final class FacingCulling {
 
-    public static final int GROUPS   = 7;
+    public static final int GROUPS   = 11;
     public static final int RANGES   = GROUPS * 2;
-    public static final int OCCUPIED = GROUPS + 3;
+    public static final int OCCUPIED = RANGES - 1;
 
-    private static final int    UNASSIGNED         = 3;
-    private static final int    OPPOSITE           = GROUPS - 1;
-    private static final int    PLANES             = GROUPS;
-    private static final int    X                  = 0;
-    private static final int    Y                  = 1;
-    private static final int    Z                  = 2;
-    private static final int    SEGMENT_FIELD_BITS = 3;
-    private static final int    SEGMENT_FIELD      = (1 << SEGMENT_FIELD_BITS) - 1;
-    private static final int    VERTICES_PER_QUAD  = PrimitiveTopology.QUADS.primitiveLength;
-    private static final int    INDICES_PER_QUAD   = PrimitiveTopology.QUADS.indexCount(VERTICES_PER_QUAD);
-    private static final int    QUAD_BITS          = 28;
-    private static final int    QUAD_MASK          = (1 << QUAD_BITS) - 1;
-    private static final int    GROUP_SHIFT        = QUAD_BITS + Integer.SIZE;
-    private static final float  PLANE_STEPS        = 1024.0F;
-    private static final double MARGIN             = 3.0;
-    private static final double OFF_AXIS           = 0.5 / 127.0;
+    private static final int    NORTH             = 0;
+    private static final int    NORTH_WEST        = 1;
+    private static final int    WEST              = 2;
+    private static final int    SOUTH_WEST        = 3;
+    private static final int    UP                = 4;
+    private static final int    SOUTH             = 5;
+    private static final int    SOUTH_EAST        = 6;
+    private static final int    EAST              = 7;
+    private static final int    NORTH_EAST        = 8;
+    private static final int    DOWN              = 9;
+    private static final int    UNASSIGNED        = 10;
+    private static final int    DIAGONALS         = 1 << NORTH_WEST | 1 << SOUTH_WEST | 1 << SOUTH_EAST | 1 << NORTH_EAST;
+    private static final int    ALL_GROUPS        = (1 << GROUPS) - 1;
+    private static final int    PLANES            = GROUPS;
+    private static final int    VERTICES_PER_QUAD = PrimitiveTopology.QUADS.primitiveLength;
+    private static final int    INDICES_PER_QUAD  = PrimitiveTopology.QUADS.indexCount(VERTICES_PER_QUAD);
+    private static final int    QUAD_BITS         = 27;
+    private static final int    QUAD_MASK         = (1 << QUAD_BITS) - 1;
+    private static final int    GROUP_SHIFT       = QUAD_BITS + Integer.SIZE;
+    private static final float  PLANE_STEPS       = 1024.0F;
+    private static final double MARGIN            = 3.0;
+    private static final double DIAGONAL_MARGIN   = MARGIN * Math.sqrt(2.0);
+    private static final double OFF_AXIS          = 0.5 / 127.0;
 
-    private static final int[] SEGMENTS = segments();
+    private static final int[] NORMAL_X = {0, -1, -1, -1, 0, 0, 1, 1, 1, 0};
+    private static final int[] NORMAL_Y = {0, 0, 0, 0, 1, 0, 0, 0, 0, -1};
+    private static final int[] NORMAL_Z = {-1, -1, 0, 1, 0, 1, 1, 0, -1, 0};
 
     private static double cameraX;
     private static double cameraY;
@@ -46,6 +55,10 @@ public final class FacingCulling {
     private static double eyeNorth;
     private static double eyeDown;
     private static double eyeWest;
+    private static double eyeSouthEast;
+    private static double eyeSouthWest;
+    private static double eyeNorthEast;
+    private static double eyeNorthWest;
 
     private FacingCulling() {
     }
@@ -97,26 +110,36 @@ public final class FacingCulling {
         eyeNorth = MARGIN - eyeZ;
         eyeDown  = MARGIN - eyeY;
         eyeWest  = MARGIN - eyeX;
+
+        eyeSouthEast = DIAGONAL_MARGIN + eyeX + eyeZ;
+        eyeSouthWest = DIAGONAL_MARGIN - eyeX + eyeZ;
+        eyeNorthEast = DIAGONAL_MARGIN + eyeX - eyeZ;
+        eyeNorthWest = DIAGONAL_MARGIN - eyeX - eyeZ;
     }
 
     public static int visibleGroups(int[] ranges, int offset) {
-        int culled = behind(ranges, offset, OPPOSITE - X, eyeWest) | behind(ranges, offset, OPPOSITE - Y, eyeDown) | behind(ranges, offset, OPPOSITE - Z, eyeNorth) | behind(ranges, offset, X, eyeEast) | behind(ranges, offset, Y, eyeUp) | behind(ranges, offset, Z, eyeSouth);
+        int occupied = ranges[offset + OCCUPIED];
+        int culled   = behind(ranges, offset, WEST, eyeWest) | behind(ranges, offset, DOWN, eyeDown) | behind(ranges, offset, NORTH, eyeNorth) | behind(ranges, offset, EAST, eyeEast) | behind(ranges, offset, UP, eyeUp) | behind(ranges, offset, SOUTH, eyeSouth);
 
-        return ranges[offset + OCCUPIED] & ~culled;
+        if ((occupied & DIAGONALS) != 0)
+            culled |= behind(ranges, offset, SOUTH_EAST, eyeSouthEast) | behind(ranges, offset, SOUTH_WEST, eyeSouthWest) | behind(ranges, offset, NORTH_EAST, eyeNorthEast) | behind(ranges, offset, NORTH_WEST, eyeNorthWest);
+
+        return occupied & ~culled;
     }
 
     public static void addDraws(SectionDrawList draws, int drawGroup, int[] ranges, int offset, int visibleGroups, int baseVertex, int sectionInfo) {
-        int segments = SEGMENTS[ranges[offset + OCCUPIED] & ~visibleGroups];
-        int count    = segments & SEGMENT_FIELD;
+        int kept = ALL_GROUPS & ~(ranges[offset + OCCUPIED] & ~visibleGroups);
 
-        for (int segment = 0; segment < count; segment ++) {
-            int shift = SEGMENT_FIELD_BITS * (1 + 2 * segment);
-            int first = segments >>> shift & SEGMENT_FIELD;
+        while (kept != 0) {
+            int first = Integer.numberOfTrailingZeros(kept);
+            int after = first + Integer.numberOfTrailingZeros(~(kept >>> first));
             int start = first == 0 ? 0 : ranges[offset + first - 1];
-            int end   = ranges[offset + (segments >>> shift + SEGMENT_FIELD_BITS & SEGMENT_FIELD)];
+            int end   = ranges[offset + after - 1];
 
             if (end != start)
                 draws.add(drawGroup, (end - start) * INDICES_PER_QUAD, start * INDICES_PER_QUAD, baseVertex, sectionInfo);
+
+            kept &= -1 << after;
         }
     }
 
@@ -177,46 +200,16 @@ public final class FacingCulling {
         return Float.intBitsToFloat(ranges[offset + PLANES + group]) >= signedEye ? 1 << group : 0;
     }
 
-    private static int[] segments() {
-        int[] segments = new int[1 << GROUPS];
-
-        for (int culled = 0; culled < segments.length; culled ++) {
-            int packed = 0;
-            int count  = 0;
-            int first  = -1;
-
-            for (int group = 0; group <= GROUPS; group ++) {
-                if (group < GROUPS && (culled & 1 << group) == 0) {
-                    if (first == -1)
-                        first = group;
-
-                    continue;
-                }
-
-                if (first == -1)
-                    continue;
-
-                packed |= (first | group - 1 << SEGMENT_FIELD_BITS) << SEGMENT_FIELD_BITS * (1 + 2 * count);
-                count ++;
-                first = -1;
-            }
-
-            segments[culled] = packed | count;
-        }
-
-        return segments;
-    }
-
     private static int classify(long first, int vertexSize) {
         long   second = first + vertexSize;
         long   third  = second + vertexSize;
         long   fourth = third + vertexSize;
-        double ax     = coordinate(third, X) - coordinate(first, X);
-        double ay     = coordinate(third, Y) - coordinate(first, Y);
-        double az     = coordinate(third, Z) - coordinate(first, Z);
-        double bx     = coordinate(fourth, X) - coordinate(second, X);
-        double by     = coordinate(fourth, Y) - coordinate(second, Y);
-        double bz     = coordinate(fourth, Z) - coordinate(second, Z);
+        double ax     = coordinate(third, 0) - coordinate(first, 0);
+        double ay     = coordinate(third, 1) - coordinate(first, 1);
+        double az     = coordinate(third, 2) - coordinate(first, 2);
+        double bx     = coordinate(fourth, 0) - coordinate(second, 0);
+        double by     = coordinate(fourth, 1) - coordinate(second, 1);
+        double bz     = coordinate(fourth, 2) - coordinate(second, 2);
         double nx     = ay * bz - az * by;
         double ny     = az * bx - ax * bz;
         double nz     = ax * by - ay * bx;
@@ -228,32 +221,30 @@ public final class FacingCulling {
         double limit = OFF_AXIS * length;
 
         if (Math.abs(ny) < limit && Math.abs(nz) < limit)
-            return nx > 0.0 ? X : OPPOSITE - X;
+            return nx > 0.0 ? EAST : WEST;
 
         if (Math.abs(nx) < limit && Math.abs(nz) < limit)
-            return ny > 0.0 ? Y : OPPOSITE - Y;
+            return ny > 0.0 ? UP : DOWN;
 
         if (Math.abs(nx) < limit && Math.abs(ny) < limit)
-            return nz > 0.0 ? Z : OPPOSITE - Z;
+            return nz > 0.0 ? SOUTH : NORTH;
+
+        if (Math.abs(ny) < limit && Math.abs(Math.abs(nx) - Math.abs(nz)) < limit)
+            return nx > 0.0 ? nz > 0.0 ? SOUTH_EAST : NORTH_EAST : nz > 0.0 ? SOUTH_WEST : NORTH_WEST;
 
         return UNASSIGNED;
     }
 
     private static float signedPlane(long first, int vertexSize, int group) {
-        int   axis  = axis(group);
         float plane = Float.POSITIVE_INFINITY;
 
         for (int vertex = 0; vertex < VERTICES_PER_QUAD; vertex ++) {
-            float value = coordinate(first + (long) vertex * vertexSize, axis);
+            long position = first + (long) vertex * vertexSize;
 
-            plane = Math.min(plane, group < UNASSIGNED ? value : -value);
+            plane = Math.min(plane, coordinate(position, 0) * NORMAL_X[group] + coordinate(position, 1) * NORMAL_Y[group] + coordinate(position, 2) * NORMAL_Z[group]);
         }
 
         return plane;
-    }
-
-    private static int axis(int group) {
-        return group < UNASSIGNED ? group : OPPOSITE - group;
     }
 
     private static float coordinate(long vertex, int axis) {
