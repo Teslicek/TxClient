@@ -14,6 +14,7 @@ import com.teslicek.txoptimizations.SectionDrawRecord;
 import com.teslicek.txoptimizations.SectionDrawUniforms;
 import com.teslicek.txoptimizations.SectionLayers;
 import com.teslicek.txoptimizations.SectionSubset;
+import com.teslicek.txoptimizations.TerrainOcclusion;
 import com.teslicek.txoptimizations.VisibleSectionBinding;
 import com.teslicek.txoptimizations.VisibleSectionBuffers;
 import com.teslicek.txoptimizations.gpu.ProfileCounters;
@@ -122,6 +123,9 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
     private int txoptimizations$builtRefills;
 
     @Unique
+    private long txoptimizations$builtOcclusion;
+
+    @Unique
     private double txoptimizations$builtX;
 
     @Unique
@@ -222,8 +226,9 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
         int     generation   = DrawRecords.generation();
         int     changes      = DrawRecords.recordChanges();
         int     refills      = VisibleSectionBuffers.stamp();
+        long    occlusion    = TerrainOcclusion.beginFrame(this.levelRenderState.cameraRenderState, this.levelRenderState.renderWireframeTerrain);
 
-        if (this.txoptimizations$reusesBuiltDraws(draws, camera, fadeDuration, respectTranslucentOrder, perGroup, generation, changes, refills)) {
+        if (occlusion == this.txoptimizations$builtOcclusion && this.txoptimizations$reusesBuiltDraws(draws, camera, fadeDuration, respectTranslucentOrder, perGroup, generation, changes, refills)) {
             ProfileCounters.countTerrainDraws(draws);
             PackedTerrain.setSectionsFading(false);
 
@@ -247,6 +252,7 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
         SectionRenderDispatcher.RenderSection[] builtSections = this.txoptimizations$builtSections(size);
         int[][]                                 builtRecords  = this.txoptimizations$builtRecords;
         int[]                                   builtVersions = this.txoptimizations$builtVersions;
+        int                                     drawable      = 0;
 
         for (int chunkStart = 0; chunkStart < size; chunkStart += CHUNK) {
             int chunkSize = Math.min(CHUNK, size - chunkStart);
@@ -276,12 +282,20 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
 
                 SectionRenderDispatcher.RenderSection section = chunkSections[index];
                 long                                  node    = section.getSectionNode();
+                int                                   originX = SectionPos.sectionToBlockCoord(SectionPos.x(node));
+                int                                   originY = SectionPos.sectionToBlockCoord(SectionPos.y(node));
+                int                                   originZ = SectionPos.sectionToBlockCoord(SectionPos.z(node));
+
+                drawable ++;
+
+                if (TerrainOcclusion.isHidden(record, originX, originY, originZ))
+                    continue;
 
                 chunkRecords[drawn] = record;
                 chunkFlags[drawn]   = flags;
-                chunkX[drawn]       = SectionPos.sectionToBlockCoord(SectionPos.x(node));
-                chunkY[drawn]       = SectionPos.sectionToBlockCoord(SectionPos.y(node));
-                chunkZ[drawn]       = SectionPos.sectionToBlockCoord(SectionPos.z(node));
+                chunkX[drawn]       = originX;
+                chunkY[drawn]       = originY;
+                chunkZ[drawn]       = originZ;
                 chunkFades[drawn]   = section.getVisibility(now, fadeDuration);
                 drawn ++;
             }
@@ -295,7 +309,9 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
         draws.finish();
         ProfileCounters.countTerrainDraws(draws);
         PackedTerrain.setSectionsFading(draws.fading());
+        TerrainOcclusion.built(builtSections, builtRecords, size, drawable);
 
+        this.txoptimizations$builtOcclusion        = occlusion;
         this.txoptimizations$builtSize             = size;
         this.txoptimizations$builtGeneration       = generation;
         this.txoptimizations$builtRecordChanges    = changes;
@@ -362,6 +378,7 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
 
     @Unique
     private void txoptimizations$forgetBuiltDraws() {
+        TerrainOcclusion.forget();
         this.txoptimizations$builtSize = -1;
         Arrays.fill(this.txoptimizations$builtSections, null);
         Arrays.fill(this.txoptimizations$builtRecords, null);

@@ -156,6 +156,7 @@ public final class AtlasAnimation implements AutoCloseable {
         }
 
         this.free.add(pending);
+        TerrainOcclusion.texturesChanged();
     }
 
     void taken() {

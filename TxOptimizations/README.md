@@ -1010,6 +1010,19 @@ Within each direction group the quads are also ordered by their plane, the one f
 
 The diagonal groups are the plants. Grass, ferns, flowers, saplings and crops are two crossed planes, each with a face on both sides, so half of their faces always point away from the camera. In the singleplayer world 19% of all solid and cutout quads were such crosses, the same number for each of the four directions, and only 630 of 2.5 million quads pointed anywhere else. With the diagonal groups the far view draws 25% fewer cutout triangles (1.00 instead of 1.33 million), and the new order of the groups needs 21% fewer solid draws (4,940 instead of 6,225).
 
+### Hidden terrain
+
+Minecraft only skips chunk sections it can prove unreachable through their air connections, so everything behind a hill was still drawn. In scenes with at least 1,500 drawable sections, the render worker now draws a 480x270 picture of the farthest depth in every 4x4 pixels, right after the opaque terrain and before entities and water, and copies it back. A helper thread tests the bounds of every visible section mesh against that picture and marks the hidden ones, and the next frames leave them out. The bounds are collected while the vertices are encoded (2 ns per quad), in steps of 1/8 block over all layers.
+
+What is hidden from one point stays hidden whatever direction the camera looks, so a picture stays usable while the camera turns. The other rules keep it safe while the camera moves or the world changes:
+
+- A section only counts as hidden when the picture is closer in every cell it covers and in one more cell on each side.
+- Cells with anything closer than 32 blocks never hide anything. That limits how far the edges of the remaining terrain can shift on screen, and a result is dropped once the eye, including view bobbing, has moved far enough to shift them by one cell.
+- When a section gets a new mesh, only the hidden sections at least as far away as that section are drawn again until the next picture.
+- No picture is taken while the view, the section meshes and the animated textures are unchanged. Wireframe terrain turns the test off.
+
+In the singleplayer view at 0 128 0, terrain went from 2.95 to 2.57 million triangles, the GPU from 0.406 to 0.359 ms and the frame from 0.395 to 0.355 ms. In live A/B tests the frame was 52 us (14.8%) shorter in two other far views, 84 us shorter while walking and turning, and 128 us shorter looking down on the monster scene. The CPU-limited monster views were unchanged, and lobbies are below the section limit. A test build that flew through the world and painted wrongly hidden terrain pink counted no such pixel with a still camera, and at most 10 of 2 million for single frames in fast flight.
+
 ### Terrain vertex attributes
 
 A GPU timing of every pipeline showed that terrain takes 87 to 93% of the main pass, and that the terrain draws stay nearly as slow when no triangle is rasterized at all, so the cost is in fetching and processing vertices, not in pixels. Vanilla stores each terrain vertex in 28 bytes: three floats for the position, the color, two floats for the texture coordinate and two 16-bit light values, plus the section position and fade value as per-section instance data. In the singleplayer view at 0 128 0, solid terrain alone draws 2.04 million triangles from about 4.1 million vertices, 114 MB of vertex data a frame.

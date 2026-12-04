@@ -60,6 +60,9 @@ public abstract class CompiledSectionMeshEarlyMixin implements SectionAllocation
 
         int[] record = DrawRecords.create(rendered, SectionLayers.TRANSLUCENT);
 
+        if (CompactTerrain.active())
+            DrawRecords.beginBounds(record);
+
         for (Map.Entry<ChunkSectionLayer, MeshData> entry : results.renderedLayers.entrySet()) {
             ChunkSectionLayer       layer = entry.getKey();
             SectionMesh.SectionDraw draw  = this.draws.get(layer);
@@ -73,7 +76,7 @@ public abstract class CompiledSectionMeshEarlyMixin implements SectionAllocation
                 FacingCulling.groupQuads(entry.getValue(), record, DrawRecords.facing(record, layer.ordinal()));
 
             if (CompactTerrain.active())
-                CompactTerrain.encode(layer, entry.getValue());
+                CompactTerrain.encode(layer, entry.getValue(), record);
         }
 
         this.txoptimizations$drawRecord = record;

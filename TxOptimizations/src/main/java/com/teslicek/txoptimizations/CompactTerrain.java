@@ -68,7 +68,7 @@ public final class CompactTerrain {
         return (active ? format(layer) : layer.pipeline(false).getVertexFormatBinding(0)).getVertexSize();
     }
 
-    public static void encode(ChunkSectionLayer layer, MeshData mesh) {
+    public static void encode(ChunkSectionLayer layer, MeshData mesh, int[] record) {
         VertexFormat format = mesh.drawState().format();
 
         requireElement(format, "Position", GpuFormat.RGB32_FLOAT, 0);
@@ -87,11 +87,18 @@ public final class CompactTerrain {
 
         int vertexSize = format(layer).getVertexSize();
 
-        encodeVertices(MemoryUtil.memAddress(buffer), vertices, vertexSize, layer.translucent());
+        encodeVertices(MemoryUtil.memAddress(buffer), vertices, vertexSize, layer.translucent(), record);
         ((ByteBufferResultAccessor) mesh.vertexBufferSlice()).txoptimizations$setSize(vertices * vertexSize);
     }
 
-    private static void encodeVertices(long base, int vertices, int vertexSize, boolean translucent) {
+    private static void encodeVertices(long base, int vertices, int vertexSize, boolean translucent, int[] record) {
+        int minX = POSITION_MAX;
+        int minY = POSITION_MAX;
+        int minZ = POSITION_MAX;
+        int maxX = 0;
+        int maxY = 0;
+        int maxZ = 0;
+
         for (int vertex = 0; vertex < vertices; vertex ++) {
             long source = base + (long) vertex * SOURCE_SIZE;
             int  x      = position(MemoryUtil.memGetFloat(source));
@@ -105,6 +112,24 @@ public final class CompactTerrain {
             int  sky    = light((short) (light >> SHORT_BITS));
             long target = base + (long) vertex * vertexSize;
 
+            if (x < minX)
+                minX = x;
+
+            if (y < minY)
+                minY = y;
+
+            if (z < minZ)
+                minZ = z;
+
+            if (x > maxX)
+                maxX = x;
+
+            if (y > maxY)
+                maxY = y;
+
+            if (z > maxZ)
+                maxZ = z;
+
             if (!translucent) {
                 putOpaque(target, x, y, z, color, u, v, block, sky);
                 continue;
@@ -116,6 +141,8 @@ public final class CompactTerrain {
             MemoryUtil.memPutInt(target + 12L, v | sky << LIGHT_SHIFT);
             MemoryUtil.memPutInt(target + 16L, color);
         }
+
+        DrawRecords.includeBounds(record, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     private static void putOpaque(long target, int x, int y, int z, int color, int u, int v, int block, int sky) {

@@ -18,6 +18,7 @@ import com.teslicek.txoptimizations.ParallelFeatures;
 import com.teslicek.txoptimizations.RenderStateBuffers;
 import com.teslicek.txoptimizations.RenderWorker;
 import com.teslicek.txoptimizations.SkyFarPlane;
+import com.teslicek.txoptimizations.TerrainOcclusion;
 import java.util.Set;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Options;
@@ -48,6 +49,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -98,10 +100,34 @@ public abstract class LevelRendererMixin {
 
     @Redirect(method = "executeSolid", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;executeSolid(Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
     private void txoptimizations$drawSkyAfterTerrain(FeatureRenderDispatcher.PreparedFrame frame, RenderPass pass) {
-        if (SkyFarPlane.hasDeferred())
-            SkyFarPlane.drawDeferred(pass);
+        RenderPass rest = TerrainOcclusion.capture(pass, this.gameRenderer.mainRenderTarget());
 
-        frame.executeSolid(pass);
+        this.txoptimizations$restOfMainPass = rest;
+
+        if (SkyFarPlane.hasDeferred())
+            SkyFarPlane.drawDeferred(rest);
+
+        frame.executeSolid(rest);
+    }
+
+    @Unique
+    private @Nullable RenderPass txoptimizations$restOfMainPass;
+
+    @ModifyArg(method = "lambda$addMainPass$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"), index = 2, require = 1)
+    private RenderPass txoptimizations$continueMainPass(RenderPass pass) {
+        return this.txoptimizations$restOfMainPass;
+    }
+
+    @Redirect(method = "lambda$addMainPass$0", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/commands/RenderPass;close()V"), require = 2)
+    private void txoptimizations$closeMainPass(RenderPass pass) {
+        RenderPass rest = this.txoptimizations$restOfMainPass;
+
+        this.txoptimizations$restOfMainPass = null;
+
+        if (rest != null)
+            rest.close();
+
+        pass.close();
     }
 
     @Unique

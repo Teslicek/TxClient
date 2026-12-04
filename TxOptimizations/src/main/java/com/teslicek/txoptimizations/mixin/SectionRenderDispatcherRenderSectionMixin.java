@@ -4,6 +4,7 @@ import com.teslicek.txoptimizations.DeferredMeshRelease;
 import com.teslicek.txoptimizations.DrawRecordHolder;
 import com.teslicek.txoptimizations.DrawRecords;
 import com.teslicek.txoptimizations.NeighborMark;
+import com.teslicek.txoptimizations.OccluderChanges;
 import com.teslicek.txoptimizations.SectionDrawRecord;
 import com.teslicek.txoptimizations.SectionMark;
 import com.teslicek.txoptimizations.SectionMeshReleases;
@@ -53,6 +54,9 @@ public abstract class SectionRenderDispatcherRenderSectionMixin implements Secti
     @Shadow
     public abstract SectionMesh getSectionMesh();
 
+    @Shadow
+    public abstract long getSectionNode();
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private void txoptimizations$readInitialRecord(CallbackInfo ci) {
         this.txoptimizations$readRecord();
@@ -80,6 +84,7 @@ public abstract class SectionRenderDispatcherRenderSectionMixin implements Secti
 
     @Unique
     private void txoptimizations$readRecord() {
+        int[]       previous = this.txoptimizations$drawRecord;
         SectionMesh mesh;
 
         do {
@@ -88,6 +93,9 @@ public abstract class SectionRenderDispatcherRenderSectionMixin implements Secti
             this.txoptimizations$translucentGeometry = mesh.hasTranslucentGeometry();
             DrawRecords.recordReplaced();
         } while (this.getSectionMesh() != mesh);
+
+        if (previous != null && previous != this.txoptimizations$drawRecord && DrawRecords.occludes(previous))
+            OccluderChanges.add(this.getSectionNode());
     }
 
     @Unique
