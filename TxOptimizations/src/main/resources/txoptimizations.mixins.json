@@ -26,6 +26,8 @@
     "TextureManagerMixin",
     "LevelExtractorMixin",
     "LevelRendererMixin",
+    "PacketProcessorSliceMixin",
+    "ClientLevelLightSliceMixin",
     "MainStartupBackgroundMixin",
     "ServerStatusFaviconNewlineMixin",
     "AnimatedTextureSharedFramesMixin",

@@ -2,6 +2,7 @@ package com.teslicek.txoptimizations.mixin;
 
 import com.teslicek.txoptimizations.SectionGridRecenter;
 import com.teslicek.txoptimizations.SectionSubset;
+import java.util.stream.IntStream;
 import net.minecraft.client.RotatingSectionStorage;
 import net.minecraft.core.SectionPos;
 import org.spongepowered.asm.mixin.Final;
@@ -64,19 +65,19 @@ public abstract class RotatingSectionStorageRepositionMixin<T extends RotatingSe
 
     @Unique
     private void txoptimizations$moveAll(int lowestX, int lowestZ) {
+        int size = this.sectionGridSizeXZ;
+
+        IntStream.range(0, size).parallel().forEach(gridZ -> this.txoptimizations$moveRow(gridZ, lowestX, txoptimizations$sectionAt(gridZ, lowestZ, size)));
+    }
+
+    @Unique
+    private void txoptimizations$moveRow(int gridZ, int lowestX, int sectionZ) {
         int size     = this.sectionGridSizeXZ;
-        int firstZ   = txoptimizations$sectionAt(0, lowestZ, size);
         int sectionX = txoptimizations$sectionAt(0, lowestX, size);
 
         for (int gridX = 0; gridX < size; gridX ++) {
-            int sectionZ = firstZ;
-
-            for (int gridZ = 0; gridZ < size; gridZ ++) {
-                for (int gridY = 0; gridY < this.sectionGridSizeY; gridY ++)
-                    this.txoptimizations$move(this.nodes[this.getSectionIndex(gridX, gridY, gridZ)].value(), SectionPos.asLong(sectionX, this.minY + gridY, sectionZ));
-
-                sectionZ = txoptimizations$nextSection(sectionZ, lowestZ, size);
-            }
+            for (int gridY = 0; gridY < this.sectionGridSizeY; gridY ++)
+                this.txoptimizations$move(this.nodes[this.getSectionIndex(gridX, gridY, gridZ)].value(), SectionPos.asLong(sectionX, this.minY + gridY, sectionZ));
 
             sectionX = txoptimizations$nextSection(sectionX, lowestX, size);
         }

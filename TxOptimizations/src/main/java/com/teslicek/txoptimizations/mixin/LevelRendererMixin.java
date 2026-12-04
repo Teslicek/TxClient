@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.teslicek.txoptimizations.BackgroundVertexCopy;
+import com.teslicek.txoptimizations.BuiltSections;
 import com.teslicek.txoptimizations.ClientClock;
 import com.teslicek.txoptimizations.CompactTerrain;
 import com.teslicek.txoptimizations.DisplayCulling;
@@ -33,6 +34,7 @@ import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
@@ -163,6 +165,16 @@ public abstract class LevelRendererMixin {
 
     @Shadow
     public abstract void resetLevelRenderData();
+
+    @Redirect(method = "invalidateCompiledGeometry", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ViewArea;releaseAllBuffers()V"), require = 1)
+    private void txoptimizations$resetBuiltSections(ViewArea viewArea) {
+        ((BuiltSections) this.sectionRenderDispatcher).txoptimizations$resetAll();
+    }
+
+    @Redirect(method = "resetLevelRenderData", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ViewArea;releaseAllBuffers()V"), require = 1)
+    private void txoptimizations$cancelBuiltSections(ViewArea viewArea) {
+        ((BuiltSections) this.sectionRenderDispatcher).txoptimizations$cancelAll();
+    }
 
     @Inject(method = "invalidateCompiledGeometry", at = @At("HEAD"), require = 1)
     private void txoptimizations$matchTerrainFormat(ClientLevel level, Options options, Camera camera, BlockColors blockColors, CallbackInfo ci) {

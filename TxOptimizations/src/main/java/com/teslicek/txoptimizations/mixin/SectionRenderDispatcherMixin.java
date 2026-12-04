@@ -4,11 +4,16 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.StagingBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.teslicek.txoptimizations.BuiltSection;
+import com.teslicek.txoptimizations.BuiltSections;
 import com.teslicek.txoptimizations.CompactTerrain;
 import com.teslicek.txoptimizations.SectionAllocations;
 import com.teslicek.txoptimizations.SectionLayers;
 import com.teslicek.txoptimizations.SectionMeshReleases;
 import com.teslicek.txoptimizations.UberBufferSlot;
+import com.teslicek.txoptimizations.WorkSlice;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
@@ -23,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SectionRenderDispatcher.class)
-public abstract class SectionRenderDispatcherMixin implements SectionMeshReleases {
+public abstract class SectionRenderDispatcherMixin implements SectionMeshReleases, BuiltSections {
 
     @ModifyExpressionValue(method = "lambda$new$0", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/vertex/VertexFormat;getVertexSize()I"), require = 1)
     private int txoptimizations$compactAlignment(int vertexSize, @Local(argsOnly = true) ChunkSectionLayer layer) {
@@ -33,6 +38,39 @@ public abstract class SectionRenderDispatcherMixin implements SectionMeshRelease
     @Unique
     private final ConcurrentLinkedQueue<Runnable> txoptimizations$releases = new ConcurrentLinkedQueue<>();
 
+    @Unique
+    private final WorkSlice txoptimizations$releaseSlice = new WorkSlice(700_000L);
+
+    @Unique
+    private final List<BuiltSection> txoptimizations$built = new ArrayList<>();
+
+    @Override
+    public void txoptimizations$add(BuiltSection section) {
+        synchronized (this.txoptimizations$built) {
+            this.txoptimizations$built.add(section);
+        }
+    }
+
+    @Override
+    public void txoptimizations$resetAll() {
+        synchronized (this.txoptimizations$built) {
+            for (BuiltSection section : this.txoptimizations$built) {
+                section.reset();
+                section.txoptimizations$forget();
+            }
+
+            this.txoptimizations$built.clear();
+        }
+    }
+
+    @Override
+    public void txoptimizations$cancelAll() {
+        synchronized (this.txoptimizations$built) {
+            for (BuiltSection section : this.txoptimizations$built)
+                section.txoptimizations$cancel();
+        }
+    }
+
     @Override
     public void txoptimizations$releaseOnRenderThread(Runnable release) {
         this.txoptimizations$releases.add(release);
@@ -40,10 +78,10 @@ public abstract class SectionRenderDispatcherMixin implements SectionMeshRelease
 
     @Redirect(method = "uploadTerrainBuffersToGpu", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/StagingBuffer;startUploading(Lcom/mojang/renderpearl/api/commands/CommandEncoder;)Lcom/mojang/blaze3d/vertex/StagingBuffer$Uploader;"))
     private StagingBuffer.Uploader txoptimizations$releaseBeforeUploading(StagingBuffer stagingBuffer, CommandEncoder encoder) {
-        Runnable release;
+        this.txoptimizations$releaseSlice.begin();
 
-        while ((release = this.txoptimizations$releases.poll()) != null)
-            release.run();
+        while (!this.txoptimizations$releases.isEmpty() && !this.txoptimizations$releaseSlice.isOver())
+            this.txoptimizations$releases.poll().run();
 
         return stagingBuffer.startUploading(encoder);
     }

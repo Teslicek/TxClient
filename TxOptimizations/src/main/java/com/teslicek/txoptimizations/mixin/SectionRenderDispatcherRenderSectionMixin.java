@@ -1,5 +1,7 @@
 package com.teslicek.txoptimizations.mixin;
 
+import com.teslicek.txoptimizations.BuiltSection;
+import com.teslicek.txoptimizations.BuiltSections;
 import com.teslicek.txoptimizations.DeferredMeshRelease;
 import com.teslicek.txoptimizations.DrawRecordHolder;
 import com.teslicek.txoptimizations.DrawRecords;
@@ -11,6 +13,7 @@ import com.teslicek.txoptimizations.SectionMeshReleases;
 import com.teslicek.txoptimizations.SectionSubset;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.renderer.Octree;
+import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
 import net.minecraft.client.renderer.chunk.SectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -18,6 +21,7 @@ import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,8 +30,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(SectionRenderDispatcher.RenderSection.class)
-public abstract class SectionRenderDispatcherRenderSectionMixin implements SectionDrawRecord, SectionMark, NeighborMark, Octree.Node, DeferredMeshRelease {
+@Mixin(value = SectionRenderDispatcher.RenderSection.class, priority = 999)
+public abstract class SectionRenderDispatcherRenderSectionMixin implements SectionDrawRecord, SectionMark, NeighborMark, Octree.Node, DeferredMeshRelease, BuiltSection {
 
     @Redirect(method = "setSectionMesh", at = @At(value = "INVOKE", target = "Ljava/util/concurrent/atomic/AtomicReference;getAndSet(Ljava/lang/Object;)Ljava/lang/Object;"))
     private Object txoptimizations$countBlockEntityMesh(AtomicReference<SectionMesh> sectionMesh, Object mesh) {
@@ -67,9 +71,51 @@ public abstract class SectionRenderDispatcherRenderSectionMixin implements Secti
         this.txoptimizations$readRecord();
     }
 
-    @Inject(method = "reset", at = @At("RETURN"))
-    private void txoptimizations$readResetRecord(CallbackInfo ci) {
-        this.txoptimizations$readRecord();
+    @Shadow
+    @Final
+    private AtomicReference<SectionMesh> sectionMesh;
+
+    @Shadow
+    private long uploadedTime;
+
+    @Shadow
+    private void cancelTasks() {
+        throw new AssertionError();
+    }
+
+    @Unique
+    private boolean txoptimizations$built;
+
+    @Inject(method = "createCompileTask", at = @At("HEAD"), require = 1)
+    private void txoptimizations$rememberBuilt(CallbackInfoReturnable<?> cir) {
+        if (this.txoptimizations$built)
+            return;
+
+        this.txoptimizations$built = true;
+        ((BuiltSections) this.this$0).txoptimizations$add(this);
+    }
+
+    @Override
+    public void txoptimizations$forget() {
+        this.txoptimizations$built = false;
+    }
+
+    @Override
+    public void txoptimizations$cancel() {
+        this.cancelTasks();
+    }
+
+    @Overwrite
+    public void reset() {
+        this.cancelTasks();
+
+        if (this.sectionMesh.getAndSet(CompiledSectionMesh.UNCOMPILED) instanceof CompiledSectionMesh mesh)
+            this.txoptimizations$releaseLater(mesh);
+
+        this.uploadedTime = 0L;
+
+        if (this.txoptimizations$drawRecord != null || this.txoptimizations$translucentGeometry)
+            this.txoptimizations$readRecord();
     }
 
     @Override
