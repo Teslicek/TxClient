@@ -3,10 +3,10 @@ plugins {
 }
 
 group   = findProperty('maven_group') ?: 'com.teslicek'
-version = findProperty('mod_version') ?: '1.0.0'
+version = "${project.mod_version}+mc${project.minecraft_version}"
 
 base {
-    archivesName = "txoptimizations-${project.minecraft_version}"
+    archivesName = 'txoptimizations'
 }
 
 loom {

@@ -1087,11 +1087,11 @@ Every kind of entity numbers its synced data values from one shared table that m
 gradlew build
 ```
 
-Produces `build/libs/txoptimizations-26.3-1.0.0.jar` and copies it to `dist/`.
+Produces `build/libs/txoptimizations-<version>+mc26.3.jar` and copies it to `dist/`.
 
 ## Install
 
-Drop `dist/txoptimizations-26.3-1.0.0.jar` into your Minecraft `mods/` folder.
+Drop `dist/txoptimizations-<version>+mc26.3.jar` into your Minecraft `mods/` folder.
 
 Requires:
 
