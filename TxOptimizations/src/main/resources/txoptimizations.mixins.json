@@ -222,6 +222,7 @@
     "ShaderConfigsIncludesDigestMixin",
     "ShaderManagerMixin",
     "FontManagerPreparationAccessor",
+    "ResourceOrIdArgumentGrammarMixin",
     "PipelineCacheAccessor",
     "RenderSystemPipelineCacheAccessor",
     "FileResourcesSupplierMixin",

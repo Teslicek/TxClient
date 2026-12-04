@@ -8,6 +8,7 @@ public final class TxOptimizationsClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        BackgroundLog.start();
         TxOptimizationsConfig.load();
         PassiveProfile.start();
         FpsCounter.register();

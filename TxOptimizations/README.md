@@ -763,7 +763,7 @@ Every resource reload closed the OpenAL audio device and opened it again, which 
 
 ### Shaders compiled on first use
 
-A reload compiles every pipeline Minecraft registers while it prepares, but pipelines that mods create themselves, like TxOptimizations' own HUD and sky pipelines, were only compiled the first time they were drawn after the reload, and the render thread waited for them. A reload now also compiles, while it prepares, every pipeline that was compiled on first use since the last reload, with the same shaders, and adds it to the new pipeline cache. A pipeline that fails to compile is left out and compiled on first use as before.
+A reload compiles every pipeline Minecraft registers while it prepares, but some were only compiled the first time they were drawn, and the render thread waited for them: the versions of the entity and item pipelines that draw cubes on the GPU, pipelines that mods create themselves, and three item pipelines that Minecraft registers under a name another one already uses. A reload, including the one at startup, now also compiles the GPU cube versions and those three, and every pipeline that was compiled on first use since the last reload, with the same shaders, and adds it to the new pipeline cache. The GPU cube versions also stay the same across reloads, so they are no longer compiled again after a server resource pack. In the scripted play session no pipeline was compiled during play anymore, and the first frame with 8 armored players went from 19.9 to at most 6.7 ms. Starting the game took no longer (5.61 instead of 5.85 seconds into a world, median of 8 starts each). A pipeline that fails to compile is left out and compiled on first use as before.
 
 ### Language files on reload
 
@@ -797,9 +797,17 @@ Model loading is the last part of a reload to finish, and its final step wrote a
 
 Vulkan resources that are closed are destroyed two frames later, once the GPU is done with them, and that destruction ran on the render thread. Destroying many at once stalls the frame: after a resource reload with Sodium, which closed the buffers of every loaded chunk region, it took 17 ms of a 33 ms frame on CubeCraft. Buffers, textures and texture views are now destroyed on a single background thread in the same order, at the same point after the GPU finished with them; the GPU memory allocator is internally synchronized, so this is safe. Other resources are destroyed on the render thread as before, and the game waits for the background thread before it shuts the GPU device down.
 
-### First inventory open
+### First menus, chat and players
 
-The first time the inventory opened in a session, the game loaded about 30 classes it had not needed yet (the recipe book, the creative screen it checks for, the player preview), and every mod's mixins were applied to each one on the render thread right as E was pressed. In survival that made the first open take 12.9 to 14.4 ms against 0.5 ms afterwards. Once the game finishes loading, a background thread now loads those classes without running their setup code, so the first open took 4.4 ms in the same test; what is left is the setup code and lambdas, which can only be made when they are first used.
+The first time something appears in a session, the game loads every class it needs for it on the thread that draws the frame, and applies every mod's changes to each class right then. Once the game has loaded, a background thread now loads 596 classes that a scripted play session needed on the game and render threads (menus, chat, the inventory, armor, name tags, particles, packets), and sets up the list of menu screens. In that session, started with the launcher's startup cache, the first shop menu went from 12.5 to at most 3.4 ms, the first chat from 10.9 to at most 4.9 ms and the first inventory from 10.5 to at most 5.0 ms. What is left is code that can only be prepared when it first runs.
+
+### Log lines
+
+Every log line, including each chat message, was written to the console and to `latest.log` by the thread that logged it, usually the one that draws the frame, and the frame waited for the disk. In the scripted play session single lines held up a frame for 13 to 41 ms. A background thread now writes them in the same order. When the game closes, the remaining lines are written first.
+
+### Command list
+
+Servers send the list of commands on joining and again after a respawn. For every argument that takes an id or data, the game built the whole data syntax again. These arguments now share one, like the ones for text and data already do.
 
 ### Data fixers and crash report preload at startup
 
@@ -813,6 +821,10 @@ Every launch, vanilla builds the shape and lighting cache of all 35,723 block st
 
 Every frame, vanilla asks the vertex and index uber buffers of each terrain layer where every visible section's mesh is stored, and each buffer answers from a hash map keyed by the mesh. Averaged over 8 benchmark scenes, these lookups took 23% of the render thread. Each compiled mesh now keeps its six allocations (vertex and index for each layer) in a small array, and the uber buffers' map calls read and write that array instead: when an upload stores an allocation, when one is looked up or freed, and when a buffer closes. Each buffer also keeps the set of meshes that hold one of its allocations, so closing it clears exactly the entries the map clear dropped. Vanilla only allocates buffer space for compiled meshes, so the placeholder meshes of empty and unbuilt sections still have none. Every lookup returns the same allocation object the map returned, so the draws use the same buffers and offsets. Memory stays about the same, since each mesh gains a six-slot array and each allocation loses its hash map entry.
 
+### Uploads while chunks load
+
+Every frame the render thread took a lock that the chunk building threads also use, to upload the sections they finished. With all cores busy loading chunks, Windows can pause a building thread while it holds that lock, and the frame waited for it, up to 30 ms in a stress test. The render thread now waits at most 0.1 ms and otherwise uploads in the next frame. Loading the chunks after a teleport takes as long as before (1.3 seconds on average over about 20 teleports each).
+
 ### Staging buffer waits
 
 A section compile or translucent resort copies its finished mesh into the shared staging buffer under the section dispatcher's lock, and when the buffer is full vanilla's worker spins straight back into the lock, again and again, until the render thread's next upload frees space. While chunks stream in, every chunk worker can be spinning at once, each taking and releasing the lock many times per microsecond. The render thread also took that lock to collect the frame's terrain draws, and in a server profile it waited 6.2 ms for it in one frame; the spinning workers also kept every core busy, and another frame lost 7.5 ms with the render thread just releasing that lock. A worker that finds the buffer full now parks for 50 µs before it tries again. Space only frees when the render thread uploads, once per frame, so the meshes are stored in the same order and only the empty retries are gone.
@@ -824,6 +836,10 @@ Sections to compile wait in one list guarded by one monitor. Every chunk worker 
 ### Section mesh releases
 
 A finished compile with nothing to draw swaps in its new mesh and then frees the old mesh's buffer space, and a cancelled compile frees the space of the mesh it was building. Vanilla's worker did both under the section dispatcher's lock, which the render thread held while it collected the frame's terrain draws, since freeing changes what that collection reads. In a server profile the render thread waited 4.4 ms for this lock in one frame while chunks streamed in, most likely for a worker that the system paused while it held it. Workers now hand these releases to the render thread, which runs them under the lock at the start of its next upload, before that upload hands out any buffer space, so freed space is reused by the same upload as before. The old mesh is already swapped out when it is handed over and a cancelled mesh is never shown, so no mesh is drawn after it is released. Every change to what the draw collection reads now happens on the render thread, so the collection no longer takes the lock at all. The upload still takes it, since workers write their meshes into the same staging buffer.
+
+### Sections of your own block changes
+
+With the chunk builder set to semi-blocking or fully blocking, placing or breaking a block rebuilds the 1 to 4 sections it touches before the frame ends, one after another. They are now rebuilt at the same time on several cores, with the render thread taking part, so it never waits for a free core. The block appears in the same frame as before. Over 12 placed blocks the longest rebuild went from 3.8 to at most 2.6 ms.
 
 ### Section draw extraction
 
