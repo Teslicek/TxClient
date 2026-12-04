@@ -1,21 +1,18 @@
 package com.teslicek.txoptimizations.mixin;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.teslicek.txoptimizations.ItemQuadSplit;
 import com.teslicek.txoptimizations.ItemQuadSplits;
 import java.util.List;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.geometry.ItemQuads;
-import net.minecraft.world.item.ItemDisplayContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-@Mixin(ItemStackRenderState.LayerRenderState.class)
+@Mixin(value = ItemStackRenderState.LayerRenderState.class, priority = 999)
 public abstract class ItemLayerQuadSplitMixin implements ItemQuadSplit {
 
     @Shadow
@@ -61,8 +58,8 @@ public abstract class ItemLayerQuadSplitMixin implements ItemQuadSplit {
         return this.txoptimizations$hasSolid;
     }
 
-    @Redirect(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitItem(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemDisplayContext;III[ILnet/minecraft/client/resources/model/geometry/ItemQuads;Lnet/minecraft/client/renderer/item/ItemStackRenderState$FoilType;)V"), require = 1)
-    private void txoptimizations$submitWithSplit(SubmitNodeCollector collector, PoseStack poseStack, ItemDisplayContext displayContext, int lightCoords, int overlayCoords, int outlineColor, int[] tintLayers, ItemQuads itemQuads, ItemStackRenderState.FoilType foilType) {
+    @ModifyArg(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitItem(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemDisplayContext;III[ILnet/minecraft/client/resources/model/geometry/ItemQuads;Lnet/minecraft/client/renderer/item/ItemStackRenderState$FoilType;)V"), index = 6, require = 1)
+    private ItemQuads txoptimizations$useSplit(ItemQuads itemQuads) {
         if (this.txoptimizations$splitFor != itemQuads) {
             this.txoptimizations$translucent    = itemQuads.translucent();
             this.txoptimizations$solid          = itemQuads.solid();
@@ -71,12 +68,8 @@ public abstract class ItemLayerQuadSplitMixin implements ItemQuadSplit {
             this.txoptimizations$splitFor       = itemQuads;
         }
 
-        ItemQuadSplits.begin(this);
+        ItemQuadSplits.use(this);
 
-        try {
-            collector.submitItem(poseStack, displayContext, lightCoords, overlayCoords, outlineColor, tintLayers, itemQuads, foilType);
-        } finally {
-            ItemQuadSplits.end();
-        }
+        return itemQuads;
     }
 }

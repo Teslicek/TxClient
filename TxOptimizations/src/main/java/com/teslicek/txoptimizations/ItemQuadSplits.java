@@ -12,12 +12,8 @@ public final class ItemQuadSplits {
     private ItemQuadSplits() {
     }
 
-    public static void begin(ItemQuadSplit split) {
+    public static void use(ItemQuadSplit split) {
         current = split;
-    }
-
-    public static void end() {
-        current = null;
     }
 
     public static List<BakedQuad> translucent(ItemQuads quads) {
