@@ -5,6 +5,10 @@ import org.jspecify.annotations.Nullable;
 
 public interface GpuCubePipeline {
 
+    @Nullable RenderPipeline txoptimizations$cubePipeline();
+
+    void txoptimizations$setCubePipeline(RenderPipeline pipeline);
+
     int txoptimizations$cubeGeneration();
 
     @Nullable RenderPipeline txoptimizations$cubeVariant();

@@ -15,11 +15,11 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.vulkan.VulkanBackend;
 import com.teslicek.txoptimizations.AnimationUploads;
 import com.teslicek.txoptimizations.AtlasFeatures;
+import com.teslicek.txoptimizations.ClassPreload;
 import com.teslicek.txoptimizations.ClientClock;
 import com.teslicek.txoptimizations.FpsCounter;
 import com.teslicek.txoptimizations.FramePath;
 import com.teslicek.txoptimizations.GpuTimerRelay;
-import com.teslicek.txoptimizations.InventoryClassPreload;
 import com.teslicek.txoptimizations.ModResourcePack;
 import com.teslicek.txoptimizations.PresentThread;
 import com.teslicek.txoptimizations.RenderStateBuffers;
@@ -80,8 +80,8 @@ public abstract class MinecraftMixin {
     }
 
     @Inject(method = "onGameLoadFinished", at = @At("TAIL"))
-    private void txoptimizations$preloadInventoryClasses(GameLoadCookie cookie, CallbackInfo ci) {
-        InventoryClassPreload.start();
+    private void txoptimizations$preloadClasses(GameLoadCookie cookie, CallbackInfo ci) {
+        ClassPreload.start();
     }
 
     @Shadow

@@ -62,8 +62,8 @@ public abstract class ShaderManagerMixin {
     }
 
     @WrapOperation(method = "lambda$reload$1", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderPipelines;optionalPipelines()Ljava/util/List;"))
-    private static List<RenderPipeline> txoptimizations$compileLazyPipelines(Operation<List<RenderPipeline>> original) {
-        return LazyPipelines.withRemembered(original.call());
+    private static List<RenderPipeline> txoptimizations$compileLazyPipelines(Operation<List<RenderPipeline>> original, @Local(argsOnly = true) ShaderManager.Configs configs) {
+        return LazyPipelines.withLazy(original.call(), configs);
     }
 
     @ModifyExpressionValue(method = "loadShader", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/resources/Resource;readAllAsString()Ljava/lang/String;"))

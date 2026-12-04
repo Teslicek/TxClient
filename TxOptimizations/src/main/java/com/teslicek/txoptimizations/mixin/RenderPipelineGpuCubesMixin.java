@@ -24,6 +24,19 @@ public abstract class RenderPipelineGpuCubesMixin implements GpuCubePipeline, Cu
     }
 
     @Unique
+    private @Nullable RenderPipeline txoptimizations$cubePipeline;
+
+    @Override
+    public @Nullable RenderPipeline txoptimizations$cubePipeline() {
+        return this.txoptimizations$cubePipeline;
+    }
+
+    @Override
+    public void txoptimizations$setCubePipeline(RenderPipeline pipeline) {
+        this.txoptimizations$cubePipeline = pipeline;
+    }
+
+    @Unique
     private int txoptimizations$cubeGeneration;
 
     @Unique

@@ -17,6 +17,7 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
@@ -25,6 +26,7 @@ import com.teslicek.txoptimizations.mixin.RenderSystemPipelineCacheAccessor;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -280,6 +282,19 @@ public final class GpuCubes {
         return variant;
     }
 
+    public static List<RenderPipeline> variants(Collection<RenderPipeline> pipelines, ShaderSource shaders) {
+        List<RenderPipeline> variants = new ArrayList<>();
+
+        for (RenderPipeline pipeline : pipelines) {
+            Identifier shader = pipeline.getShaders().get(ShaderType.VERTEX);
+
+            if ((ENTITY_SHADER.equals(shader) || ITEM_SHADER.equals(shader)) && isPatched(shaders, shader) && hasCubeInputs(pipeline))
+                variants.add(cubePipeline(pipeline));
+        }
+
+        return variants;
+    }
+
     public static void uploadStatic(GpuDevice device) {
         if (uploadedCubes == cubes && staticBuffer != null)
             return;
@@ -474,17 +489,33 @@ public final class GpuCubes {
     }
 
     private static @Nullable RenderPipeline eligibleVariant(RenderPipeline vanilla) {
-        if (!PATCHED.contains(vanilla.getShaders().get(ShaderType.VERTEX)) || vanilla.getShaderDefines().flags().contains(GLINT_SPECIAL) || vanilla.getPrimitiveTopology() != PrimitiveTopology.QUADS || vanilla.getVertexFormatBinding(0) != DefaultVertexFormat.ENTITY)
-            return null;
+        return PATCHED.contains(vanilla.getShaders().get(ShaderType.VERTEX)) && hasCubeInputs(vanilla) ? cubePipeline(vanilla) : null;
+    }
+
+    private static boolean hasCubeInputs(RenderPipeline vanilla) {
+        if (vanilla.getShaderDefines().flags().contains(GLINT_SPECIAL) || vanilla.getPrimitiveTopology() != PrimitiveTopology.QUADS || vanilla.getVertexFormatBinding(0) != DefaultVertexFormat.ENTITY)
+            return false;
 
         List<VertexFormat> bindings = vanilla.getVertexFormatBindings();
 
         for (int slot = 1; slot < bindings.size(); slot ++) {
             if (bindings.get(slot) != null)
-                return null;
+                return false;
         }
 
-        return variantOf(vanilla, bindings.size());
+        return true;
+    }
+
+    private static synchronized RenderPipeline cubePipeline(RenderPipeline vanilla) {
+        GpuCubePipeline cached   = (GpuCubePipeline) vanilla;
+        RenderPipeline  pipeline = cached.txoptimizations$cubePipeline();
+
+        if (pipeline == null) {
+            pipeline = variantOf(vanilla, vanilla.getVertexFormatBindings().size());
+            cached.txoptimizations$setCubePipeline(pipeline);
+        }
+
+        return pipeline;
     }
 
     private static RenderPipeline variantOf(RenderPipeline vanilla, int slots) {
@@ -519,10 +550,14 @@ public final class GpuCubes {
     }
 
     private static void markPatched(PipelineCache cache, Identifier shader) {
-        String source = ((PipelineCacheAccessor) cache).txoptimizations$shaderSource().getShader(shader, ShaderType.VERTEX);
-
-        if (source != null && source.contains(MARKER))
+        if (isPatched(((PipelineCacheAccessor) cache).txoptimizations$shaderSource(), shader))
             PATCHED.add(shader);
+    }
+
+    private static boolean isPatched(ShaderSource shaders, Identifier shader) {
+        String source = shaders.getShader(shader, ShaderType.VERTEX);
+
+        return source != null && source.contains(MARKER);
     }
 
     private static String loader() {
