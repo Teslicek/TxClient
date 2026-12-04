@@ -11,9 +11,11 @@ import com.teslicek.txoptimizations.SectionDrawRecord;
 import com.teslicek.txoptimizations.SectionMark;
 import com.teslicek.txoptimizations.SectionMeshReleases;
 import com.teslicek.txoptimizations.SectionSubset;
+import com.teslicek.txoptimizations.SectionTaskSource;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.renderer.Octree;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
+import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.renderer.chunk.SectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -31,7 +33,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = SectionRenderDispatcher.RenderSection.class, priority = 999)
-public abstract class SectionRenderDispatcherRenderSectionMixin implements SectionDrawRecord, SectionMark, NeighborMark, Octree.Node, DeferredMeshRelease, BuiltSection {
+public abstract class SectionRenderDispatcherRenderSectionMixin implements SectionDrawRecord, SectionMark, NeighborMark, Octree.Node, DeferredMeshRelease, BuiltSection, SectionTaskSource {
+
+    @Shadow
+    private SectionRenderDispatcher.RenderSection.SectionTask createCompileTask(RenderSectionRegion region) {
+        throw new AssertionError();
+    }
+
+    @Override
+    public SectionRenderDispatcher.RenderSection.SectionTask txoptimizations$createTask(RenderSectionRegion region) {
+        return this.createCompileTask(region);
+    }
 
     @Redirect(method = "setSectionMesh", at = @At(value = "INVOKE", target = "Ljava/util/concurrent/atomic/AtomicReference;getAndSet(Ljava/lang/Object;)Ljava/lang/Object;"))
     private Object txoptimizations$countBlockEntityMesh(AtomicReference<SectionMesh> sectionMesh, Object mesh) {

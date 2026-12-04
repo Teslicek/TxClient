@@ -8,14 +8,18 @@ import com.teslicek.txoptimizations.BuiltSection;
 import com.teslicek.txoptimizations.BuiltSections;
 import com.teslicek.txoptimizations.CompactTerrain;
 import com.teslicek.txoptimizations.SectionAllocations;
+import com.teslicek.txoptimizations.SectionBatches;
 import com.teslicek.txoptimizations.SectionLayers;
 import com.teslicek.txoptimizations.SectionMeshReleases;
 import com.teslicek.txoptimizations.UberBufferSlot;
+import com.teslicek.txoptimizations.UrgentWork;
 import com.teslicek.txoptimizations.WorkSlice;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.locks.ReentrantLock;
+import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import org.spongepowered.asm.mixin.Final;
@@ -28,7 +32,60 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SectionRenderDispatcher.class)
-public abstract class SectionRenderDispatcherMixin implements SectionMeshReleases, BuiltSections {
+public abstract class SectionRenderDispatcherMixin implements SectionMeshReleases, BuiltSections, SectionBatches {
+
+    @Unique
+    private static final long TXOPTIMIZATIONS$UPLOAD_WAIT_NANOS = 100_000L;
+
+    @Unique
+    private static final ThreadLocal<SectionBufferBuilderPack> TXOPTIMIZATIONS$HELPER_BUFFERS = ThreadLocal.withInitial(SectionBufferBuilderPack::new);
+
+    @Shadow
+    @Final
+    private SectionBufferBuilderPack fixedBuffers;
+
+    @Shadow
+    @Final
+    private ReentrantLock copyLock;
+
+    @Shadow
+    public abstract void uploadTerrainBuffersToGpu();
+
+    @Override
+    public void txoptimizations$build(List<SectionRenderDispatcher.RenderSection.SectionTask> tasks) {
+        Thread renderer = Thread.currentThread();
+
+        UrgentWork.forEach(tasks.size(), index -> tasks.get(index).doTask(Thread.currentThread() == renderer ? this.fixedBuffers : TXOPTIMIZATIONS$HELPER_BUFFERS.get()), this::txoptimizations$uploadStaged);
+    }
+
+    @Override
+    public void txoptimizations$uploadIfFree() {
+        long deadline = System.nanoTime() + TXOPTIMIZATIONS$UPLOAD_WAIT_NANOS;
+
+        while (!this.copyLock.tryLock()) {
+            if (System.nanoTime() > deadline)
+                return;
+
+            Thread.onSpinWait();
+        }
+
+        try {
+            this.uploadTerrainBuffersToGpu();
+        } finally {
+            this.copyLock.unlock();
+        }
+    }
+
+    @Unique
+    private void txoptimizations$uploadStaged() {
+        this.copyLock.lock();
+
+        try {
+            this.uploadTerrainBuffersToGpu();
+        } finally {
+            this.copyLock.unlock();
+        }
+    }
 
     @ModifyExpressionValue(method = "lambda$new$0", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/vertex/VertexFormat;getVertexSize()I"), require = 1)
     private int txoptimizations$compactAlignment(int vertexSize, @Local(argsOnly = true) ChunkSectionLayer layer) {

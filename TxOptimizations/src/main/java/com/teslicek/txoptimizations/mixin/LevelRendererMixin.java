@@ -18,8 +18,12 @@ import com.teslicek.txoptimizations.PackedTerrain;
 import com.teslicek.txoptimizations.ParallelFeatures;
 import com.teslicek.txoptimizations.RenderStateBuffers;
 import com.teslicek.txoptimizations.RenderWorker;
+import com.teslicek.txoptimizations.SectionBatches;
+import com.teslicek.txoptimizations.SectionTaskSource;
 import com.teslicek.txoptimizations.SkyFarPlane;
 import com.teslicek.txoptimizations.TerrainOcclusion;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Options;
@@ -35,6 +39,7 @@ import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.ViewArea;
+import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
@@ -58,6 +63,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererMixin {
+
+    @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;lock()V"), require = 1)
+    private void txoptimizations$skipUploadLock(SectionRenderDispatcher dispatcher) {
+    }
+
+    @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;uploadTerrainBuffersToGpu()V"), require = 1)
+    private void txoptimizations$uploadIfFree(SectionRenderDispatcher dispatcher) {
+        ((SectionBatches) dispatcher).txoptimizations$uploadIfFree();
+    }
+
+    @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;unlock()V"), require = 2)
+    private void txoptimizations$skipUploadUnlock(SectionRenderDispatcher dispatcher) {
+    }
+
+    @Unique
+    private final List<SectionRenderDispatcher.RenderSection.SectionTask> txoptimizations$blockChanges = new ArrayList<>();
+
+    @Redirect(method = "compileSections", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;compileSync(Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;)V"), require = 1)
+    private void txoptimizations$collectBlockChange(SectionRenderDispatcher.RenderSection section, RenderSectionRegion region) {
+        this.txoptimizations$blockChanges.add(((SectionTaskSource) section).txoptimizations$createTask(region));
+    }
+
+    @Inject(method = "compileSections", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;scheduleTranslucentSectionResort(Lnet/minecraft/world/phys/Vec3;)V"), require = 1)
+    private void txoptimizations$buildBlockChanges(CameraRenderState camera, CallbackInfo ci) {
+        if (this.txoptimizations$blockChanges.isEmpty())
+            return;
+
+        ((SectionBatches) this.sectionRenderDispatcher).txoptimizations$build(this.txoptimizations$blockChanges);
+        this.txoptimizations$blockChanges.clear();
+    }
 
     @Redirect(method = "isSectionCompiledAndVisible", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;getMillis()J"))
     private long txoptimizations$frameMillis() {
