@@ -7,7 +7,7 @@ Fabric client mods for **Minecraft 26.3** (Java 25). Each mod lives in its own f
 | Mod | JAR | What it does |
 |---|---|---|
 | [TxMods](TxMods) | `txmods-26.3-1.0.0.jar` | Every TxMods client tweak in one mod: zoom, fullbright, ore ESP, player outlines, armor and effect HUD, melee tooltip, container previews, minimap, freecam, voice chat on Simple Voice Chat servers, a screenshot folder link, movable server packs and more. Every tweak has its own switch in the TxMods settings menu. |
-| [TxOptimizations](TxOptimizations) | `txoptimizations-26.3-1.0.0.jar` | Removes repeated per-frame work from the render thread without changing settings or what you see. Always renders on Vulkan, and does not support Sodium, Iris or the mods whose work it replaces. |
+| [TxOptimizations](TxOptimizations) | `txoptimizations-<version>+mc26.3.jar` | Removes repeated per-frame work from the render thread without changing settings or what you see. Always renders on Vulkan, and does not support Sodium, Iris or the mods whose work it replaces. |
 | [TxMovementFix](TxMovementFix) | `txmovementfix-26.3-1.0.0.jar` | Brings back 26.2 behavior that 26.3 changed: 26.2 movement smoothing for players and mobs, splash potion break sounds on servers older than 26.3, and first-person swing poses that follow the item in hand. |
 | [TxVersionSpoof](TxVersionSpoof) | `txversionspoof-26.3-1.0.0.jar` | Joins servers as a 1.21.11 client by translating the 1.21.11 protocol to 26.3 inside the connection. |
 
