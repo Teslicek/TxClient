@@ -89,6 +89,7 @@ public final class PassiveProfile {
         started.setMaxAge(KEEP_AGE);
         started.start();
         recording = started;
+        FrameWatch.start();
     }
 
     public static void recordFrame(long frameNanos) {
@@ -113,6 +114,7 @@ public final class PassiveProfile {
             keepLongest(frameNanos);
 
         throttledBefore = throttled;
+        FrameWatch.frameEnded(now, throttled);
 
         HISTOGRAM[(int) Math.min(frameNanos / BUCKET_NANOS, BUCKETS)] ++;
 
@@ -164,6 +166,11 @@ public final class PassiveProfile {
 
         for (int index = 0; index < LONGEST_FRAMES && LONGEST_NANOS[index] != 0L; index ++)
             summary.append(String.format(Locale.ROOT, " %.3f ms ending %s", LONGEST_NANOS[index] / 1.0e6, FRAME_TIME.format(LocalDateTime.ofInstant(Instant.ofEpochMilli(LONGEST_AT[index]), ZoneId.systemDefault()))));
+
+        String watched = FrameWatch.take();
+
+        if (!watched.isEmpty())
+            summary.append(System.lineSeparator()).append("Threads during frames running past " + FrameWatch.LONG_MILLIS + " ms:").append(System.lineSeparator()).append(watched);
 
         return summary.append(System.lineSeparator()).append(ProfileContext.capture(minecraft)).toString();
     }

@@ -36,6 +36,7 @@ public final class ParallelFeatures {
 
     private static ProjectionType   projectionType;
     private static boolean          allowed;
+    private static int              textDispatch;
     private static volatile boolean active;
 
     private ParallelFeatures() {
@@ -105,6 +106,10 @@ public final class ParallelFeatures {
                 }
             }
         }
+    }
+
+    public static int textDispatch() {
+        return textDispatch;
     }
 
     public static boolean isWorkerThread() {
@@ -177,8 +182,11 @@ public final class ParallelFeatures {
     }
 
     private static boolean layoutsCached(Font font, List<?> groups, List<SubmitNode> submits) {
+        textDispatch ++;
+
         int clears     = TextLayoutCache.entryClears();
         int generation = TextLayoutCache.generation();
+        int dispatch   = textDispatch;
 
         for (Object group : groups) {
             FeaturePreparedGroupAccessor accessor = (FeaturePreparedGroupAccessor) group;
@@ -189,6 +197,13 @@ public final class ParallelFeatures {
 
                 if (laidOut(text, font, generation))
                     continue;
+
+                if (TextLayoutCache.isScrambled(text.string())) {
+                    if (!layOutForFrame(text, font, dispatch))
+                        return false;
+
+                    continue;
+                }
 
                 if (text.outlineColor() != 0 && !remember(text, font, generation, true, TextLayoutCache.ensure(font, text.string(), text.x(), text.y(), text.outlineColor(), false, 0, true)))
                     return false;
@@ -205,6 +220,24 @@ public final class ParallelFeatures {
         TextLayouts layouts = (TextLayouts) (Object) text;
 
         return layouts.txoptimizations$layout(font, generation, false) != null && (text.outlineColor() == 0 || layouts.txoptimizations$layout(font, generation, true) != null);
+    }
+
+    private static boolean layOutForFrame(TextFeatureRenderer.Content.Text text, Font font, int dispatch) {
+        TextLayouts layouts = (TextLayouts) (Object) text;
+
+        if (layouts.txoptimizations$frameLayout(font, dispatch, false) != null)
+            return false;
+
+        if (text.outlineColor() == 0) {
+            layouts.txoptimizations$setFrameLayout(font, dispatch, false, TextLayoutCache.prepareForFrame(font, text.string(), text.x(), text.y(), text.color(), text.dropShadow(), text.backgroundColor(), false));
+
+            return true;
+        }
+
+        layouts.txoptimizations$setFrameLayout(font, dispatch, true, TextLayoutCache.prepareForFrame(font, text.string(), text.x(), text.y(), text.outlineColor(), false, 0, true));
+        layouts.txoptimizations$setFrameLayout(font, dispatch, false, TextLayoutCache.prepareForFrame(font, text.string(), text.x(), text.y(), text.color(), false, 0, false));
+
+        return true;
     }
 
     private static boolean remember(TextFeatureRenderer.Content.Text text, Font font, int generation, boolean outline, Font.@Nullable PreparedText layout) {

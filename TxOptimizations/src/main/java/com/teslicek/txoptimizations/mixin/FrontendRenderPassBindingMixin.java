@@ -14,6 +14,7 @@ import com.mojang.renderpearl.frontend.FrontendGpuDevice;
 import com.mojang.renderpearl.frontend.FrontendRenderPass;
 import com.mojang.renderpearl.frontend.FrontendRenderPipeline;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
+import com.teslicek.txoptimizations.HiddenDepthPass;
 import com.teslicek.txoptimizations.PipelinePassStamp;
 import com.teslicek.txoptimizations.PipelineUniforms;
 import com.teslicek.txoptimizations.TextureUniformBinding;
@@ -55,6 +56,10 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
 
     @Shadow
     private boolean constantsPushed;
+
+    @Shadow
+    @Final
+    private boolean hasDepthAttachment;
 
     @Shadow
     @Final
@@ -107,6 +112,9 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         if (stamp.txoptimizations$getValidatedPass() != this.txoptimizations$pass) {
             stamp.txoptimizations$setValidatedPass(this.txoptimizations$pass);
             this.txoptimizations$validateColorTargets(frontendPipeline);
+
+            if (frontendPipeline.wantsDepthTexture() && !this.hasDepthAttachment && ((HiddenDepthPass) this.backend).txoptimizations$hidesDepth())
+                throw new IllegalStateException("Render pipeline " + frontendPipeline.name() + " tests depth in a pass without a depth attachment that continues a rendering with one");
         }
 
         this.boundPipeline = frontendPipeline;

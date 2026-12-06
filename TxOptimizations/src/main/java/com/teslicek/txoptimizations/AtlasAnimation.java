@@ -34,13 +34,13 @@ import org.lwjgl.system.MemoryUtil;
 
 public final class AtlasAnimation implements AutoCloseable {
 
-    private static final int SPRITES_PER_DRAW = 256;
-    private static final int SPRITE_BYTES     = 12 * Integer.BYTES;
-    private static final int HEADER_BYTES     = 4 * Integer.BYTES;
-    private static final int LEVEL_SHIFT      = 3;
-    private static final int CORNERS          = 6;
+    static final int SPRITES_PER_DRAW = 256;
+    static final int SPRITE_BYTES     = 12 * Integer.BYTES;
+    static final int HEADER_BYTES     = 4 * Integer.BYTES;
+    static final int LEVEL_SHIFT      = 3;
+    static final int CORNERS          = 6;
 
-    private static final RenderPipeline PIPELINE = RenderPipeline.builder()
+    static final RenderPipeline PIPELINE = RenderPipeline.builder()
         .withLocation(Identifier.fromNamespaceAndPath("txoptimizations", "pipeline/animate_sprites"))
         .withVertexShader(Identifier.fromNamespaceAndPath("txoptimizations", "shaderc/animate_sprites"))
         .withFragmentShader(Identifier.fromNamespaceAndPath("txoptimizations", "shaderc/animate_sprites"))
@@ -179,9 +179,7 @@ public final class AtlasAnimation implements AutoCloseable {
                 long address = NativeWrites.at(pending.data, offset, bytes);
                 int  written = 0;
 
-                MemoryUtil.memPutInt(address, this.atlasWidth);
-                MemoryUtil.memPutInt(address + 4, this.atlasHeight);
-                MemoryUtil.memPutLong(address + 8, 0L);
+                putHeader(address, this.atlasWidth, this.atlasHeight);
 
                 while (written < count) {
                     AnimatedSprite sprite = sheet.sprites[next ++];
@@ -267,6 +265,27 @@ public final class AtlasAnimation implements AutoCloseable {
         bySize.add(sized);
 
         return sized;
+    }
+
+    static void putHeader(long address, int atlasWidth, int atlasHeight) {
+        MemoryUtil.memPutInt(address, atlasWidth);
+        MemoryUtil.memPutInt(address + 4, atlasHeight);
+        MemoryUtil.memPutLong(address + 8, 0L);
+    }
+
+    static void putSprite(long address, int slotX, int slotY, int padding, int width, int height, int progress, int frameX, int frameY, int nextX, int nextY) {
+        MemoryUtil.memPutInt(address, slotX);
+        MemoryUtil.memPutInt(address + 4, slotY);
+        MemoryUtil.memPutInt(address + 8, width + padding * 2);
+        MemoryUtil.memPutInt(address + 12, height + padding * 2);
+        MemoryUtil.memPutInt(address + 16, padding);
+        MemoryUtil.memPutInt(address + 20, width);
+        MemoryUtil.memPutInt(address + 24, height);
+        MemoryUtil.memPutInt(address + 28, progress);
+        MemoryUtil.memPutInt(address + 32, frameX);
+        MemoryUtil.memPutInt(address + 36, frameY);
+        MemoryUtil.memPutInt(address + 40, nextX);
+        MemoryUtil.memPutInt(address + 44, nextY);
     }
 
     private record Animated(TextureAtlasSprite sprite, SpriteContents.AnimationState state) {
@@ -368,8 +387,6 @@ public final class AtlasAnimation implements AutoCloseable {
         private final boolean                       interpolate;
         private final int                           slotX;
         private final int                           slotY;
-        private final int                           slotWidth;
-        private final int                           slotHeight;
         private final int                           padding;
         private final int                           width;
         private final int                           height;
@@ -387,8 +404,6 @@ public final class AtlasAnimation implements AutoCloseable {
             this.padding     = sprite.padding;
             this.width       = sprite.contents().width();
             this.height      = sprite.contents().height();
-            this.slotWidth   = this.width + this.padding * 2;
-            this.slotHeight  = this.height + this.padding * 2;
             this.frameX      = new int[frames.size()];
             this.frameY      = new int[frames.size()];
             this.times       = new int[frames.size()];
@@ -408,18 +423,7 @@ public final class AtlasAnimation implements AutoCloseable {
             int next     = this.interpolate ? (position + 1) % this.times.length : position;
             int progress = this.interpolate ? (int) ((float) this.state.subFrame / this.times[position] * 1000.0F) : 0;
 
-            MemoryUtil.memPutInt(address, this.slotX);
-            MemoryUtil.memPutInt(address + 4, this.slotY);
-            MemoryUtil.memPutInt(address + 8, this.slotWidth);
-            MemoryUtil.memPutInt(address + 12, this.slotHeight);
-            MemoryUtil.memPutInt(address + 16, this.padding);
-            MemoryUtil.memPutInt(address + 20, this.width);
-            MemoryUtil.memPutInt(address + 24, this.height);
-            MemoryUtil.memPutInt(address + 28, progress);
-            MemoryUtil.memPutInt(address + 32, this.frameX[position]);
-            MemoryUtil.memPutInt(address + 36, this.frameY[position]);
-            MemoryUtil.memPutInt(address + 40, this.frameX[next]);
-            MemoryUtil.memPutInt(address + 44, this.frameY[next]);
+            putSprite(address, this.slotX, this.slotY, this.padding, this.width, this.height, progress, this.frameX[position], this.frameY[position], this.frameX[next], this.frameY[next]);
         }
     }
 }

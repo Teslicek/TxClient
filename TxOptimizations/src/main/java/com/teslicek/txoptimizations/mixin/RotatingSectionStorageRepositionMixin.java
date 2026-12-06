@@ -3,13 +3,17 @@ package com.teslicek.txoptimizations.mixin;
 import com.teslicek.txoptimizations.SectionGridRecenter;
 import com.teslicek.txoptimizations.SectionSubset;
 import java.util.stream.IntStream;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.RotatingSectionStorage;
 import net.minecraft.core.SectionPos;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(value = RotatingSectionStorage.class, priority = 999)
 public abstract class RotatingSectionStorageRepositionMixin<T extends RotatingSectionStorage.Value> {
@@ -40,6 +44,20 @@ public abstract class RotatingSectionStorageRepositionMixin<T extends RotatingSe
     @Shadow
     protected abstract int getSectionIndex(int x, int y, int z);
 
+    @Unique
+    private @Nullable SectionPos txoptimizations$placedCenter;
+
+    @ModifyArg(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/RotatingSectionStorage$ValueCreator;createValue(IJ)Lnet/minecraft/client/RotatingSectionStorage$Value;"), index = 1, require = 1)
+    private long txoptimizations$placeAroundCamera(long sectionNode) {
+        if (this.txoptimizations$placedCenter == null)
+            this.txoptimizations$placedCenter = SectionPos.of(Minecraft.getInstance().gameRenderer.mainCamera().position());
+
+        SectionPos center = this.txoptimizations$placedCenter;
+        int        size   = this.sectionGridSizeXZ;
+
+        return SectionPos.asLong(txoptimizations$sectionAt(SectionPos.x(sectionNode), center.x() - this.radius, size), SectionPos.y(sectionNode), txoptimizations$sectionAt(SectionPos.z(sectionNode), center.z() - this.radius, size));
+    }
+
     @Overwrite
     public boolean repositionCenter(SectionPos newCenterSectionPos) {
         if (newCenterSectionPos.equals(this.centerSectionPos))
@@ -51,7 +69,9 @@ public abstract class RotatingSectionStorageRepositionMixin<T extends RotatingSe
 
         SectionSubset.DIRTY.beginChange();
 
-        if (Math.abs((long) newCenterSectionPos.x() - previous.x()) < this.sectionGridSizeXZ && Math.abs((long) newCenterSectionPos.z() - previous.z()) < this.sectionGridSizeXZ)
+        if (this.txoptimizations$placedCenter != null)
+            this.txoptimizations$moveFromPlacement(newCenterSectionPos, lowestX, lowestZ);
+        else if (Math.abs((long) newCenterSectionPos.x() - previous.x()) < this.sectionGridSizeXZ && Math.abs((long) newCenterSectionPos.z() - previous.z()) < this.sectionGridSizeXZ)
             this.txoptimizations$moveShifted(lowestX, lowestZ, previous.x() - this.radius, previous.z() - this.radius);
         else
             this.txoptimizations$moveAll(lowestX, lowestZ);
@@ -61,6 +81,16 @@ public abstract class RotatingSectionStorageRepositionMixin<T extends RotatingSe
         SectionSubset.DIRTY.endChange();
 
         return true;
+    }
+
+    @Unique
+    private void txoptimizations$moveFromPlacement(SectionPos newCenterSectionPos, int lowestX, int lowestZ) {
+        SectionPos placed = this.txoptimizations$placedCenter;
+
+        this.txoptimizations$placedCenter = null;
+
+        if (placed.x() != newCenterSectionPos.x() || placed.z() != newCenterSectionPos.z())
+            this.txoptimizations$moveAll(lowestX, lowestZ);
     }
 
     @Unique

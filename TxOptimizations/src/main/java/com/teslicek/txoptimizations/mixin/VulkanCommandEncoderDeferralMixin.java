@@ -13,7 +13,9 @@ import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanRenderPass;
 import com.mojang.renderpearl.backend.vulkan.checkpoints.CheckpointExtension;
+import com.teslicek.txoptimizations.HiddenDepthPass;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -44,6 +46,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(value = VulkanCommandEncoder.class, priority = 999)
 public abstract class VulkanCommandEncoderDeferralMixin {
 
+    @Unique
+    private static final int IMAGE_ENTRY = 5;
+
+    @Unique
+    private static final int NO_IMAGE_ENTRY = -1;
+
+    @Unique
+    private static final int INDEXED_IMAGES = 16;
+
     @Shadow
     private VkCommandBuffer currentCommandBuffer;
 
@@ -63,6 +74,9 @@ public abstract class VulkanCommandEncoderDeferralMixin {
 
     @Unique
     private final LongArrayList txoptimizations$pendingImages = new LongArrayList();
+
+    @Unique
+    private final Long2IntOpenHashMap txoptimizations$lastPendingImage = txoptimizations$imageIndex();
 
     @Unique
     private final long[] txoptimizations$rangeScratch = new long[3];
@@ -160,7 +174,9 @@ public abstract class VulkanCommandEncoderDeferralMixin {
 
     @Inject(method = "clearDepthTexture", at = @At("HEAD"), cancellable = true)
     private void txoptimizations$deferDepthClear(GpuTexture depthTexture, double clearDepth, CallbackInfo ci) {
-        this.txoptimizations$flushClears();
+        if (this.txoptimizations$clearColorTexture != null || this.txoptimizations$clearDepthTexture != null && this.txoptimizations$clearDepthTexture != depthTexture)
+            this.txoptimizations$flushClears();
+
         this.txoptimizations$clearDepthTexture = depthTexture;
         this.txoptimizations$clearDepth        = clearDepth;
         ci.cancel();
@@ -181,10 +197,12 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         if (!this.txoptimizations$canContinue(descriptor))
             return;
 
-        VkCommandBuffer  commandBuffer = this.currentCommandBuffer;
-        Supplier<String> previousLabel = this.txoptimizations$suspendedPass.getLabel();
-        VulkanDebug      debug         = this.device.instance().debug();
-        GpuTextureView   output        = txoptimizations$outputView(descriptor);
+        VkCommandBuffer                                 commandBuffer = this.currentCommandBuffer;
+        Supplier<String>                                previousLabel = this.txoptimizations$suspendedPass.getLabel();
+        VulkanDebug                                     debug         = this.device.instance().debug();
+        GpuTextureView                                  output        = txoptimizations$outputView(descriptor);
+        RenderPassDescriptor                            instance      = this.txoptimizations$suspendedDescriptor;
+        RenderPassDescriptor.Attachment<OptionalDouble> instanceDepth = instance.depthAttachment();
 
         debug.endDebugGroup(commandBuffer);
         this.checkpointStorage.recordCheckpoint(commandBuffer, CheckpointExtension.CheckpointType.END_RENDER_PASS, previousLabel);
@@ -193,8 +211,11 @@ public abstract class VulkanCommandEncoderDeferralMixin {
 
         this.txoptimizations$suspendedPass       = null;
         this.txoptimizations$suspendedDescriptor = null;
-        this.txoptimizations$openDescriptor      = descriptor;
-        this.currentRenderPass                   = new VulkanRenderPass(this.device, (VulkanCommandEncoder) (Object) this, commandBuffer, this.checkpointStorage, descriptor.renderArea(), output == null ? 0 : output.getWidth(0), output == null ? 0 : output.getHeight(0), descriptor.depthAttachment() != null, descriptor.label());
+        this.txoptimizations$openDescriptor      = instance;
+        this.currentRenderPass                   = new VulkanRenderPass(this.device, (VulkanCommandEncoder) (Object) this, commandBuffer, this.checkpointStorage, descriptor.renderArea(), output == null ? 0 : output.getWidth(0), output == null ? 0 : output.getHeight(0), instanceDepth != null, descriptor.label());
+
+        if (descriptor.depthAttachment() == null && instanceDepth != null)
+            ((HiddenDepthPass) this.currentRenderPass).txoptimizations$hideDepth(instanceDepth.textureView().texture());
 
         if (this.txoptimizations$clearDepthTexture != null)
             this.txoptimizations$clearDepthInPass(commandBuffer, descriptor.renderArea());
@@ -223,7 +244,7 @@ public abstract class VulkanCommandEncoderDeferralMixin {
 
     @ModifyVariable(method = "createRenderPass", at = @At("HEAD"), argsOnly = true)
     private RenderPassDescriptor txoptimizations$clearOnLoad(RenderPassDescriptor descriptor) {
-        if (this.txoptimizations$clearColorTexture == null && this.txoptimizations$clearDepthTexture == null)
+        if (this.txoptimizations$clearColorTexture == null && this.txoptimizations$clearDepthTexture == null || this.txoptimizations$canContinue(descriptor))
             return descriptor;
 
         RenderPass.RenderArea                                      area   = descriptor.renderArea();
@@ -323,7 +344,7 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         if (this.txoptimizations$uploadBuffer != 0L)
             this.txoptimizations$addPending(this.txoptimizations$uploadBuffer, this.txoptimizations$uploadStart, this.txoptimizations$uploadEnd);
         else
-            this.txoptimizations$pendingImages.addElements(this.txoptimizations$pendingImages.size(), this.txoptimizations$uploadImage, 0, 4);
+            this.txoptimizations$addPendingImage();
 
         if (this.txoptimizations$readBuffer != 0L)
             this.txoptimizations$addPending(this.txoptimizations$readBuffer, this.txoptimizations$readStart, this.txoptimizations$readEnd);
@@ -363,12 +384,24 @@ public abstract class VulkanCommandEncoderDeferralMixin {
     private boolean txoptimizations$overlapsPendingImage(long[] rect) {
         LongArrayList images = this.txoptimizations$pendingImages;
 
-        for (int index = 0; index < images.size(); index += 4) {
-            if (images.getLong(index) == rect[0] && images.getLong(index + 1) == rect[1] && txoptimizations$overlaps(images.getLong(index + 2), rect[2]) && txoptimizations$overlaps(images.getLong(index + 3), rect[3]))
+        for (int entry = this.txoptimizations$lastPendingImage.get(rect[0]); entry != NO_IMAGE_ENTRY; entry = (int) images.getLong(entry * IMAGE_ENTRY + 4)) {
+            int at = entry * IMAGE_ENTRY;
+
+            if (images.getLong(at + 1) == rect[1] && txoptimizations$overlaps(images.getLong(at + 2), rect[2]) && txoptimizations$overlaps(images.getLong(at + 3), rect[3]))
                 return true;
         }
 
         return false;
+    }
+
+    @Unique
+    private void txoptimizations$addPendingImage() {
+        LongArrayList images = this.txoptimizations$pendingImages;
+        long[]        rect   = this.txoptimizations$uploadImage;
+        int           entry  = images.size() / IMAGE_ENTRY;
+
+        images.addElements(images.size(), rect, 0, 4);
+        images.add(this.txoptimizations$lastPendingImage.put(rect[0], entry));
     }
 
     @Unique
@@ -403,7 +436,7 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         RenderPassDescriptor.Attachment<OptionalDouble> previousDepth = previous.depthAttachment();
 
         if (depth == null || previousDepth == null)
-            return depth == previousDepth && this.txoptimizations$clearDepthTexture == null;
+            return depth == null && this.txoptimizations$clearDepthTexture == null;
 
         if (depth.textureView() != previousDepth.textureView() || depth.clearValue().isPresent())
             return false;
@@ -487,6 +520,8 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         this.txoptimizations$barrierPending = false;
         this.txoptimizations$pendingRanges.clear();
         this.txoptimizations$pendingImages.clear();
+        this.txoptimizations$lastPendingImage.clear();
+        this.txoptimizations$lastPendingImage.trim(INDEXED_IMAGES);
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VulkanCommandEncoder.memoryBarrier(this.currentCommandBuffer, stack);
@@ -564,6 +599,15 @@ public abstract class VulkanCommandEncoderDeferralMixin {
             view = descriptor.depthAttachment().textureView();
 
         return view;
+    }
+
+    @Unique
+    private static Long2IntOpenHashMap txoptimizations$imageIndex() {
+        Long2IntOpenHashMap index = new Long2IntOpenHashMap(INDEXED_IMAGES);
+
+        index.defaultReturnValue(NO_IMAGE_ENTRY);
+
+        return index;
     }
 
     @Unique

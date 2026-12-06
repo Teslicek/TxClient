@@ -1,6 +1,7 @@
 package com.teslicek.txoptimizations.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -23,9 +24,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(targets = "net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer$Group")
 public abstract class RenderTypeFeatureRendererGroupMixin implements OutlineDrawGroup {
@@ -40,9 +39,11 @@ public abstract class RenderTypeFeatureRendererGroupMixin implements OutlineDraw
         return ParallelFeatures.projectionType();
     }
 
-    @Inject(method = "getOrAddDraw", at = @At("RETURN"))
-    private void txoptimizations$tagRenderType(CallbackInfoReturnable<StagedVertexBuffer.Draw> cir, @Local PreparedRenderType prepared) {
-        ((GpuCubeDraw) cir.getReturnValue()).txoptimizations$setPrepared(prepared);
+    @ModifyReturnValue(method = "getOrAddDraw", at = @At("RETURN"))
+    private StagedVertexBuffer.Draw txoptimizations$tagRenderType(StagedVertexBuffer.Draw draw, @Local PreparedRenderType prepared) {
+        ((GpuCubeDraw) draw).txoptimizations$setPrepared(prepared);
+
+        return draw;
     }
 
     @Shadow

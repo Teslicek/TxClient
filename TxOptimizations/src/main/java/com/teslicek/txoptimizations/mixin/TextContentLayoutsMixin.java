@@ -22,6 +22,18 @@ public abstract class TextContentLayoutsMixin implements TextLayouts {
     @Unique
     private Font.@Nullable PreparedText txoptimizations$outline;
 
+    @Unique
+    private @Nullable Font txoptimizations$frameFont;
+
+    @Unique
+    private int txoptimizations$frameDispatch;
+
+    @Unique
+    private Font.@Nullable PreparedText txoptimizations$frameText;
+
+    @Unique
+    private Font.@Nullable PreparedText txoptimizations$frameOutline;
+
     @Override
     public Font.@Nullable PreparedText txoptimizations$layout(Font font, int generation, boolean outline) {
         if (this.txoptimizations$font != font || this.txoptimizations$generation != generation)
@@ -43,5 +55,28 @@ public abstract class TextContentLayoutsMixin implements TextLayouts {
             this.txoptimizations$outline = layout;
         else
             this.txoptimizations$text = layout;
+    }
+
+    @Override
+    public Font.@Nullable PreparedText txoptimizations$frameLayout(Font font, int dispatch, boolean outline) {
+        if (this.txoptimizations$frameFont != font || this.txoptimizations$frameDispatch != dispatch)
+            return null;
+
+        return outline ? this.txoptimizations$frameOutline : this.txoptimizations$frameText;
+    }
+
+    @Override
+    public void txoptimizations$setFrameLayout(Font font, int dispatch, boolean outline, Font.PreparedText layout) {
+        if (this.txoptimizations$frameFont != font || this.txoptimizations$frameDispatch != dispatch) {
+            this.txoptimizations$frameFont     = font;
+            this.txoptimizations$frameDispatch = dispatch;
+            this.txoptimizations$frameText     = null;
+            this.txoptimizations$frameOutline  = null;
+        }
+
+        if (outline)
+            this.txoptimizations$frameOutline = layout;
+        else
+            this.txoptimizations$frameText = layout;
     }
 }

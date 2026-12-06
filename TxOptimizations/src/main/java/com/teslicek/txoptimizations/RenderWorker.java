@@ -21,6 +21,10 @@ public final class RenderWorker {
     private RenderWorker() {
     }
 
+    public static Thread thread() {
+        return WORKER;
+    }
+
     public static boolean isCurrent() {
         return Thread.currentThread() == WORKER;
     }

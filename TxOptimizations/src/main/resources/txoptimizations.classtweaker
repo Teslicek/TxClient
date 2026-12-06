@@ -166,3 +166,6 @@ accessible class net/minecraft/client/renderer/state/gui/GuiRenderState$Node
 accessible field net/minecraft/client/resources/model/ModelManager bakedItemStackModels Ljava/util/Map;
 accessible field net/minecraft/client/resources/model/ModelManager itemProperties Ljava/util/Map;
 accessible field net/minecraft/client/model/geom/ModelPart cubes Ljava/util/List;
+
+# Palette container lock word
+mutable field net/minecraft/world/level/chunk/PalettedContainer threadingDetector Lnet/minecraft/util/ThreadingDetector;

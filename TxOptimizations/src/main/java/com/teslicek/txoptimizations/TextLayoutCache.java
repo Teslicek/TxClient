@@ -69,17 +69,46 @@ public final class TextLayoutCache {
         if (known != null)
             return known;
 
+        boolean onWorker = ParallelFeatures.isWorkerThread();
+
+        if (onWorker) {
+            Font.PreparedText frame = content.txoptimizations$frameLayout(font, ParallelFeatures.textDispatch(), outline);
+
+            if (frame != null)
+                return frame;
+        }
+
         Font.PreparedText cached = caches.find(font, text, x, y, color, dropShadow, backgroundColor, false, outline);
 
         if (cached != null)
             return cached;
 
-        Font.PreparedText prepared = prepare(font, text, x, y, color, dropShadow, backgroundColor, outline);
+        if (!isStable(text)) {
+            if (onWorker)
+                throw new IllegalStateException("World text that cannot be cached reached a feature worker without a layout for this frame");
 
-        if (!isStable(text))
-            return prepared;
+            return prepare(font, text, x, y, color, dropShadow, backgroundColor, outline);
+        }
 
-        return caches.put(prepared, font, text, x, y, color, dropShadow, backgroundColor, false, outline);
+        return caches.put(prepare(font, text, x, y, color, dropShadow, backgroundColor, outline), font, text, x, y, color, dropShadow, backgroundColor, false, outline);
+    }
+
+    public static boolean isScrambled(FormattedCharSequence text) {
+        boolean[] scrambled = new boolean[1];
+        boolean   resource  = text.accept((position, style, codepoint) -> {
+            scrambled[0] |= style.isObfuscated();
+
+            return style.getFont() instanceof FontDescription.Resource;
+        });
+
+        return resource && scrambled[0];
+    }
+
+    public static Font.PreparedText prepareForFrame(Font font, FormattedCharSequence text, float x, float y, int color, boolean dropShadow, int backgroundColor, boolean outline) {
+        if (!RenderWorker.isCurrent())
+            throw new IllegalStateException("Scrambled world text is laid out off the render worker");
+
+        return prepare(font, text, x, y, color, dropShadow, backgroundColor, outline);
     }
 
     public static Font.PreparedText storeSegmented(Font.PreparedText prepared, Font font, FormattedCharSequence text, float x, float y, int color, boolean dropShadow, int backgroundColor, boolean includeEmpty) {

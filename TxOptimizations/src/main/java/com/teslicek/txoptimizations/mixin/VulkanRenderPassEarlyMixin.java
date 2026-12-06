@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
@@ -15,10 +16,12 @@ import com.mojang.renderpearl.backend.vulkan.VulkanRenderPipeline;
 import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
 import com.teslicek.txoptimizations.DynamicStateCache;
+import com.teslicek.txoptimizations.HiddenDepthPass;
 import com.teslicek.txoptimizations.PipelineLayoutKey;
 import com.teslicek.txoptimizations.TexelViewCache;
 import it.unimi.dsi.fastutil.objects.ReferenceList;
 import java.util.List;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -41,7 +44,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = VulkanRenderPass.class, priority = 999)
-public abstract class VulkanRenderPassEarlyMixin {
+public abstract class VulkanRenderPassEarlyMixin implements HiddenDepthPass {
 
     @WrapWithCondition(method = "<init>", at = @At(value = "INVOKE", target = "Lorg/lwjgl/vulkan/VK12;vkCmdSetViewport(Lorg/lwjgl/vulkan/VkCommandBuffer;ILorg/lwjgl/vulkan/VkViewport$Buffer;)V"))
     private boolean txoptimizations$setChangedViewport(VkCommandBuffer commandBuffer, int firstViewport, VkViewport.Buffer viewports) {
@@ -100,6 +103,32 @@ public abstract class VulkanRenderPassEarlyMixin {
     @Shadow
     @Final
     protected ReferenceList<Object> uniforms;
+
+    @Shadow
+    @Final
+    private Supplier<String> label;
+
+    @Unique
+    private GpuTexture txoptimizations$hiddenDepth;
+
+    @Override
+    public void txoptimizations$hideDepth(GpuTexture depth) {
+        this.txoptimizations$hiddenDepth = depth;
+    }
+
+    @Override
+    public boolean txoptimizations$hidesDepth() {
+        return this.txoptimizations$hiddenDepth != null;
+    }
+
+    @Overwrite
+    public void setUniform(int index, @Nullable Object value) {
+        if (this.txoptimizations$hiddenDepth != null && value instanceof TextureViewAndSampler binding && binding.view().texture() == this.txoptimizations$hiddenDepth)
+            throw new IllegalStateException("Render pass " + this.label.get() + " samples " + this.txoptimizations$hiddenDepth.getLabel() + ", the depth attachment of the rendering it continues");
+
+        this.uniforms.set(index, value);
+        this.anyDescriptorDirty = true;
+    }
 
     @Overwrite
     private void pushDescriptors() {

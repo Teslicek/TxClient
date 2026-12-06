@@ -6,6 +6,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.debug.DebugEntrySystemSpecs;
 
 public final class ClassPreload {
 
@@ -27,6 +28,7 @@ public final class ClassPreload {
                 Class.forName(name, false, loader).getDeclaredConstructors();
 
             Class.forName(INITIALIZE, true, loader);
+            DebugEntrySystemSpecs.getCpuInfo();
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         } catch (ClassNotFoundException exception) {

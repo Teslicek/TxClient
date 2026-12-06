@@ -26,6 +26,10 @@ public final class PresentThread {
     private PresentThread() {
     }
 
+    public static Thread thread() {
+        return WORKER;
+    }
+
     public static void arm(GpuSurface frameSurface) {
         if (armed != null)
             throw new IllegalStateException("The frame present is already armed");

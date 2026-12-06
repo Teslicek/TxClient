@@ -1,13 +1,10 @@
 package com.teslicek.txoptimizations.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.teslicek.txoptimizations.AnimationUploads;
 import com.teslicek.txoptimizations.AtlasAnimation;
 import com.teslicek.txoptimizations.RenderWorker;
+import com.teslicek.txoptimizations.StaticSprites;
 import java.util.List;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.SpriteLoader;
@@ -78,28 +75,12 @@ public abstract class TextureAtlasMixin {
         this.txoptimizations$animation.prepare(this.mipViews);
     }
 
-    @Unique
-    private GpuTexture txoptimizations$scratchTexture;
+    @Inject(method = "uploadInitialContents", at = @At("HEAD"), cancellable = true)
+    private void txoptimizations$drawStaticSprites(CallbackInfo ci) {
+        if (!StaticSprites.draw(this.location, this.sprites, this.width, this.height, this.mipViews))
+            return;
 
-    @Unique
-    private GpuTextureView txoptimizations$scratchView;
-
-    @WrapOperation(method = "uploadInitialContents", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuDevice;createTextureView(Lcom/mojang/renderpearl/api/textures/GpuTexture;)Lcom/mojang/renderpearl/api/textures/GpuTextureView;"))
-    private GpuTextureView txoptimizations$shareScratchView(GpuDevice device, GpuTexture scratchTexture, Operation<GpuTextureView> original) {
-        if (scratchTexture == this.txoptimizations$scratchTexture)
-            return this.txoptimizations$scratchView;
-
-        GpuTextureView view = original.call(device, scratchTexture);
-
-        this.txoptimizations$scratchTexture = scratchTexture;
-        this.txoptimizations$scratchView    = view;
-
-        return view;
-    }
-
-    @Inject(method = "uploadInitialContents", at = @At("TAIL"))
-    private void txoptimizations$forgetScratchView(CallbackInfo ci) {
-        this.txoptimizations$scratchTexture = null;
-        this.txoptimizations$scratchView    = null;
+        this.uploadAnimationFrames();
+        ci.cancel();
     }
 }
