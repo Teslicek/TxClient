@@ -12,7 +12,9 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.client.animation.KeyframeAnimation;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
@@ -25,9 +27,9 @@ public final class ModelCopies {
     private static final Layout                  UNSUPPORTED   = new Layout(false, new Field[0]);
     private static final Map<Source, List<Pair>> SOURCES       = new EnumMap<>(Source.class);
 
-    private static final ClassValue<Field[]> FIELDS = new ClassValue<>() {
+    private static final ClassValue<Reference[]> FIELDS = new ClassValue<>() {
         @Override
-        protected Field[] computeValue(Class<?> type) {
+        protected Reference[] computeValue(Class<?> type) {
             return walkedFields(type);
         }
     };
@@ -44,12 +46,15 @@ public final class ModelCopies {
     private ModelCopies() {
     }
 
-    public static void replace(Source source, Object originals, Object copies) {
+    public static <T> CompletableFuture<T> build(Supplier<T> copies) {
+        return CompletableFuture.supplyAsync(copies, task -> Thread.ofPlatform().daemon().name("TxOptimizations Model Copies").start(task));
+    }
+
+    public static void replace(Source source, Object originals, CompletableFuture<?> copies) {
         RenderSystem.assertOnRenderThread();
 
-        List<Pair>                current  = new Walk().pair(originals, copies);
-        List<Pair>                previous = SOURCES.put(source, current);
-        Map<ModelPart, ModelPart> byPart   = new IdentityHashMap<>();
+        List<Pair> current  = new Walk().pair(originals, copies.join());
+        List<Pair> previous = SOURCES.put(source, current);
 
         if (previous != null) {
             for (Pair pair : previous) {
@@ -62,6 +67,15 @@ public final class ModelCopies {
             link(pair.original, pair.copy, false);
             link(pair.copy, pair.original, true);
         }
+
+        int count = 0;
+
+        for (List<Pair> pairs : SOURCES.values()) {
+            for (Pair pair : pairs)
+                count += pair.originals.length;
+        }
+
+        Map<ModelPart, ModelPart> byPart = new IdentityHashMap<>(count);
 
         for (List<Pair> pairs : SOURCES.values()) {
             for (Pair pair : pairs) {
@@ -123,17 +137,17 @@ public final class ModelCopies {
         link.txoptimizations$setTwin(twin, copy);
     }
 
-    private static Field[] walkedFields(Class<?> type) {
-        List<Field> fields = new ArrayList<>();
+    private static Reference[] walkedFields(Class<?> type) {
+        List<Reference> fields = new ArrayList<>();
 
         for (Class<?> level = type; level != null && level.getName().startsWith(MINECRAFT); level = level.getSuperclass()) {
             for (Field field : level.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers()) && !field.getType().isPrimitive())
-                    fields.add(accessible(field));
+                    fields.add(new Reference(accessible(field), "." + field.getName()));
             }
         }
 
-        return fields.toArray(Field[]::new);
+        return fields.toArray(Reference[]::new);
     }
 
     private static Layout layout(Class<?> type) {
@@ -185,23 +199,35 @@ public final class ModelCopies {
         return true;
     }
 
-    private static void pairParts(ModelPart original, ModelPart copy, List<ModelPart> originals, List<ModelPart> copies, String path) {
+    private static void pairParts(ModelPart original, ModelPart copy, List<ModelPart> originals, List<ModelPart> copies, Step step, ArrayDeque<String> names) {
         if (original == copy)
-            throw new IllegalStateException(path + " shares a model part with its copy");
+            throw new IllegalStateException(partPath(step, names) + " shares a model part with its copy");
 
         if (original.cubes.size() != copy.cubes.size() || !original.children.keySet().equals(copy.children.keySet()))
-            throw new IllegalStateException(path + " is built differently in its copy");
+            throw new IllegalStateException(partPath(step, names) + " is built differently in its copy");
 
         for (int index = 0; index < original.cubes.size(); index ++) {
             if (original.cubes.get(index) == copy.cubes.get(index))
-                throw new IllegalStateException(path + " shares a model cube with its copy");
+                throw new IllegalStateException(partPath(step, names) + " shares a model cube with its copy");
         }
 
         originals.add(original);
         copies.add(copy);
 
-        for (Map.Entry<String, ModelPart> child : original.children.entrySet())
-            pairParts(child.getValue(), copy.children.get(child.getKey()), originals, copies, path + "/" + child.getKey());
+        for (Map.Entry<String, ModelPart> child : original.children.entrySet()) {
+            names.addLast(child.getKey());
+            pairParts(child.getValue(), copy.children.get(child.getKey()), originals, copies, step, names);
+            names.removeLast();
+        }
+    }
+
+    private static String partPath(Step step, ArrayDeque<String> names) {
+        StringBuilder path = new StringBuilder(step.path());
+
+        for (String name : names)
+            path.append('/').append(name);
+
+        return path.toString();
     }
 
     private static Field accessible(Field field) {
@@ -227,7 +253,14 @@ public final class ModelCopies {
         BLOCK_ENTITIES
     }
 
-    private record Step(@Nullable Object original, @Nullable Object copy, String path) {
+    private record Reference(Field field, String label) {
+    }
+
+    private record Step(@Nullable Object original, @Nullable Object copy, @Nullable Step parent, String label) {
+
+        private String path() {
+            return this.parent == null ? this.label : this.parent.path() + this.label;
+        }
     }
 
     private record Layout(boolean supported, Field[] references) {
@@ -250,10 +283,11 @@ public final class ModelCopies {
         private final Map<Object, Object> forward  = new IdentityHashMap<>();
         private final Map<Object, Object> backward = new IdentityHashMap<>();
         private final ArrayDeque<Step>    pending  = new ArrayDeque<>();
+        private final ArrayDeque<String>  names    = new ArrayDeque<>();
         private final List<Pair>          pairs    = new ArrayList<>();
 
         private List<Pair> pair(Object originals, Object copies) {
-            this.pending.push(new Step(originals, copies, "renderers"));
+            this.pending.push(new Step(originals, copies, null, "renderers"));
 
             while (!this.pending.isEmpty())
                 this.visit(this.pending.pop());
@@ -274,7 +308,7 @@ public final class ModelCopies {
 
             Class<?> type = original.getClass();
 
-            if (!walked(original) || !this.link(original, copy, step.path()) || original == copy)
+            if (!walked(original) || !this.link(original, copy, step) || original == copy)
                 return;
 
             if (type != copy.getClass())
@@ -282,45 +316,45 @@ public final class ModelCopies {
 
             if (original instanceof Model<?> model) {
                 if (type.getName().startsWith(MINECRAFT))
-                    this.pairModel(model, (Model<?>) copy, step.path());
+                    this.pairModel(model, (Model<?>) copy, step);
 
                 return;
             }
 
             if (original instanceof Object[] array) {
-                this.pushAll(array, (Object[]) copy, step.path());
+                this.pushAll(array, (Object[]) copy, step);
 
                 return;
             }
 
             if (original instanceof List<?> list) {
-                this.pushAll(list.toArray(), ((List<?>) copy).toArray(), step.path());
+                this.pushAll(list.toArray(), ((List<?>) copy).toArray(), step);
 
                 return;
             }
 
             if (original instanceof Map<?, ?> map) {
-                this.pushValues(map, (Map<?, ?>) copy, step.path());
+                this.pushValues(map, (Map<?, ?>) copy, step);
 
                 return;
             }
 
-            for (Field field : FIELDS.get(type))
-                this.pending.push(new Step(read(field, original), read(field, copy), step.path() + "." + field.getName()));
+            for (Reference field : FIELDS.get(type))
+                this.pending.push(new Step(read(field.field(), original), read(field.field(), copy), step, field.label()));
         }
 
-        private boolean link(Object original, Object copy, String path) {
+        private boolean link(Object original, Object copy, Step step) {
             Object known = this.forward.get(original);
 
             if (known != null) {
                 if (known != copy)
-                    throw new IllegalStateException(path + " reaches " + describe(original) + " paired with another copy");
+                    throw new IllegalStateException(step.path() + " reaches " + describe(original) + " paired with another copy");
 
                 return false;
             }
 
             if (this.backward.containsKey(copy) || original != copy && (this.forward.containsKey(copy) || this.backward.containsKey(original)))
-                throw new IllegalStateException(path + " pairs " + describe(original) + " with " + describe(copy) + " inconsistently");
+                throw new IllegalStateException(step.path() + " pairs " + describe(original) + " with " + describe(copy) + " inconsistently");
 
             this.forward.put(original, copy);
             this.backward.put(copy, original);
@@ -328,15 +362,15 @@ public final class ModelCopies {
             return true;
         }
 
-        private void pushAll(Object[] originals, Object[] copies, String path) {
+        private void pushAll(Object[] originals, Object[] copies, Step step) {
             if (originals.length != copies.length)
-                throw new IllegalStateException("Copied renderers differ at " + path + ": " + originals.length + " elements against " + copies.length);
+                throw new IllegalStateException("Copied renderers differ at " + step.path() + ": " + originals.length + " elements against " + copies.length);
 
             for (int index = 0; index < originals.length; index ++)
-                this.pending.push(new Step(originals[index], copies[index], path + "[" + index + "]"));
+                this.pending.push(new Step(originals[index], copies[index], step, "[" + index + "]"));
         }
 
-        private void pushValues(Map<?, ?> originals, Map<?, ?> copies, String path) {
+        private void pushValues(Map<?, ?> originals, Map<?, ?> copies, Step step) {
             if (originals.size() != copies.size())
                 return;
 
@@ -348,16 +382,16 @@ public final class ModelCopies {
             int index = 0;
 
             for (Map.Entry<?, ?> entry : originals.entrySet()) {
-                this.pending.push(new Step(entry.getValue(), copies.get(entry.getKey()), path + "{" + index + "}"));
+                this.pending.push(new Step(entry.getValue(), copies.get(entry.getKey()), step, "{" + index + "}"));
                 index ++;
             }
         }
 
-        private void pairModel(Model<?> original, Model<?> copy, String path) {
+        private void pairModel(Model<?> original, Model<?> copy, Step step) {
             List<ModelPart> originals = new ArrayList<>();
             List<ModelPart> copies    = new ArrayList<>();
 
-            pairParts(original.root(), copy.root(), originals, copies, path);
+            pairParts(original.root(), copy.root(), originals, copies, step, this.names);
 
             Layout layout = LAYOUTS.get(original.getClass());
 

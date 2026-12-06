@@ -1,12 +1,15 @@
 package com.teslicek.txoptimizations.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.teslicek.txoptimizations.AvatarModelLookup;
 import com.teslicek.txoptimizations.AvatarSkins;
 import com.teslicek.txoptimizations.ModelCopies;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.entity.ClientAvatarEntity;
 import net.minecraft.client.entity.ClientMannequin;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -70,12 +73,14 @@ public abstract class EntityRenderDispatcherMixin {
     @Shadow
     private Map<PlayerModelType, AvatarRenderer<ClientMannequin>> mannequinRenderers;
 
-    @Inject(method = "onResourceManagerReload", at = @At("TAIL"))
-    private void txoptimizations$copyModels(ResourceManager resourceManager, CallbackInfo ci, @Local EntityRendererProvider.Context context) {
-        List<Object> originals = List.of(this.renderers, this.playerRenderers, this.mannequinRenderers);
-        List<Object> copies    = List.of(EntityRenderers.createEntityRenderers(context), EntityRenderers.<AbstractClientPlayer>createAvatarRenderers(context), EntityRenderers.<ClientMannequin>createAvatarRenderers(context));
+    @Inject(method = "onResourceManagerReload", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EntityRenderers;createEntityRenderers(Lnet/minecraft/client/renderer/entity/EntityRendererProvider$Context;)Ljava/util/Map;"), require = 1)
+    private void txoptimizations$buildCopies(ResourceManager resourceManager, CallbackInfo ci, @Local EntityRendererProvider.Context context, @Share("copies") LocalRef<CompletableFuture<?>> copies) {
+        copies.set(ModelCopies.build(() -> List.of(EntityRenderers.createEntityRenderers(context), EntityRenderers.<AbstractClientPlayer>createAvatarRenderers(context), EntityRenderers.<ClientMannequin>createAvatarRenderers(context))));
+    }
 
-        ModelCopies.replace(ModelCopies.Source.ENTITIES, originals, copies);
+    @Inject(method = "onResourceManagerReload", at = @At("TAIL"))
+    private void txoptimizations$copyModels(ResourceManager resourceManager, CallbackInfo ci, @Share("copies") LocalRef<CompletableFuture<?>> copies) {
+        ModelCopies.replace(ModelCopies.Source.ENTITIES, List.of(this.renderers, this.playerRenderers, this.mannequinRenderers), copies.get());
     }
 
     @Redirect(method = "submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lnet/minecraft/client/renderer/state/level/CameraRenderState;DDDLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(DDD)V", ordinal = 2), require = 1)

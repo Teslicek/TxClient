@@ -22,7 +22,7 @@ import java.util.function.Supplier;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
-final class HudTileMask {
+public final class HudTileMask {
 
     private static final int              TILE       = 16;
     private static final int              TILE_BYTES = 4;
@@ -181,6 +181,10 @@ final class HudTileMask {
         this.edges[this.edgeCount ++] = Math.min(this.runEnd[first] * TILE, this.width) / scale;
         this.edges[this.edgeCount ++] = (this.height - this.runStart[first] * TILE) / scale;
         this.runEnd[first]            = 0;
+    }
+
+    public static RenderPipeline pipeline() {
+        return PIPELINE;
     }
 
     private record Mask(int serial, HudBlitAreas areas) {

@@ -55,6 +55,9 @@ public abstract class VulkanCommandEncoderDeferralMixin {
     @Unique
     private static final int INDEXED_IMAGES = 16;
 
+    @Unique
+    private static final int IMAGE_CHAIN = 64;
+
     @Shadow
     private VkCommandBuffer currentCommandBuffer;
 
@@ -370,7 +373,7 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         rect[2] = (long) x << 32 | x + width;
         rect[3] = (long) y << 32 | y + height;
 
-        if (this.txoptimizations$overlapsPendingImage(rect) || readBuffer != 0L && this.txoptimizations$overlapsPending(readBuffer, readStart, readEnd))
+        if (this.txoptimizations$needsImageBarrier(rect) || readBuffer != 0L && this.txoptimizations$overlapsPending(readBuffer, readStart, readEnd))
             this.txoptimizations$flushBarrier();
 
         this.txoptimizations$uploadBuffer = 0L;
@@ -381,13 +384,19 @@ public abstract class VulkanCommandEncoderDeferralMixin {
     }
 
     @Unique
-    private boolean txoptimizations$overlapsPendingImage(long[] rect) {
+    private boolean txoptimizations$needsImageBarrier(long[] rect) {
         LongArrayList images = this.txoptimizations$pendingImages;
+        int           walked = 0;
 
         for (int entry = this.txoptimizations$lastPendingImage.get(rect[0]); entry != NO_IMAGE_ENTRY; entry = (int) images.getLong(entry * IMAGE_ENTRY + 4)) {
             int at = entry * IMAGE_ENTRY;
 
             if (images.getLong(at + 1) == rect[1] && txoptimizations$overlaps(images.getLong(at + 2), rect[2]) && txoptimizations$overlaps(images.getLong(at + 3), rect[3]))
+                return true;
+
+            walked ++;
+
+            if (walked == IMAGE_CHAIN)
                 return true;
         }
 

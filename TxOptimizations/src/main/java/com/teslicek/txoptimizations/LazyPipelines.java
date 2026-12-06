@@ -3,6 +3,7 @@ package com.teslicek.txoptimizations;
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.teslicek.txoptimizations.hud.HudTileMask;
 import com.teslicek.txoptimizations.mixin.PipelineCacheAccessor;
 import com.teslicek.txoptimizations.mixin.RenderSystemPipelineCacheAccessor;
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ public final class LazyPipelines {
 
         lazy.addAll(remembered);
         lazy.addAll(REPLACED);
+        lazy.add(HudTileMask.pipeline());
         lazy.addAll(GpuCubes.variants(required, shaders));
         lazy.addAll(GpuCubes.variants(REPLACED, shaders));
         required.forEach(lazy::remove);

@@ -2,10 +2,13 @@ package com.teslicek.txoptimizations.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.teslicek.txoptimizations.BlockEntityDistance;
 import com.teslicek.txoptimizations.ModelCopies;
 import com.teslicek.txoptimizations.RendererCache;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -67,8 +70,13 @@ public abstract class BlockEntityRenderDispatcherMixin {
     @Shadow
     private Map<BlockEntityType<?>, BlockEntityRenderer<?, ?>> renderers;
 
+    @Inject(method = "onResourceManagerReload", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderers;createEntityRenderers(Lnet/minecraft/client/renderer/blockentity/BlockEntityRendererProvider$Context;)Ljava/util/Map;"), require = 1)
+    private void txoptimizations$buildCopies(ResourceManager resourceManager, CallbackInfo ci, @Local BlockEntityRendererProvider.Context context, @Share("copies") LocalRef<CompletableFuture<?>> copies) {
+        copies.set(ModelCopies.build(() -> BlockEntityRenderers.createEntityRenderers(context)));
+    }
+
     @Inject(method = "onResourceManagerReload", at = @At("TAIL"))
-    private void txoptimizations$copyModels(ResourceManager resourceManager, CallbackInfo ci, @Local BlockEntityRendererProvider.Context context) {
-        ModelCopies.replace(ModelCopies.Source.BLOCK_ENTITIES, this.renderers, BlockEntityRenderers.createEntityRenderers(context));
+    private void txoptimizations$copyModels(ResourceManager resourceManager, CallbackInfo ci, @Share("copies") LocalRef<CompletableFuture<?>> copies) {
+        ModelCopies.replace(ModelCopies.Source.BLOCK_ENTITIES, this.renderers, copies.get());
     }
 }
