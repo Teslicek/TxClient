@@ -809,7 +809,7 @@ The first time something appears in a session, the game loads every class it nee
 
 ### Processor name for the debug screen
 
-The first time the F3 screen opened in a session, the game asked Windows for the processor's name through WMI on the thread that draws the frame, which froze a real session for 3.3 seconds. The background thread that preloads classes now asks once after the game has loaded, and the debug screen and crash reports read the name it stored.
+The first time the F3 screen opened in a session, the game asked Windows for the processor's name through WMI on the thread that draws the frame, which froze a real session for 3.3 seconds. The background thread that preloads classes now asks once after the game has loaded, and the debug screen and crash reports read the name it stored. The background recording reads the same name for its report header; before 1.3.2 it read a Windows environment variable instead and stopped the game 5 minutes in when a launcher started it without that variable.
 
 ### Creative inventory
 
