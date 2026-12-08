@@ -1125,6 +1125,10 @@ Typing a command in chat updates the usage hint once the suggestions arrive, on 
 
 Every kind of entity numbers its synced data values from one shared table that maps each entity class to the last id it defined. Vanilla keeps that table in a plain hash map: a class adds its ids when it is first loaded, on whichever thread loads it, and every new entity reads the table, on the render thread and on the integrated server thread alike. When both create entities of classes that were not loaded yet, a read can land in the middle of the map growing, which crashed the game with an index out of bounds error while a world with many kinds of entities loaded. Reads now go to a finished copy of the table, and adding a class builds a new copy under a lock and publishes it in one step, so a read always sees a complete table. Every class gets the same ids as before, which servers rely on, and reading costs the same lookup as before.
 
+### Hologram text shadows
+
+Vanilla sends world text with an opaque color and no background of its own, such as the lines of a text display with a background, to the solid phase only while the level is being rendered, and it checks that with a global flag that it sets around the level render, where vanilla also submits the level's features. This mod submits the level's features on the main thread while the render worker draws the previous frame and sets that flag, so the check read whatever the render worker was doing at that moment. A test build counted the flag during the level submission: it read false for 3.9% of text submits at normal frame rates and for all of them at 10 fps, the limit Minecraft applies when an exclusive fullscreen window loses focus. Those submits went to the translucent text phase instead, drawn in a different order against the text display's translucent background, which made hologram text flicker and, at 10 fps, lose its shadow under the background. The check now reads true while the main thread submits the level and the render worker's own flag everywhere else, which is when vanilla's flag is true.
+
 ## Build
 
 ```

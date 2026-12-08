@@ -1,5 +1,6 @@
 package com.teslicek.txoptimizations.mixin;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.teslicek.txoptimizations.ModelCopies;
 import com.teslicek.txoptimizations.ModelReplay;
@@ -19,6 +20,7 @@ import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -80,6 +82,11 @@ public abstract class SubmitNodeCollectionMixin {
             return new TextFeatureRenderer.Content.Text(x, y, string, dropShadow, color, backgroundColor, outlineColor);
 
         return TextContentCache.text(x, y, string, dropShadow, color, backgroundColor, outlineColor);
+    }
+
+    @Redirect(method = "canRenderAsSolid", at = @At(value = "FIELD", target = "Lcom/mojang/blaze3d/systems/RenderSystem;isRenderingLevel:Z", opcode = Opcodes.GETSTATIC), require = 1)
+    private static boolean txoptimizations$submittingLevel() {
+        return RenderThreadStack.isMain() ? SubmitArena.isOpen() : RenderSystem.isRenderingLevel;
     }
 
     @Redirect(method = "nameTag", at = @At(value = "NEW", target = "(FFLnet/minecraft/util/FormattedCharSequence;ZIII)Lnet/minecraft/client/renderer/feature/TextFeatureRenderer$Content$Text;"), require = 1)
