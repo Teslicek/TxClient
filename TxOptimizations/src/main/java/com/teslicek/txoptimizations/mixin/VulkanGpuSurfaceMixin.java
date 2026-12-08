@@ -11,6 +11,8 @@ import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanQueue;
 import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
+import com.teslicek.txoptimizations.FramePath;
+import com.teslicek.txoptimizations.FrontSubmission;
 import com.teslicek.txoptimizations.PresentThread;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -65,6 +67,9 @@ public abstract class VulkanGpuSurfaceMixin {
 
     @Unique
     private static final long ALL_COMMANDS = 65536L;
+
+    @Unique
+    private static final long BLIT_STAGE = 0x400000000L;
 
     @Unique
     private static final long NO_STAGE = 0L;
@@ -169,7 +174,10 @@ public abstract class VulkanGpuSurfaceMixin {
         VulkanCommandEncoder encoder = (VulkanCommandEncoder) commandEncoder;
         VkCommandBuffer      blit    = this.txoptimizations$blit(index, texture, source, mip, width, height);
 
-        encoder.waitSemaphore(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, ALL_COMMANDS);
+        if (FramePath.frameUsesWorker())
+            ((FrontSubmission) ((VulkanCommandEncoderSubmissionAccessor) encoder).txoptimizations$submissionBuilder()).txoptimizations$waitInBatch(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, BLIT_STAGE);
+        else
+            encoder.waitSemaphore(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, ALL_COMMANDS);
         encoder.execute(blit);
         encoder.signalSemaphore(this.presentSemaphores[index], 0L, ALL_COMMANDS);
         ci.cancel();
@@ -270,7 +278,7 @@ public abstract class VulkanGpuSurfaceMixin {
 
             VkImageMemoryBarrier2.Buffer toTransfer = VkImageMemoryBarrier2.calloc(1, stack).sType$Default();
 
-            toTransfer.srcStageMask(0L);
+            toTransfer.srcStageMask(BLIT_STAGE);
             toTransfer.srcAccessMask(0L);
             toTransfer.dstStageMask(TRANSFER_STAGE);
             toTransfer.dstAccessMask(TRANSFER_WRITE);

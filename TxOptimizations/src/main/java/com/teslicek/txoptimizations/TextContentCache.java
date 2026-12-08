@@ -16,7 +16,7 @@ public final class TextContentCache {
     }
 
     public static TextFeatureRenderer.Content.Text text(float x, float y, FormattedCharSequence string, boolean dropShadow, int color, int backgroundColor, int outlineColor) {
-        int                              slot = System.identityHashCode(string) & SLOTS - 1;
+        int                              slot = HashCommon.mix(System.identityHashCode(string) + 31 * (color + 31 * (backgroundColor + 31 * outlineColor))) & SLOTS - 1;
         TextFeatureRenderer.Content.Text last = TEXTS[slot];
 
         if (last != null && last.string() == string && Float.floatToRawIntBits(last.x()) == Float.floatToRawIntBits(x) && Float.floatToRawIntBits(last.y()) == Float.floatToRawIntBits(y) && last.dropShadow() == dropShadow && last.color() == color && last.backgroundColor() == backgroundColor && last.outlineColor() == outlineColor)

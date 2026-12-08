@@ -82,6 +82,14 @@ public abstract class SubmitNodeCollectionMixin {
         return TextContentCache.text(x, y, string, dropShadow, color, backgroundColor, outlineColor);
     }
 
+    @Redirect(method = "nameTag", at = @At(value = "NEW", target = "(FFLnet/minecraft/util/FormattedCharSequence;ZIII)Lnet/minecraft/client/renderer/feature/TextFeatureRenderer$Content$Text;"), require = 1)
+    private static TextFeatureRenderer.Content.Text txoptimizations$reuseNameTag(float x, float y, FormattedCharSequence string, boolean dropShadow, int color, int backgroundColor, int outlineColor) {
+        if (!RenderThreadStack.ownsTextContent())
+            return new TextFeatureRenderer.Content.Text(x, y, string, dropShadow, color, backgroundColor, outlineColor);
+
+        return TextContentCache.text(x, y, string, dropShadow, color, backgroundColor, outlineColor);
+    }
+
     @Inject(method = "submitModel", at = @At("HEAD"), require = 1)
     private void txoptimizations$countModelSubmit(Model<?> model, Object state, PoseStack poseStack, RenderType renderType, int lightCoords, int overlayCoords, int tintedColor, @Nullable UvMapping uvMapping, int outlineColor, CallbackInfo ci) {
         ModelReplay.countSubmit(state);
