@@ -9,18 +9,12 @@ import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
-import com.mojang.renderpearl.backend.vulkan.VulkanGpuTextureView;
 import com.mojang.renderpearl.backend.vulkan.VulkanQueue;
 import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
-import com.teslicek.txoptimizations.FramePath;
-import com.teslicek.txoptimizations.FrontSubmission;
 import com.teslicek.txoptimizations.PresentThread;
-import com.teslicek.txoptimizations.ScreenCopyDraw;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.nio.LongBuffer;
-import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.KHRSwapchain;
@@ -73,9 +67,6 @@ public abstract class VulkanGpuSurfaceMixin {
     private static final long ALL_COMMANDS = 65536L;
 
     @Unique
-    private static final long BLIT_STAGE = 0x400000000L;
-
-    @Unique
     private static final long NO_STAGE = 0L;
 
     @Unique
@@ -83,15 +74,6 @@ public abstract class VulkanGpuSurfaceMixin {
 
     @Unique
     private static final long COLOR_WRITE = 256L;
-
-    @Unique
-    private static final long FRAGMENT_SHADER_STAGE = 128L;
-
-    @Unique
-    private static final int COLOR_ATTACHMENT_USAGE = 16;
-
-    @Unique
-    private static final int LAYOUT_COLOR_ATTACHMENT = 2;
 
     @Unique
     private static final int LAYOUT_UNDEFINED = 0;
@@ -114,10 +96,6 @@ public abstract class VulkanGpuSurfaceMixin {
     @Shadow
     @Final
     private VulkanDevice device;
-
-    @Shadow
-    @Final
-    private int swapchainImageFormat;
 
     @Shadow
     private long swapchain;
@@ -172,15 +150,6 @@ public abstract class VulkanGpuSurfaceMixin {
     @Unique
     private int[] txoptimizations$blitHeights = new int[0];
 
-    @Unique
-    private long[] txoptimizations$blitViews = new long[0];
-
-    @Unique
-    private long[] txoptimizations$targetViews = new long[0];
-
-    @Unique
-    private @Nullable ScreenCopyDraw txoptimizations$copyDraw;
-
     @Inject(method = "blitFromTexture", at = @At("HEAD"), cancellable = true)
     private void txoptimizations$reuseBlit(CommandEncoderBackend commandEncoder, GpuTextureView textureView, CallbackInfo ci) {
         if (GpuPassProfiler.isRunning() || this.swapchainOutOfDate)
@@ -197,16 +166,10 @@ public abstract class VulkanGpuSurfaceMixin {
         int  width  = Math.min(this.swapchainWidth, textureView.getWidth(0));
         int  height = Math.min(this.swapchainHeight, textureView.getHeight(0));
 
-        boolean              worker  = FramePath.frameUsesWorker();
-        int                  slot    = worker && ScreenCopyDraw.supports(this.swapchainImageFormat) ? index : index + this.swapchainImages.size();
-        long                 view    = ((VulkanGpuTextureView) textureView).vkImageView();
         VulkanCommandEncoder encoder = (VulkanCommandEncoder) commandEncoder;
-        VkCommandBuffer      blit    = this.txoptimizations$blit(slot, texture, source, view, mip, width, height);
+        VkCommandBuffer      blit    = this.txoptimizations$blit(index, texture, source, mip, width, height);
 
-        if (worker)
-            ((FrontSubmission) ((VulkanCommandEncoderSubmissionAccessor) encoder).txoptimizations$submissionBuilder()).txoptimizations$waitInBatch(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, BLIT_STAGE);
-        else
-            encoder.waitSemaphore(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, ALL_COMMANDS);
+        encoder.waitSemaphore(this.acquireSemaphores[this.currentAcquireSemaphore], 0L, ALL_COMMANDS);
         encoder.execute(blit);
         encoder.signalSemaphore(this.presentSemaphores[index], 0L, ALL_COMMANDS);
         ci.cancel();
@@ -223,61 +186,31 @@ public abstract class VulkanGpuSurfaceMixin {
 
         VulkanUtils.crashIfFailure(this.device, VK12.vkDeviceWaitIdle(vkDevice), "Failed to wait for the device before dropping screen copies");
         VK12.vkDestroyCommandPool(vkDevice, this.txoptimizations$blitPool, null);
-
-        for (long view : this.txoptimizations$targetViews) {
-            if (view != 0L)
-                Objects.requireNonNull(this.txoptimizations$copyDraw, "A swapchain view was made without the screen copy draw").destroyView(view);
-        }
-
         this.txoptimizations$blitPool     = 0L;
         this.txoptimizations$blits        = new VkCommandBuffer[0];
         this.txoptimizations$blitTextures = new Object[0];
-        this.txoptimizations$blitViews    = new long[0];
-        this.txoptimizations$targetViews  = new long[0];
-    }
-
-    @Inject(method = "close", at = @At("HEAD"))
-    private void txoptimizations$closeCopyDraw(CallbackInfo ci) {
-        if (this.txoptimizations$copyDraw == null)
-            return;
-
-        VulkanUtils.crashIfFailure(this.device, VK12.vkDeviceWaitIdle(this.device.vkDevice()), "Failed to wait for the device before dropping the screen copy draw");
-        this.txoptimizations$copyDraw.close();
-        this.txoptimizations$copyDraw = null;
-    }
-
-    @ModifyArg(method = "configure", at = @At(value = "INVOKE", target = "Lorg/lwjgl/vulkan/VkSwapchainCreateInfoKHR;imageUsage(I)Lorg/lwjgl/vulkan/VkSwapchainCreateInfoKHR;"))
-    private int txoptimizations$drawableSwapchain(int usage) {
-        if (!ScreenCopyDraw.supports(this.swapchainImageFormat))
-            return usage;
-
-        return usage | COLOR_ATTACHMENT_USAGE;
     }
 
     @Unique
-    private VkCommandBuffer txoptimizations$blit(int index, VulkanGpuTexture texture, long source, long view, int mip, int width, int height) {
-        if (this.txoptimizations$blits.length != this.swapchainImages.size() * 2)
+    private VkCommandBuffer txoptimizations$blit(int index, VulkanGpuTexture texture, long source, int mip, int width, int height) {
+        if (this.txoptimizations$blits.length != this.swapchainImages.size())
             this.txoptimizations$allocateBlits();
 
         VkCommandBuffer blit = this.txoptimizations$blits[index];
 
-        if (this.txoptimizations$blitSwapchains[index] == this.swapchain && this.txoptimizations$blitTextures[index] == texture && this.txoptimizations$blitSources[index] == source && this.txoptimizations$blitMips[index] == mip && this.txoptimizations$blitWidths[index] == width && this.txoptimizations$blitHeights[index] == height && this.txoptimizations$blitViews[index] == view)
+        if (this.txoptimizations$blitSwapchains[index] == this.swapchain && this.txoptimizations$blitTextures[index] == texture && this.txoptimizations$blitSources[index] == source && this.txoptimizations$blitMips[index] == mip && this.txoptimizations$blitWidths[index] == width && this.txoptimizations$blitHeights[index] == height)
             return blit;
 
         if (this.txoptimizations$blitSwapchains[index] != 0L)
             VulkanUtils.crashIfFailure(this.device, VK12.vkDeviceWaitIdle(this.device.vkDevice()), "Failed to wait for the device before recording a screen copy");
 
-        if (this.txoptimizations$copyDraw == null && index < this.swapchainImages.size())
-            this.txoptimizations$copyDraw = new ScreenCopyDraw(this.device, this.swapchainImageFormat);
-
-        this.txoptimizations$record(blit, index, source, view, mip, width, height);
+        this.txoptimizations$record(blit, this.swapchainImages.getLong(index), source, mip, width, height);
         this.txoptimizations$blitSwapchains[index] = this.swapchain;
         this.txoptimizations$blitTextures[index]   = texture;
         this.txoptimizations$blitSources[index]    = source;
         this.txoptimizations$blitMips[index]       = mip;
         this.txoptimizations$blitWidths[index]     = width;
         this.txoptimizations$blitHeights[index]    = height;
-        this.txoptimizations$blitViews[index]      = view;
 
         return blit;
     }
@@ -285,10 +218,10 @@ public abstract class VulkanGpuSurfaceMixin {
     @Unique
     private void txoptimizations$allocateBlits() {
         VkDevice vkDevice = this.device.vkDevice();
-        int      count    = this.swapchainImages.size() * 2;
+        int      count    = this.swapchainImages.size();
 
         if (this.txoptimizations$blitPool != 0L)
-            throw new IllegalStateException("Screen copies were allocated in " + this.txoptimizations$blits.length + " slots but the swapchain needs " + count);
+            throw new IllegalStateException("Screen copies were allocated for " + this.txoptimizations$blits.length + " swapchain images but the swapchain has " + count);
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkCommandPoolCreateInfo poolInfo = VkCommandPoolCreateInfo.calloc(stack).sType$Default();
@@ -323,15 +256,11 @@ public abstract class VulkanGpuSurfaceMixin {
             this.txoptimizations$blitMips       = new int[count];
             this.txoptimizations$blitWidths     = new int[count];
             this.txoptimizations$blitHeights    = new int[count];
-            this.txoptimizations$blitViews      = new long[count];
-            this.txoptimizations$targetViews    = new long[this.swapchainImages.size()];
         }
     }
 
     @Unique
-    private void txoptimizations$record(VkCommandBuffer blit, int index, long source, long view, int mip, int width, int height) {
-        long swapchainImage = this.swapchainImages.getLong(index % this.swapchainImages.size());
-
+    private void txoptimizations$record(VkCommandBuffer blit, long swapchainImage, long source, int mip, int width, int height) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkCommandBufferBeginInfo beginInfo = VkCommandBufferBeginInfo.calloc(stack).sType$Default();
 
@@ -339,113 +268,58 @@ public abstract class VulkanGpuSurfaceMixin {
             VulkanUtils.crashIfFailure(this.device, VK12.vkResetCommandBuffer(blit, 0), "Failed to reset the screen copy command buffer");
             VulkanUtils.crashIfFailure(this.device, VK12.vkBeginCommandBuffer(blit, beginInfo), "Failed to begin the screen copy command buffer");
 
-            if (index < this.swapchainImages.size())
-                this.txoptimizations$recordDraw(blit, stack, Objects.requireNonNull(this.txoptimizations$copyDraw, "The screen copy draw was not created for a draw slot"), index, swapchainImage, view, width, height);
-            else
-                this.txoptimizations$recordBlit(blit, stack, swapchainImage, source, mip, width, height);
+            VkImageMemoryBarrier2.Buffer toTransfer = VkImageMemoryBarrier2.calloc(1, stack).sType$Default();
 
+            toTransfer.srcStageMask(0L);
+            toTransfer.srcAccessMask(0L);
+            toTransfer.dstStageMask(TRANSFER_STAGE);
+            toTransfer.dstAccessMask(TRANSFER_WRITE);
+            toTransfer.oldLayout(LAYOUT_UNDEFINED);
+            toTransfer.newLayout(LAYOUT_TRANSFER_DESTINATION);
+            toTransfer.srcQueueFamilyIndex(-1);
+            toTransfer.dstQueueFamilyIndex(-1);
+            toTransfer.image(swapchainImage);
+            txoptimizations$colorRange(toTransfer.subresourceRange());
+            KHRSynchronization2.vkCmdPipelineBarrier2KHR(blit, VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(toTransfer));
+
+            VkOffset3D.Buffer sourceOffsets      = VkOffset3D.calloc(2, stack);
+            VkOffset3D.Buffer destinationOffsets = VkOffset3D.calloc(2, stack);
+
+            sourceOffsets.get(0).set(0, 0, 0);
+            sourceOffsets.get(1).set(width, height, 1);
+            destinationOffsets.get(0).set(0, height, 0);
+            destinationOffsets.get(1).set(width, 0, 1);
+
+            VkImageBlit.Buffer region = VkImageBlit.calloc(1, stack);
+
+            region.srcSubresource(txoptimizations$colorLayers(VkImageSubresourceLayers.calloc(stack), mip));
+            region.srcOffsets(sourceOffsets);
+            region.dstSubresource(txoptimizations$colorLayers(VkImageSubresourceLayers.calloc(stack), 0));
+            region.dstOffsets(destinationOffsets);
+            VK12.vkCmdBlitImage(blit, source, LAYOUT_GENERAL, swapchainImage, LAYOUT_TRANSFER_DESTINATION, region, NEAREST_FILTER);
+
+            VkImageMemoryBarrier2.Buffer toPresent = VkImageMemoryBarrier2.calloc(1, stack).sType$Default();
+
+            toPresent.srcStageMask(TRANSFER_STAGE);
+            toPresent.srcAccessMask(TRANSFER_WRITE);
+            toPresent.dstStageMask(NO_STAGE);
+            toPresent.dstAccessMask(0L);
+            toPresent.oldLayout(LAYOUT_TRANSFER_DESTINATION);
+            toPresent.newLayout(LAYOUT_PRESENT);
+            toPresent.srcQueueFamilyIndex(-1);
+            toPresent.dstQueueFamilyIndex(-1);
+            toPresent.image(swapchainImage);
+            txoptimizations$colorRange(toPresent.subresourceRange());
+
+            VkMemoryBarrier2.Buffer memory = VkMemoryBarrier2.calloc(1, stack).sType$Default();
+
+            memory.srcStageMask(TRANSFER_STAGE);
+            memory.srcAccessMask(TRANSFER_READ);
+            memory.dstStageMask(COLOR_OUTPUT_STAGE | TRANSFER_STAGE);
+            memory.dstAccessMask(COLOR_WRITE | TRANSFER_WRITE);
+            KHRSynchronization2.vkCmdPipelineBarrier2KHR(blit, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(memory).pImageMemoryBarriers(toPresent));
             VulkanUtils.crashIfFailure(this.device, VK12.vkEndCommandBuffer(blit), "Failed to end the screen copy command buffer");
         }
-    }
-
-    @Unique
-    private void txoptimizations$recordDraw(VkCommandBuffer blit, MemoryStack stack, ScreenCopyDraw copyDraw, int index, long swapchainImage, long view, int width, int height) {
-        long target = this.txoptimizations$targetViews[index];
-
-        if (target == 0L) {
-            target                                  = copyDraw.targetView(swapchainImage, this.swapchainImageFormat);
-            this.txoptimizations$targetViews[index] = target;
-        }
-
-        VkImageMemoryBarrier2.Buffer toColor = VkImageMemoryBarrier2.calloc(1, stack).sType$Default();
-
-        toColor.srcStageMask(BLIT_STAGE);
-        toColor.srcAccessMask(0L);
-        toColor.dstStageMask(COLOR_OUTPUT_STAGE);
-        toColor.dstAccessMask(COLOR_WRITE);
-        toColor.oldLayout(LAYOUT_UNDEFINED);
-        toColor.newLayout(LAYOUT_COLOR_ATTACHMENT);
-        toColor.srcQueueFamilyIndex(-1);
-        toColor.dstQueueFamilyIndex(-1);
-        toColor.image(swapchainImage);
-        txoptimizations$colorRange(toColor.subresourceRange());
-        KHRSynchronization2.vkCmdPipelineBarrier2KHR(blit, VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(toColor));
-        copyDraw.record(blit, stack, target, view, width, height);
-
-        VkImageMemoryBarrier2.Buffer toPresent = VkImageMemoryBarrier2.calloc(1, stack).sType$Default();
-
-        toPresent.srcStageMask(COLOR_OUTPUT_STAGE);
-        toPresent.srcAccessMask(COLOR_WRITE);
-        toPresent.dstStageMask(NO_STAGE);
-        toPresent.dstAccessMask(0L);
-        toPresent.oldLayout(LAYOUT_COLOR_ATTACHMENT);
-        toPresent.newLayout(LAYOUT_PRESENT);
-        toPresent.srcQueueFamilyIndex(-1);
-        toPresent.dstQueueFamilyIndex(-1);
-        toPresent.image(swapchainImage);
-        txoptimizations$colorRange(toPresent.subresourceRange());
-
-        VkMemoryBarrier2.Buffer memory = VkMemoryBarrier2.calloc(1, stack).sType$Default();
-
-        memory.srcStageMask(FRAGMENT_SHADER_STAGE);
-        memory.srcAccessMask(0L);
-        memory.dstStageMask(COLOR_OUTPUT_STAGE | TRANSFER_STAGE);
-        memory.dstAccessMask(COLOR_WRITE | TRANSFER_WRITE);
-        KHRSynchronization2.vkCmdPipelineBarrier2KHR(blit, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(memory).pImageMemoryBarriers(toPresent));
-    }
-
-    @Unique
-    private void txoptimizations$recordBlit(VkCommandBuffer blit, MemoryStack stack, long swapchainImage, long source, int mip, int width, int height) {
-        VkImageMemoryBarrier2.Buffer toTransfer = VkImageMemoryBarrier2.calloc(1, stack).sType$Default();
-
-        toTransfer.srcStageMask(BLIT_STAGE);
-        toTransfer.srcAccessMask(0L);
-        toTransfer.dstStageMask(TRANSFER_STAGE);
-        toTransfer.dstAccessMask(TRANSFER_WRITE);
-        toTransfer.oldLayout(LAYOUT_UNDEFINED);
-        toTransfer.newLayout(LAYOUT_TRANSFER_DESTINATION);
-        toTransfer.srcQueueFamilyIndex(-1);
-        toTransfer.dstQueueFamilyIndex(-1);
-        toTransfer.image(swapchainImage);
-        txoptimizations$colorRange(toTransfer.subresourceRange());
-        KHRSynchronization2.vkCmdPipelineBarrier2KHR(blit, VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(toTransfer));
-
-        VkOffset3D.Buffer sourceOffsets      = VkOffset3D.calloc(2, stack);
-        VkOffset3D.Buffer destinationOffsets = VkOffset3D.calloc(2, stack);
-
-        sourceOffsets.get(0).set(0, 0, 0);
-        sourceOffsets.get(1).set(width, height, 1);
-        destinationOffsets.get(0).set(0, height, 0);
-        destinationOffsets.get(1).set(width, 0, 1);
-
-        VkImageBlit.Buffer region = VkImageBlit.calloc(1, stack);
-
-        region.srcSubresource(txoptimizations$colorLayers(VkImageSubresourceLayers.calloc(stack), mip));
-        region.srcOffsets(sourceOffsets);
-        region.dstSubresource(txoptimizations$colorLayers(VkImageSubresourceLayers.calloc(stack), 0));
-        region.dstOffsets(destinationOffsets);
-        VK12.vkCmdBlitImage(blit, source, LAYOUT_GENERAL, swapchainImage, LAYOUT_TRANSFER_DESTINATION, region, NEAREST_FILTER);
-
-        VkImageMemoryBarrier2.Buffer toPresent = VkImageMemoryBarrier2.calloc(1, stack).sType$Default();
-
-        toPresent.srcStageMask(TRANSFER_STAGE);
-        toPresent.srcAccessMask(TRANSFER_WRITE);
-        toPresent.dstStageMask(NO_STAGE);
-        toPresent.dstAccessMask(0L);
-        toPresent.oldLayout(LAYOUT_TRANSFER_DESTINATION);
-        toPresent.newLayout(LAYOUT_PRESENT);
-        toPresent.srcQueueFamilyIndex(-1);
-        toPresent.dstQueueFamilyIndex(-1);
-        toPresent.image(swapchainImage);
-        txoptimizations$colorRange(toPresent.subresourceRange());
-
-        VkMemoryBarrier2.Buffer memory = VkMemoryBarrier2.calloc(1, stack).sType$Default();
-
-        memory.srcStageMask(TRANSFER_STAGE);
-        memory.srcAccessMask(TRANSFER_READ);
-        memory.dstStageMask(COLOR_OUTPUT_STAGE | TRANSFER_STAGE);
-        memory.dstAccessMask(COLOR_WRITE | TRANSFER_WRITE);
-        KHRSynchronization2.vkCmdPipelineBarrier2KHR(blit, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(memory).pImageMemoryBarriers(toPresent));
     }
 
     @Unique
