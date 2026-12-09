@@ -13,7 +13,8 @@ public final class TxOptimizationsMixinPlugin implements IMixinConfigPlugin {
 
     private static final Map<String, List<String>> COMPAT = Map.of(
         "xaerominimap", List.of("compat.XaeroMinimapCoreHudCacheMixin", "compat.XaeroMinimapTickMixin", "compat.XaeroMinimapRenderTickMixin"),
-        "xaerolib", List.of("compat.XaeroLibEndFrameMixin")
+        "xaerolib", List.of("compat.XaeroLibEndFrameMixin"),
+        "skyboxify", List.of("compat.SkyboxifyFeatureRendererMixin", "compat.SkyboxifySkyFeatureRendererMixin")
     );
 
     @Override

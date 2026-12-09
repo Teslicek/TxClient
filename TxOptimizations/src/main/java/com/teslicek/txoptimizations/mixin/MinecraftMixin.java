@@ -26,6 +26,7 @@ import com.teslicek.txoptimizations.PresentThread;
 import com.teslicek.txoptimizations.RenderStateBuffers;
 import com.teslicek.txoptimizations.RenderThreadStack;
 import com.teslicek.txoptimizations.RenderWorker;
+import com.teslicek.txoptimizations.SkyboxifyHandOff;
 import com.teslicek.txoptimizations.VisibleSectionBinding;
 import com.teslicek.txoptimizations.VisibleSectionBuffers;
 import com.teslicek.txoptimizations.cull.EntityCulling;
@@ -374,6 +375,7 @@ public abstract class MinecraftMixin {
         VisibleSectionBuffers.handOff();
         RenderStateBuffers.handOff();
         ClientClock.handOff();
+        SkyboxifyHandOff.handOff();
     }
 
     @Unique

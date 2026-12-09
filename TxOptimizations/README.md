@@ -8,6 +8,8 @@ TxOptimizations does not support Sodium, Iris or the mods whose work it replaces
 
 The game always starts on Vulkan. Vanilla switches to OpenGL after a startup that did not finish, but TxOptimizations renders on its own thread, which has no OpenGL context, so the game crashed during resource loading on every start after that and never got back to Vulkan. The in-game graphics API setting and the `--graphicsBackend` launch argument are therefore ignored, and the game does not fall back to OpenGL if Vulkan fails to start, so none of OpenGL's code paths are kept.
 
+Skyboxify fills a list of skybox draws while the sky is extracted for a frame, and draws and clears that list while the sky renders. TxOptimizations renders a frame on its own thread while the game already extracts the next one, so the list could change while Skyboxify was drawing it, which crashed the game with a `ConcurrentModificationException`. When Skyboxify is installed, the draws extracted for a frame are handed to the render thread together with the rest of the frame's state: they move to a second list that only the render thread reads and clears, and the next frame's extraction starts on an empty one. Each draw already carries its own matrix and color, so the same draws are made as without TxOptimizations.
+
 ## Optimizations
 
 ### Rain fog
