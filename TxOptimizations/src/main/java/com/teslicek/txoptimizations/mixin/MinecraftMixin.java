@@ -20,6 +20,7 @@ import com.teslicek.txoptimizations.ClientClock;
 import com.teslicek.txoptimizations.FpsCounter;
 import com.teslicek.txoptimizations.FramePath;
 import com.teslicek.txoptimizations.GpuTimerRelay;
+import com.teslicek.txoptimizations.HiddenReload;
 import com.teslicek.txoptimizations.ModResourcePack;
 import com.teslicek.txoptimizations.PresentThread;
 import com.teslicek.txoptimizations.RenderStateBuffers;
@@ -37,6 +38,7 @@ import net.minecraft.client.Options;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.font.FontManager;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.ServerReconfigScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -49,6 +51,7 @@ import net.minecraft.server.packs.VanillaPackResources;
 import net.minecraft.server.packs.repository.RepositorySource;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Final;
@@ -72,6 +75,11 @@ public abstract class MinecraftMixin {
     @Inject(method = "tick", at = @At("RETURN"))
     private void txoptimizations$endTick(CallbackInfo ci) {
         FpsCounter.onEndClientTick((Minecraft) (Object) this);
+    }
+
+    @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;"), require = 1)
+    private @Nullable Overlay txoptimizations$passHiddenReload(@Nullable Overlay overlay) {
+        return HiddenReload.inputOverlay(overlay);
     }
 
     @ModifyArg(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/repository/PackRepository;<init>([Lnet/minecraft/server/packs/repository/RepositorySource;)V"))

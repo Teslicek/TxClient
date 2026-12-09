@@ -1,6 +1,7 @@
 package com.teslicek.txoptimizations.mixin;
 
 import com.mojang.blaze3d.platform.Window;
+import com.teslicek.txoptimizations.HiddenReload;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LoadingOverlay.class)
-public class HideReloadOverlayMixin {
+public class HideReloadOverlayMixin implements HiddenReload {
 
     @Shadow
     @Final
@@ -63,12 +64,21 @@ public class HideReloadOverlayMixin {
 
             if (this.minecraft.gui.screen() != null) {
                 Window window = this.minecraft.getWindow();
-                this.minecraft.gui.screen().init(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+
+                if (this.minecraft.level != null)
+                    this.minecraft.gui.screen().resize(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+                else
+                    this.minecraft.gui.screen().init(window.getGuiScaledWidth(), window.getGuiScaledHeight());
             }
 
             this.minecraft.gui.setOverlay(null);
         }
 
         ci.cancel();
+    }
+
+    @Override
+    public boolean txoptimizations$passesInput() {
+        return this.fadeIn && this.fadeOutStart == -1L && this.minecraft.level != null;
     }
 }
