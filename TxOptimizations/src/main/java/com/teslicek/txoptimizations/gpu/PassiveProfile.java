@@ -121,16 +121,20 @@ public final class PassiveProfile {
         if (now - windowStart < WINDOW_NANOS)
             return;
 
-        Minecraft minecraft = Minecraft.getInstance();
-        String    name      = PREFIX + LocalDateTime.now().format(FILE_TIME);
-        String    summary   = summary(minecraft, name, (now - windowStart) / 1.0e9);
-        Path      directory = minecraft.gameDirectory.toPath().resolve(DIRECTORY);
-
-        Recording saved = recording;
+        Minecraft               minecraft = Minecraft.getInstance();
+        LocalDateTime           ended     = LocalDateTime.now();
+        FrameWindow             window    = new FrameWindow(windowFrames, (now - windowStart) / 1.0e9, windowNanos, longestNanos, HISTOGRAM.clone(), LONGEST_NANOS.clone(), LONGEST_AT.clone());
+        ProfileContext.Snapshot context   = ProfileContext.snapshot(minecraft);
+        Path                    directory = minecraft.gameDirectory.toPath().resolve(DIRECTORY);
+        Recording               saved     = recording;
 
         windowStart = now;
         resetWindow();
-        WRITER.execute(() -> save(saved, directory, name, summary));
+        WRITER.execute(() -> {
+            String name = PREFIX + ended.format(FILE_TIME);
+
+            save(saved, directory, name, summary(name, window, context));
+        });
 
         if (backgroundProfiles && !GpuPassProfiler.isBusy())
             GpuPassProfiler.startBackground();
@@ -155,24 +159,24 @@ public final class PassiveProfile {
         });
     }
 
-    private static String summary(Minecraft minecraft, String name, double seconds) {
+    private static String summary(String name, FrameWindow window, ProfileContext.Snapshot context) {
         StringBuilder summary = new StringBuilder(String.format(Locale.ROOT, "== %s: %d frames in %.1f s, %.0f fps, mean %.3f ms, max %.3f ms",
-            name, windowFrames, seconds, windowFrames / seconds, windowNanos / 1.0e6 / windowFrames, longestNanos / 1.0e6));
+            name, window.frames(), window.seconds(), window.frames() / window.seconds(), window.nanos() / 1.0e6 / window.frames(), window.longest() / 1.0e6));
 
         for (int index = 0; index < PERCENTILES.length; index ++)
-            summary.append(String.format(Locale.ROOT, ", %s %.2f ms", PERCENTILE_LABELS[index], percentileMillis(PERCENTILES[index])));
+            summary.append(String.format(Locale.ROOT, ", %s %.2f ms", PERCENTILE_LABELS[index], percentileMillis(window, PERCENTILES[index])));
 
         summary.append(System.lineSeparator()).append("Longest unthrottled frames:");
 
-        for (int index = 0; index < LONGEST_FRAMES && LONGEST_NANOS[index] != 0L; index ++)
-            summary.append(String.format(Locale.ROOT, " %.3f ms ending %s", LONGEST_NANOS[index] / 1.0e6, FRAME_TIME.format(LocalDateTime.ofInstant(Instant.ofEpochMilli(LONGEST_AT[index]), ZoneId.systemDefault()))));
+        for (int index = 0; index < LONGEST_FRAMES && window.longestNanos()[index] != 0L; index ++)
+            summary.append(String.format(Locale.ROOT, " %.3f ms ending %s", window.longestNanos()[index] / 1.0e6, FRAME_TIME.format(LocalDateTime.ofInstant(Instant.ofEpochMilli(window.longestAt()[index]), ZoneId.systemDefault()))));
 
         String watched = FrameWatch.take();
 
         if (!watched.isEmpty())
             summary.append(System.lineSeparator()).append("Threads during frames running past " + FrameWatch.LONG_MILLIS + " ms:").append(System.lineSeparator()).append(watched);
 
-        return summary.append(System.lineSeparator()).append(ProfileContext.capture(minecraft)).toString();
+        return summary.append(System.lineSeparator()).append(ProfileContext.format(context)).toString();
     }
 
     private static void keepLongest(long frameNanos) {
@@ -188,18 +192,18 @@ public final class PassiveProfile {
         LONGEST_AT[slot]    = System.currentTimeMillis();
     }
 
-    private static double percentileMillis(double percentile) {
-        long target = (long) Math.ceil(windowFrames * percentile);
+    private static double percentileMillis(FrameWindow window, double percentile) {
+        long target = (long) Math.ceil(window.frames() * percentile);
         long seen   = 0L;
 
         for (int bucket = 0; bucket < BUCKETS; bucket ++) {
-            seen += HISTOGRAM[bucket];
+            seen += window.histogram()[bucket];
 
             if (seen >= target)
                 return (bucket + 1) * BUCKET_NANOS / 1.0e6;
         }
 
-        return longestNanos / 1.0e6;
+        return window.longest() / 1.0e6;
     }
 
     private static void resetWindow() {
@@ -220,6 +224,9 @@ public final class PassiveProfile {
         } catch (IOException exception) {
             LOGGER.error("Could not save the passive profile {} to {}", name, directory, exception);
         }
+    }
+
+    private record FrameWindow(int frames, double seconds, long nanos, long longest, int[] histogram, long[] longestNanos, long[] longestAt) {
     }
 
     private static void prune(Path directory) throws IOException {

@@ -75,7 +75,7 @@ public final class FpsCounter {
         if (!TxOptimizationsConfig.fpsCounter() || minecraft.debugEntries.isOverlayVisible() || minecraft.gui.hud.isHidden())
             return;
 
-        graphics.text(minecraft.font, text, TEXT_X, TEXT_Y, TEXT_COLOR, false);
+        graphics.text(minecraft.font, TextLayoutCache.hold(text), TEXT_X, TEXT_Y, TEXT_COLOR, false);
     }
 
     public static void onEndClientTick(Minecraft minecraft) {
