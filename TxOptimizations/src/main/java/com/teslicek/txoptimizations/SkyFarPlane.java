@@ -14,6 +14,7 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.SkyRenderer;
@@ -29,6 +30,7 @@ public final class SkyFarPlane {
     private static final Set<String>       PATCHED        = ConcurrentHashMap.newKeySet();
     private static final DepthStencilState BEHIND_TERRAIN = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
     private static final DepthStencilState FAR_BOUNDS     = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
+    private static final boolean           SKYBOXIFY      = FabricLoader.getInstance().isModLoaded("skyboxify");
 
     public static final RenderPipeline SKY = farPipeline("sky", "sky")
         .withBindGroupLayout(BindGroupLayouts.FOG)
@@ -106,7 +108,7 @@ public final class SkyFarPlane {
     }
 
     public static boolean canDefer(SkyRenderState state, boolean improvedTransparency) {
-        if (improvedTransparency)
+        if (improvedTransparency || SKYBOXIFY)
             return false;
 
         return state.skybox == DimensionType.Skybox.END || state.skybox == DimensionType.Skybox.OVERWORLD && PATCHED.size() == SHADERS.size();
