@@ -28,6 +28,7 @@
     "LevelRendererMixin",
     "PacketProcessorSliceMixin",
     "ClientLevelLightSliceMixin",
+    "ClientLevelSectionChangesMixin",
     "MainStartupBackgroundMixin",
     "ServerStatusFaviconNewlineMixin",
     "AnimatedTextureSharedFramesMixin",
