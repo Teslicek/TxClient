@@ -45,7 +45,7 @@ public abstract class SectionCompilerMixin {
         }
 
         for (Direction direction : NEIGHBORS) {
-            if (!level.getBlockState(neighbor.setWithOffset(pos, direction)).getFluidState().getType().isSame(fluid))
+            if (!level.getBlockState(neighbor.setWithOffset(pos, direction)).getFluidState().is(fluid))
                 return true;
         }
 

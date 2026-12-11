@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
-import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.SectionBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.teslicek.txoptimizations.bake.Baking;
 import com.teslicek.txoptimizations.bake.ChunkTasks;
@@ -44,7 +44,7 @@ public abstract class SectionCompilerBakeMixin {
     private BlockColors blockColors;
 
     @Shadow
-    protected abstract BufferBuilder getOrBeginLayer(Map<ChunkSectionLayer, BufferBuilder> startedLayers, SectionBufferBuilderPack builders, ChunkSectionLayer layer);
+    protected abstract SectionBufferBuilder getOrBeginLayer(Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers, SectionBufferBuilderPack builders, ChunkSectionLayer layer);
 
     @ModifyExpressionValue(method = "compile", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
     private BlockState txoptimizations$forgetBlockEntity(BlockState state, @Share("blockEntity") LocalRef<BlockEntity> blockEntity) {
@@ -86,12 +86,12 @@ public abstract class SectionCompilerBakeMixin {
     }
 
     @Inject(method = "compile", at = @At(value = "INVOKE", target = "Ljava/util/Map;entrySet()Ljava/util/Set;"))
-    private void txoptimizations$meshCushions(SectionPos section, RenderSectionRegion region, VertexSorting vertexSorting, SectionBufferBuilderPack builders, CallbackInfoReturnable<SectionCompiler.Results> cir, @Local(name = "results") SectionCompiler.Results results, @Local(name = "startedLayers") Map<ChunkSectionLayer, BufferBuilder> startedLayers) {
+    private void txoptimizations$meshCushions(SectionPos section, RenderSectionRegion region, VertexSorting vertexSorting, SectionBufferBuilderPack builders, CallbackInfoReturnable<SectionCompiler.Results> cir, @Local(name = "results") SectionCompiler.Results results, @Local(name = "startedLayers") Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers) {
         if (!Cushions.hasCushions(section))
             return;
 
         ModelBlockRenderer renderer = new ModelBlockRenderer(this.ambientOcclusion, true, this.blockColors);
-        BlockQuadOutput    output   = (x, y, z, quad, instance) -> this.getOrBeginLayer(startedLayers, builders, quad.materialInfo().layer()).putBlockBakedQuad(x, y, z, quad, instance);
+        BlockQuadOutput    output   = (x, y, z, quad, instance) -> this.getOrBeginLayer(startedLayers, builders, quad.materialInfo().layer()).addQuad(x, y, z, quad, instance);
         BlockState         air      = Blocks.AIR.defaultBlockState();
 
         Cushions.forEachMeshed(section, ((SectionTasks) (Object) results).txoptimizations$getSectionTasks(), (pos, model) -> renderer.tesselateBlock(output, SectionPos.sectionRelative(pos.getX()), SectionPos.sectionRelative(pos.getY()), SectionPos.sectionRelative(pos.getZ()), region, pos, air, model, air.getSeed(pos)));

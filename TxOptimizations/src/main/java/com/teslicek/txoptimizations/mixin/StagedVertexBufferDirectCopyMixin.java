@@ -5,13 +5,13 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.CompactVectorArray;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
 import com.teslicek.txoptimizations.BackgroundVertexCopy;
 import com.teslicek.txoptimizations.CubeBatchOwner;
 import com.teslicek.txoptimizations.DistanceSorting;
@@ -210,7 +210,7 @@ public abstract class StagedVertexBufferDirectCopyMixin implements BackgroundVer
             this.txoptimizations$keepFinished(finished);
     }
 
-    @Redirect(method = "getVertexBuilder", at = @At(value = "NEW", target = "(Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;Lcom/mojang/renderpearl/api/vertex/VertexFormat;)Lcom/mojang/blaze3d/vertex/BufferBuilder;"))
+    @Redirect(method = "getVertexBuilder", at = @At(value = "NEW", target = "(Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;Lcom/mojang/blaze3d/vertex/VertexFormat;)Lcom/mojang/blaze3d/vertex/BufferBuilder;"))
     private BufferBuilder txoptimizations$restartFinished(ByteBufferBuilder buffer, PrimitiveTopology topology, VertexFormat format) {
         BufferBuilder[] finished = this.txoptimizations$finishedBuilders;
 

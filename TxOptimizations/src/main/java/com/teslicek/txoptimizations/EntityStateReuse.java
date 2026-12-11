@@ -29,6 +29,8 @@ public final class EntityStateReuse {
         EntityRenderState state  = holder.txoptimizations$reusedState(renderer);
 
         if (state != null) {
+            state.nameTag           = null;
+            state.scoreText         = null;
             state.nameTagAttachment = null;
 
             return state;

@@ -1,12 +1,11 @@
 package com.teslicek.txoptimizations.mixin;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.ScissorState;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.IndexType;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.teslicek.txoptimizations.GpuCubeBatch;
 import com.teslicek.txoptimizations.GpuCubeDraw;
 import com.teslicek.txoptimizations.GpuCubes;
@@ -16,8 +15,9 @@ import com.teslicek.txoptimizations.UniformIds;
 import com.teslicek.txoptimizations.gpu.ProfileCounters;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import net.minecraft.client.renderer.StagedVertexBuffer;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
+import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -40,19 +40,11 @@ public abstract class PreparedRenderTypeEarlyMixin {
 
     @Shadow
     @Final
-    private RenderPipeline pipeline;
-
-    @Shadow
-    @Final
-    private OitPipelineSet oitPipelineSet;
+    private Function<OitStage, RenderPipeline> pipelineProvider;
 
     @Shadow
     @Final
     private GpuBufferSlice dynamicTransforms;
-
-    @Shadow
-    @Final
-    private ScissorState scissorState;
 
     @Shadow
     @Final
@@ -66,17 +58,15 @@ public abstract class PreparedRenderTypeEarlyMixin {
         if (!(other instanceof PreparedRenderType that))
             return false;
 
-        return this.pipeline == that.pipeline() && Objects.equals(this.dynamicTransforms, that.dynamicTransforms()) && Objects.equals(this.scissorState, that.scissorState()) && Objects.equals(this.oitPipelineSet, that.oitPipelineSet()) && Objects.equals(this.name, that.name()) && Objects.equals(this.textures, that.textures());
+        return this.pipelineProvider == that.pipelineProvider() && Objects.equals(this.dynamicTransforms, that.dynamicTransforms()) && Objects.equals(this.name, that.name()) && Objects.equals(this.textures, that.textures());
     }
 
     @Overwrite
     public final int hashCode() {
         int hash = Objects.hashCode(this.name);
 
-        hash = hash * PRIME + Objects.hashCode(this.pipeline);
-        hash = hash * PRIME + txoptimizations$hash(this.oitPipelineSet);
+        hash = hash * PRIME + Objects.hashCode(this.pipelineProvider);
         hash = hash * PRIME + Objects.hashCode(this.dynamicTransforms);
-        hash = hash * PRIME + Objects.hashCode(this.scissorState);
 
         return hash * PRIME + Objects.hashCode(this.textures);
     }
@@ -88,18 +78,6 @@ public abstract class PreparedRenderTypeEarlyMixin {
             case 2 -> renderPipeline;
             default -> throw new IllegalStateException("A sorted draw with GPU cubes was not sorted before drawing");
         };
-    }
-
-    @Unique
-    private static int txoptimizations$hash(OitPipelineSet pipelines) {
-        if (pipelines == null)
-            return 0;
-
-        int hash = Objects.hashCode(pipelines.depthBoundsPipeline());
-
-        hash = hash * PRIME + Objects.hashCode(pipelines.transmittancePipeline());
-
-        return hash * PRIME + Objects.hashCode(pipelines.accumulatePipeline());
     }
 
     @Overwrite
@@ -190,10 +168,7 @@ public abstract class PreparedRenderTypeEarlyMixin {
 
     @Unique
     private void txoptimizations$setPipeline(RenderPass renderPass, RenderPipeline renderPipeline) {
-        renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderPipeline));
-
-        if (this.scissorState.enabled())
-            renderPass.enableScissor(this.scissorState.x(), this.scissorState.y(), this.scissorState.width(), this.scissorState.height());
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderPipeline, renderPass.activeSubpass()));
     }
 
     @Unique

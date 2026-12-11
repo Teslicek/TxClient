@@ -41,7 +41,7 @@ public abstract class MapRendererAtlasMixin {
         state.txoptimizations$setAtlas(mapRenderState.texture, (float) MapAtlas.pixelX(location) / MapAtlas.ATLAS_SIZE, (float) MapAtlas.pixelY(location) / MapAtlas.ATLAS_SIZE);
     }
 
-    @ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitCustomGeometry(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;Lnet/minecraft/client/renderer/SubmitNodeCollector$CustomGeometryRenderer;)V", ordinal = 0))
+    @ModifyArg(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitCustomGeometry(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;Lnet/minecraft/client/renderer/SubmitNodeCollector$CustomGeometryRenderer;)V", ordinal = 0))
     private SubmitNodeCollector.CustomGeometryRenderer txoptimizations$drawFromAtlas(SubmitNodeCollector.CustomGeometryRenderer geometry, @Local(name = "mapRenderState", argsOnly = true) MapRenderState mapRenderState, @Local(name = "lightCoords", argsOnly = true) int lightCoords) {
         MapAtlasRenderState state = (MapAtlasRenderState) mapRenderState;
 

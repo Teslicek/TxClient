@@ -1,7 +1,7 @@
 package com.teslicek.txoptimizations;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.teslicek.txoptimizations.mixin.FeaturePreparedGroupAccessor;
 import com.teslicek.txoptimizations.mixin.PostChainPassesAccessor;
 import com.teslicek.txoptimizations.mixin.RenderTypeFeatureRendererGroupsAccessor;
@@ -12,7 +12,6 @@ import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostPass;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
@@ -22,6 +21,7 @@ import net.minecraft.client.renderer.feature.FeatureRendererMap;
 import net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer;
 import net.minecraft.client.renderer.feature.phase.FeatureRenderPhase;
 import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.repository.BuiltInPackSource;
@@ -49,7 +49,8 @@ public final class OutlineScissor {
         "shaders/post/entity_sobel.fsh",
         "shaders/post/entity_outline_box_blur.fsh",
         "shaders/post/blit.fsh",
-        "shaders/core/screenquad.vsh",
+        "shaders/core/screentriangle.vsh",
+        "shaders/include/fullscreen_triangle.glsl",
         "shaders/core/blit_screen.fsh",
         "shaders/core/rendertype_outline.vsh",
         "shaders/include/dynamictransforms.glsl",
@@ -191,7 +192,7 @@ public final class OutlineScissor {
         if (draw.isEmpty())
             return true;
 
-        RenderPipeline pipeline = type.pipeline();
+        RenderPipeline pipeline = type.pipelineProvider().apply(null);
 
         if (pipeline != RenderPipelines.OUTLINE_CULL && pipeline != RenderPipelines.OUTLINE_NO_CULL)
             return false;

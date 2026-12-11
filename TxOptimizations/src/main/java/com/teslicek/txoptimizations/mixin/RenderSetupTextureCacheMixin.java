@@ -6,12 +6,12 @@ import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.teslicek.txoptimizations.ClampedSampler;
 import com.teslicek.txoptimizations.TextureList;
-import com.teslicek.txoptimizations.TextureManagerVersion;
+import com.teslicek.txoptimizations.TextureVersion;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureManager;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -44,7 +44,7 @@ public abstract class RenderSetupTextureCacheMixin {
     private RenderSetup.TextureBinding[] txoptimizations$bindings;
 
     @Unique
-    private AbstractTexture[] txoptimizations$textures;
+    private TextureHandle[] txoptimizations$textures;
 
     @Unique
     private TextureManager txoptimizations$texturesOwner;
@@ -77,13 +77,13 @@ public abstract class RenderSetupTextureCacheMixin {
         if (this.useLightmap)
             built[index ++] = new PreparedRenderType.Texture("Sampler2", lightmapTexture, samplerCache.getClampToEdge(FilterMode.LINEAR));
 
-        AbstractTexture[] textures = this.txoptimizations$resolve(textureManager);
+        TextureHandle[] textures = this.txoptimizations$resolve(textureManager);
 
         for (int binding = 0; binding < this.txoptimizations$names.length; binding ++) {
-            AbstractTexture texture         = textures[binding];
-            GpuSampler      samplerOverride = this.txoptimizations$bindings[binding].sampler().get();
+            TextureHandle texture         = textures[binding];
+            GpuSampler    samplerOverride = this.txoptimizations$bindings[binding].sampler().get();
 
-            built[index ++] = new PreparedRenderType.Texture(this.txoptimizations$names[binding], texture.getTextureView(), samplerOverride != null ? samplerOverride : texture.getSampler());
+            built[index ++] = new PreparedRenderType.Texture(this.txoptimizations$names[binding], texture.textureView(), samplerOverride != null ? samplerOverride : texture.sampler());
         }
 
         prepared                      = new TextureList(built);
@@ -109,21 +109,20 @@ public abstract class RenderSetupTextureCacheMixin {
     }
 
     @Unique
-    private AbstractTexture[] txoptimizations$resolve(TextureManager textureManager) {
-        TextureManagerVersion version  = (TextureManagerVersion) textureManager;
-        AbstractTexture[]     textures = this.txoptimizations$textures;
+    private TextureHandle[] txoptimizations$resolve(TextureManager textureManager) {
+        TextureHandle[] textures = this.txoptimizations$textures;
 
-        if (textures != null && this.txoptimizations$texturesOwner == textureManager && this.txoptimizations$texturesVersion == version.txoptimizations$getVersion())
+        if (textures != null && this.txoptimizations$texturesOwner == textureManager && this.txoptimizations$texturesVersion == TextureVersion.get())
             return textures;
 
-        textures = new AbstractTexture[this.txoptimizations$names.length];
+        textures = new TextureHandle[this.txoptimizations$names.length];
 
         for (int binding = 0; binding < textures.length; binding ++)
             textures[binding] = textureManager.getTexture(this.txoptimizations$bindings[binding].location());
 
         this.txoptimizations$textures        = textures;
         this.txoptimizations$texturesOwner   = textureManager;
-        this.txoptimizations$texturesVersion = version.txoptimizations$getVersion();
+        this.txoptimizations$texturesVersion = TextureVersion.get();
 
         return textures;
     }
@@ -139,13 +138,13 @@ public abstract class RenderSetupTextureCacheMixin {
         if (this.useLightmap && !txoptimizations$same(prepared.get(index ++), lightmapTexture, clamped))
             return false;
 
-        AbstractTexture[] textures = this.txoptimizations$resolve(textureManager);
+        TextureHandle[] textures = this.txoptimizations$resolve(textureManager);
 
         for (int binding = 0; binding < this.txoptimizations$names.length; binding ++) {
-            AbstractTexture texture         = textures[binding];
-            GpuSampler      samplerOverride = this.txoptimizations$bindings[binding].sampler().get();
+            TextureHandle texture         = textures[binding];
+            GpuSampler    samplerOverride = this.txoptimizations$bindings[binding].sampler().get();
 
-            if (!txoptimizations$same(prepared.get(index ++), texture.getTextureView(), samplerOverride != null ? samplerOverride : texture.getSampler()))
+            if (!txoptimizations$same(prepared.get(index ++), texture.textureView(), samplerOverride != null ? samplerOverride : texture.sampler()))
                 return false;
         }
 

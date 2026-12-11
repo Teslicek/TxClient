@@ -6,8 +6,6 @@ import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.teslicek.txoptimizations.EmptyHashSet;
 import com.teslicek.txoptimizations.LevelProjection;
 import com.teslicek.txoptimizations.PersistentRingBuffer;
@@ -18,7 +16,6 @@ import java.util.Collection;
 import java.util.HashSet;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MappableRingBuffer;
@@ -29,7 +26,6 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gizmos.Gizmos;
 import org.joml.Matrix4f;
-import org.joml.Vector4fc;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -66,14 +62,6 @@ public abstract class GameRendererMixin {
         this.txoptimizations$levelProjection.close();
     }
 
-    @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V"))
-    private void txoptimizations$skipClearBeforeLevel(CommandEncoder encoder, GpuTexture colorTexture, Vector4fc clearColor, GpuTexture depthTexture, double clearDepth, Operation<Void> original) {
-        if (RenderStateBuffers.renderTree().shouldRenderLevel)
-            return;
-
-        original.call(encoder, colorTexture, clearColor, depthTexture, clearDepth);
-    }
-
     @Redirect(method = "preparePostEffects", at = @At(value = "NEW", target = "(Ljava/util/Collection;)Ljava/util/HashSet;"), require = 1)
     private HashSet<Object> txoptimizations$previousEffects(Collection<Object> applied) {
         if (applied.isEmpty())
@@ -102,16 +90,9 @@ public abstract class GameRendererMixin {
         return false;
     }
 
-    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/BossHealthOverlay;shouldCreateWorldFog()Z"), require = 1)
-    private boolean txoptimizations$bossFogFromExtraction(BossHealthOverlay overlay, Operation<Boolean> original) {
-        return RenderStateBuffers.renderBossFog();
-    }
-
     @Inject(method = "extract", at = @At("TAIL"), require = 1)
     private void txoptimizations$updateSectionOcclusion(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
         GameRenderState state = this.gameRenderState();
-
-        RenderStateBuffers.setBossFog(this.minecraft.gui.hud.getBossOverlay().shouldCreateWorldFog());
 
         if (!state.shouldRenderLevel)
             return;

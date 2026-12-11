@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Unique;
 public abstract class DynamicChunkSectionWriteMixin {
 
     @Unique
-    private static final int BYTES = 3 * Integer.BYTES + Float.BYTES;
+    private static final int BYTES = 5 * Integer.BYTES + Float.BYTES;
 
     @Shadow
     @Final
@@ -32,6 +32,14 @@ public abstract class DynamicChunkSectionWriteMixin {
     @Final
     private float visibility;
 
+    @Shadow
+    @Final
+    private int bufferStartOffset;
+
+    @Shadow
+    @Final
+    private int bakedBufferOffset;
+
     @Overwrite
     public void write(ByteBuffer buffer) {
         long address = NativeWrites.reserve(buffer, BYTES);
@@ -40,5 +48,7 @@ public abstract class DynamicChunkSectionWriteMixin {
         MemoryUtil.memPutInt(address + 4L, this.y);
         MemoryUtil.memPutInt(address + 8L, this.z);
         MemoryUtil.memPutFloat(address + 12L, this.visibility);
+        MemoryUtil.memPutInt(address + 16L, this.bufferStartOffset);
+        MemoryUtil.memPutInt(address + 20L, this.bakedBufferOffset);
     }
 }

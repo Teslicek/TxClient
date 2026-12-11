@@ -2,27 +2,24 @@ package com.teslicek.txoptimizations.mixin;
 
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.api.device.DeviceLimits;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.api.RenderPassBackend;
 import com.mojang.renderpearl.frontend.FrontendGpuDevice;
 import com.mojang.renderpearl.frontend.FrontendRenderPass;
 import com.mojang.renderpearl.frontend.FrontendRenderPipeline;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
-import com.teslicek.txoptimizations.HiddenDepthPass;
-import com.teslicek.txoptimizations.PipelinePassStamp;
 import com.teslicek.txoptimizations.PipelineUniforms;
 import com.teslicek.txoptimizations.TextureUniformBinding;
 import com.teslicek.txoptimizations.UniformIds;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
-import org.joml.Vector4fc;
+import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -52,30 +49,21 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
 
     @Shadow
     @Final
-    private List<RenderPassDescriptor.Attachment<Optional<Vector4fc>>> colorAttachments;
+    private FrontendGpuDevice device;
+
+    @Shadow
+    @Final
+    private List<GpuTexture> attachmentTextures;
 
     @Shadow
     private boolean constantsPushed;
 
     @Shadow
     @Final
-    private boolean hasDepthAttachment;
-
-    @Shadow
-    @Final
     private DeviceLimits deviceLimits;
 
     @Unique
-    private static long txoptimizations$passes;
-
-    @Unique
-    private static final int VERTEX_BUFFER_SLOTS = 16;
-
-    @Unique
     private IndexType txoptimizations$indexType;
-
-    @Unique
-    private long txoptimizations$pass;
 
     @Unique
     private long txoptimizations$uniformAlignmentMask;
@@ -83,18 +71,19 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
     @Unique
     private Object[] txoptimizations$values;
 
+    @Shadow
+    public abstract RenderPassLayout.Subpass activeSubpass();
+
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void txoptimizations$numberPass(CallbackInfo ci) {
+    private void txoptimizations$prepareUniforms(CallbackInfo ci) {
         int alignment = this.deviceLimits.minUniformOffsetAlignment();
 
         if (Integer.bitCount(alignment) != 1)
             throw new IllegalStateException("The device's minimum uniform buffer offset alignment " + alignment + " is not a power of two");
 
-        if (FrontendGpuDevice.STRICT_VALIDATION)
+        if (this.device.strictValidation)
             throw new IllegalStateException("Strict render pass validation reads the uniform map, which TxOptimizations replaces with uniform ids");
 
-        txoptimizations$passes ++;
-        this.txoptimizations$pass                 = txoptimizations$passes;
         this.txoptimizations$uniformAlignmentMask = alignment - 1L;
         this.txoptimizations$values               = new Object[UniformIds.count()];
     }
@@ -107,14 +96,14 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         if (!(pipeline instanceof FrontendRenderPipeline frontendPipeline))
             throw new IllegalArgumentException("Pipeline must be instance of FrontendCompiledRenderPipeline");
 
-        PipelinePassStamp stamp = (PipelinePassStamp) (Object) frontendPipeline;
+        RenderPassLayout.Subpass expectedSubpass = frontendPipeline.subpass();
+        RenderPassLayout.Subpass activeSubpass   = this.activeSubpass();
 
-        if (stamp.txoptimizations$getValidatedPass() != this.txoptimizations$pass) {
-            stamp.txoptimizations$setValidatedPass(this.txoptimizations$pass);
-            this.txoptimizations$validateColorTargets(frontendPipeline);
+        if (!expectedSubpass.equals(activeSubpass)) {
+            if (expectedSubpass.index() != activeSubpass.index())
+                throw new IllegalStateException("Pipeline's subpass index " + expectedSubpass.index() + " does not match the active subpass's index " + activeSubpass.index());
 
-            if (frontendPipeline.wantsDepthTexture() && !this.hasDepthAttachment && ((HiddenDepthPass) this.backend).txoptimizations$hidesDepth())
-                throw new IllegalStateException("Render pipeline " + frontendPipeline.name() + " tests depth in a pass without a depth attachment that continues a rendering with one");
+            throw new IllegalArgumentException(String.format(Locale.ROOT, "Pipeline was compiled for Subpass '%s' from RenderPassLayout '%s' which is not compatible with active Subpass '%s' from RenderPassLayout %s'", expectedSubpass.name(), expectedSubpass.renderPassLayout().name(), activeSubpass.name(), activeSubpass.renderPassLayout().name()));
         }
 
         this.boundPipeline = frontendPipeline;
@@ -185,6 +174,9 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         if (value instanceof GpuBufferSlice slice && slice.offset() > 0L && (slice.offset() & this.txoptimizations$uniformAlignmentMask) != 0L)
             throw new IllegalArgumentException("Uniform buffer offset must be aligned to " + (this.txoptimizations$uniformAlignmentMask + 1L));
 
+        if (value instanceof TextureViewAndSampler binding && this.attachmentTextures.contains(binding.view().texture()))
+            throw new IllegalArgumentException("Texture that is a RenderPass attachment cannot be bound as a sampled texture");
+
         Object[] values = this.txoptimizations$values;
 
         if (id >= values.length) {
@@ -218,7 +210,7 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         if (vertexBuffer != null && slot >= 0 && slot < this.vertexBuffers.length && vertexBuffer.equals(this.vertexBuffers[slot]) && !vertexBuffer.buffer().isClosed())
             return;
 
-        if (slot < 0 || slot >= VERTEX_BUFFER_SLOTS)
+        if (slot < 0 || slot >= CompiledRenderPipeline.CreateInfo.MAX_VERTEX_BUFFERS)
             throw new IllegalArgumentException("Vertex buffer slot is out of range: " + slot);
 
         if (vertexBuffer != null && vertexBuffer.buffer().isClosed())
@@ -239,25 +231,5 @@ public abstract class FrontendRenderPassBindingMixin implements TextureUniformBi
         this.txoptimizations$indexType = indexType;
         this.indexBuffer               = indexBuffer;
         this.backend.setIndexBuffer(indexBuffer, indexType);
-    }
-
-    @Unique
-    private void txoptimizations$validateColorTargets(FrontendRenderPipeline pipeline) {
-        List<ColorTargetState> colorTargetStates = pipeline.colorTargetStates();
-
-        if (colorTargetStates.size() != this.colorAttachments.size())
-            throw new IllegalStateException("Render pass color attachment count must match pipeline color target state count.");
-
-        for (int i = 0; i < this.colorAttachments.size(); i ++) {
-            RenderPassDescriptor.Attachment<Optional<Vector4fc>> attachment = this.colorAttachments.get(i);
-
-            if (attachment == null)
-                continue;
-
-            ColorTargetState colorTargetState = colorTargetStates.get(i);
-
-            if (colorTargetState == null || colorTargetState.format() != attachment.textureView().texture().getFormat())
-                throw new IllegalStateException("Render pass color attachment " + i + " format doesn't match pipeline format.");
-        }
     }
 }

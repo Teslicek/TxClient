@@ -38,7 +38,7 @@ public class HideReloadOverlayMixin implements HiddenReload {
     private long fadeOutStart;
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void txoptimizations$skipReloadRender(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void txoptimizations$skipReloadRender(GuiGraphicsExtractor extractor, CallbackInfo ci) {
         if (!this.fadeIn) {
             if (this.fadeOutStart != -1L) {
                 this.minecraft.gui.setOverlay(null);
@@ -52,7 +52,7 @@ public class HideReloadOverlayMixin implements HiddenReload {
             return;
 
         if (this.minecraft.level == null)
-            this.minecraft.gui.screen().extractRenderStateWithTooltipAndSubtitles(extractor, mouseX, mouseY, partialTick);
+            this.minecraft.gui.screen().extractRenderStateWithTooltipAndSubtitles(extractor);
 
         if (this.reload.isDone()) {
             try {
@@ -75,6 +75,12 @@ public class HideReloadOverlayMixin implements HiddenReload {
         }
 
         ci.cancel();
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void txoptimizations$finishOnlyWhenExtracted(CallbackInfo ci) {
+        if (this.fadeIn && (this.minecraft.level != null || this.minecraft.gui.screen() != null))
+            ci.cancel();
     }
 
     @Override

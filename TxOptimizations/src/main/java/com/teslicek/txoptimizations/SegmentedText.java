@@ -1,10 +1,10 @@
 package com.teslicek.txoptimizations;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.font.glyphs.BakedSheetGlyph;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -44,14 +44,14 @@ public final class SegmentedText implements Font.PreparedText {
         return this.segments;
     }
 
-    public record Segment(RenderPipeline pipeline, GpuTextureView textureView, TextRenderable[] glyphs) {
+    public record Segment(GuiPipeline pipeline, GpuTextureView textureView, TextRenderable[] glyphs) {
     }
 
     private static final class Segmenter implements Font.GlyphVisitor {
 
         private final List<Segment>        segments = new ArrayList<>();
         private final List<TextRenderable> glyphs   = new ArrayList<>();
-        private RenderPipeline             pipeline;
+        private GuiPipeline                pipeline;
         private GpuTextureView             textureView;
         private boolean                    stable   = true;
 
@@ -65,7 +65,7 @@ public final class SegmentedText implements Font.PreparedText {
                 return;
             }
 
-            RenderPipeline pipeline    = renderable.guiPipeline();
+            GuiPipeline    pipeline    = renderable.guiPipeline();
             GpuTextureView textureView = renderable.textureView();
 
             if (pipeline != this.pipeline || textureView != this.textureView) {

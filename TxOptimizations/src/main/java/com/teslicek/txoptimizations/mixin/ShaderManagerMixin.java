@@ -6,18 +6,21 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.blaze3d.pipeline.PipelineBuilder;
+import com.mojang.blaze3d.pipeline.PipelineCache;
+import com.mojang.blaze3d.pipeline.ShaderSource;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.teslicek.txoptimizations.GpuCubes;
 import com.teslicek.txoptimizations.LazyPipelines;
-import com.teslicek.txoptimizations.PackedTerrain;
 import com.teslicek.txoptimizations.RgssShortcut;
 import com.teslicek.txoptimizations.ShaderIncludesDigest;
 import com.teslicek.txoptimizations.SkyFarPlane;
 import com.teslicek.txoptimizations.SpirvCache;
 import com.teslicek.txoptimizations.hud.HudShaderOverrides;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -41,7 +44,7 @@ public abstract class ShaderManagerMixin {
         HudShaderOverrides.collect(location, resource, type);
     }
 
-    @WrapOperation(method = "loadInclude", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/pipeline/ShaderSource$CachedIncludeSource;create(Lnet/minecraft/resources/Identifier;Ljava/lang/String;)Lcom/mojang/renderpearl/api/pipeline/ShaderSource$CachedIncludeSource;"))
+    @WrapOperation(method = "loadInclude", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/ShaderSource$CachedIncludeSource;create(Lnet/minecraft/resources/Identifier;Ljava/lang/String;)Lcom/mojang/blaze3d/pipeline/ShaderSource$CachedIncludeSource;"))
     private static ShaderSource.CachedIncludeSource txoptimizations$collectInclude(Identifier id, String contents, Operation<ShaderSource.CachedIncludeSource> original) {
         SpirvCache.collectInclude(id, contents);
 
@@ -61,14 +64,26 @@ public abstract class ShaderManagerMixin {
         LazyPipelines.remember();
     }
 
-    @WrapOperation(method = "lambda$reload$1", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderPipelines;optionalPipelines()Ljava/util/List;"))
-    private static List<RenderPipeline> txoptimizations$compileLazyPipelines(Operation<List<RenderPipeline>> original, @Local(argsOnly = true) ShaderManager.Configs configs) {
-        return LazyPipelines.withLazy(original.call(), configs);
+    @WrapOperation(method = "lambda$reload$1", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ShaderManager;compilePipelines(Lcom/mojang/blaze3d/pipeline/PipelineBuilder;Lcom/mojang/blaze3d/pipeline/ShaderSource;Ljava/util/List;Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"), require = 1)
+    private static CompletableFuture<List<CompiledRenderPipeline>> txoptimizations$compileLazyPipelines(PipelineBuilder builder, ShaderSource shaders, List<PipelineCache.Key> required, Executor taskExecutor, Executor reloadExecutor, Operation<CompletableFuture<List<CompiledRenderPipeline>>> original) {
+        List<PipelineCache.Key>                         lazy     = LazyPipelines.lazy(required, shaders);
+        CompletableFuture<List<CompiledRenderPipeline>> compiled = original.call(builder, shaders, lazy, taskExecutor, reloadExecutor);
+
+        return original.call(builder, shaders, required, taskExecutor, reloadExecutor).thenCombine(compiled, (pipelines, lazyPipelines) -> {
+            LazyPipelines.compiled(lazy, lazyPipelines);
+
+            return pipelines;
+        });
+    }
+
+    @Inject(method = "apply", at = @At("RETURN"))
+    private void txoptimizations$addLazyPipelines(CallbackInfo ci) {
+        LazyPipelines.insert(RenderSystemPipelineCacheAccessor.txoptimizations$currentPipelineCache());
     }
 
     @ModifyExpressionValue(method = "loadShader", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/resources/Resource;readAllAsString()Ljava/lang/String;"))
     private static String txoptimizations$patchSources(String contents, @Local(argsOnly = true) Identifier location) {
-        return GpuCubes.patch(location, PackedTerrain.patch(location, SkyFarPlane.patch(location, contents)));
+        return GpuCubes.patch(location, SkyFarPlane.patch(location, contents));
     }
 
     @ModifyExpressionValue(method = "loadInclude", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/resources/Resource;readAllAsString()Ljava/lang/String;"))

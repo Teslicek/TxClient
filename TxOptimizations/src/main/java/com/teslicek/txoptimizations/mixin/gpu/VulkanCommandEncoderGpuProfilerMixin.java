@@ -40,7 +40,7 @@ public abstract class VulkanCommandEncoderGpuProfilerMixin {
             this.txoptimizations$mark(descriptor.label().get());
     }
 
-    @Inject(method = {"clearColorTexture", "clearDepthTexture", "clearColorAndDepthTextures"}, at = @At("HEAD"))
+    @Inject(method = {"clearColorTexture", "clearDepthTexture", "clearColorAndDepthTextures", "clearStencilTexture"}, at = @At("HEAD"))
     private void txoptimizations$profileClear(CallbackInfo ci) {
         if (GpuPassProfiler.isRunning())
             this.txoptimizations$mark("clear");

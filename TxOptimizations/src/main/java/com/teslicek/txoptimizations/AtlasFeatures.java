@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.metadata.MetadataSectionType;
@@ -60,7 +61,7 @@ public final class AtlasFeatures {
         Set<PackResources> overrides = new HashSet<>();
 
         for (ShaderType stage : TEXT_SHADER_STAGES)
-            resourceManager.getResource(stage.idConverter().idToFile(TEXT_SHADER))
+            resourceManager.getResource(new FileToIdConverter("shaders", stage.getExtension()).idToFile(TEXT_SHADER))
                 .map(Resource::source)
                 .filter(pack -> !pack.location().equals(vanillaPack.location()))
                 .ifPresent(overrides::add);

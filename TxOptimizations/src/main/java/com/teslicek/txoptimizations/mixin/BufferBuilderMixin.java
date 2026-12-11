@@ -5,9 +5,9 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
 import com.teslicek.txoptimizations.BakedQuadVertices;
 import com.teslicek.txoptimizations.DirectVertexBuffer;
 import com.teslicek.txoptimizations.GpuCubeBuilder;
@@ -19,6 +19,7 @@ import com.teslicek.txoptimizations.VertexFormatElementCache;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
+import net.minecraft.util.ARGB;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -175,12 +176,13 @@ public abstract class BufferBuilderMixin implements DirectVertexBuffer, VertexCo
         Matrix4f matrix        = pose.pose();
         Vector3f normal        = pose.transformNormal(quad.direction().getUnitVec3f(), new Vector3f());
         int      lightEmission = quad.materialInfo().lightEmission();
+        int      tint          = instance.getColor();
 
         for (int vertex = 0; vertex < BakedQuadVertices.VERTICES; vertex ++) {
             Vector3f position = matrix.transformPosition(quad.position(vertex), new Vector3f());
             long     packedUv = quad.packedUV(vertex);
 
-            this.addVertex(position.x(), position.y(), position.z(), instance.getColor(vertex), UVPair.unpackU(packedUv), UVPair.unpackV(packedUv), instance.overlayCoords(), instance.getLightCoordsWithEmission(vertex, lightEmission), normal.x(), normal.y(), normal.z());
+            this.addVertex(position.x(), position.y(), position.z(), ARGB.scaleRGB(tint, instance.getBrightness(vertex)), UVPair.unpackU(packedUv), UVPair.unpackV(packedUv), instance.overlayCoords(), instance.getLightCoordsWithEmission(vertex, lightEmission), normal.x(), normal.y(), normal.z());
         }
     }
 
@@ -225,12 +227,12 @@ public abstract class BufferBuilderMixin implements DirectVertexBuffer, VertexCo
     @Final
     private static String[] elementNames;
 
-    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/vertex/VertexFormat;contains(Ljava/lang/String;)Z"))
+    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/VertexFormat;contains(Ljava/lang/String;)Z"))
     private boolean txoptimizations$cachedContains(VertexFormat format, String name) {
         return txoptimizations$element(format, name, POSITION) != null;
     }
 
-    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/vertex/VertexFormat;getElement(Ljava/lang/String;)Lcom/mojang/renderpearl/api/vertex/VertexFormatElement;"))
+    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/VertexFormat;getElement(Ljava/lang/String;)Lcom/mojang/blaze3d/vertex/VertexFormatElement;"))
     private VertexFormatElement txoptimizations$cachedElement(VertexFormat format, String name) {
         for (int index = 0; index < elementNames.length; index ++) {
             if (elementNames[index] == name)

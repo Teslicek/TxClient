@@ -1,6 +1,6 @@
 package com.teslicek.txoptimizations;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import org.jspecify.annotations.Nullable;
 
 public interface GpuCubePipeline {

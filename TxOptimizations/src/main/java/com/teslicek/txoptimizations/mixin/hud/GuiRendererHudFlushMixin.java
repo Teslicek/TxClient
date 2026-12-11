@@ -1,8 +1,8 @@
 package com.teslicek.txoptimizations.mixin.hud;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.teslicek.txoptimizations.hud.HudCache;
 import com.teslicek.txoptimizations.hud.HudCacheRenderer;
 import com.teslicek.txoptimizations.hud.HudShaderOverrides;
@@ -56,7 +56,7 @@ public abstract class GuiRendererHudFlushMixin implements HudCacheRenderer {
         throw new AssertionError();
     }
 
-    @ModifyExpressionValue(method = "executeDraw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer$Draw;pipeline()Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;"))
+    @ModifyExpressionValue(method = "executeDraw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer$Draw;pipeline()Lcom/mojang/blaze3d/pipeline/RenderPipeline;"))
     private RenderPipeline txoptimizations$checkMovedHud(RenderPipeline pipeline) {
         if (HudCache.isFlushing())
             HudShaderOverrides.check(pipeline);

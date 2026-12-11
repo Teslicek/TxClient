@@ -1,7 +1,7 @@
 package com.teslicek.txoptimizations.mixin;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;

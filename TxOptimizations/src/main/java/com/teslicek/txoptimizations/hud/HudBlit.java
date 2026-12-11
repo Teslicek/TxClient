@@ -1,19 +1,19 @@
 package com.teslicek.txoptimizations.hud;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import java.util.Optional;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.BindGroupLayouts;
@@ -31,12 +31,14 @@ record HudBlit(RenderTarget target, HudBlitAreas areas) implements GuiElementRen
         .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
         .withBindGroupLayout(BindGroupLayouts.PROJECTION)
         .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
-        .withColorTargetState(new ColorTargetState(Optional.of(new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA)), GpuFormat.RGBA8_UNORM, COLOR_WRITE_MASK))
+        .withColorTargetState(new ColorTargetState(Optional.of(new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA)), COLOR_WRITE_MASK))
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .withVertexShader(Identifier.fromNamespaceAndPath("txoptimizations", "shaderc/hud_rect"))
         .withFragmentShader(Identifier.fromNamespaceAndPath("txoptimizations", "shaderc/hud_blit"))
         .build();
+
+    private static final GuiPipeline GUI_PIPELINE = GuiPipeline.of(() -> PIPELINE);
 
     @Override
     public void buildVertices(VertexConsumer vertices) {
@@ -58,8 +60,8 @@ record HudBlit(RenderTarget target, HudBlitAreas areas) implements GuiElementRen
     }
 
     @Override
-    public RenderPipeline pipeline() {
-        return PIPELINE;
+    public GuiPipeline pipeline() {
+        return GUI_PIPELINE;
     }
 
     @Override

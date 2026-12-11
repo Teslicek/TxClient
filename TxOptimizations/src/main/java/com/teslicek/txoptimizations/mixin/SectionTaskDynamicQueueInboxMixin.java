@@ -55,7 +55,7 @@ public abstract class SectionTaskDynamicQueueInboxMixin {
         for (int index = 0; index < size; index ++) {
             SectionRenderDispatcher.RenderSection.SectionTask task = (SectionRenderDispatcher.RenderSection.SectionTask) elements[index];
 
-            if (task.isCancelled.get())
+            if (task.isCancelled)
                 continue;
 
             double distance = task.getRenderOrigin().distToCenterSqr(cameraPos);

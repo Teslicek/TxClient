@@ -3,9 +3,8 @@ package com.teslicek.txoptimizations.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.backend.api.BackendRenderPipeline;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanRenderPipeline;
 import com.teslicek.txoptimizations.DepthBounds;
@@ -26,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class VulkanRenderPipelineMixin implements PipelineLayoutKey {
 
     @WrapOperation(method = "compile", at = @At(value = "INVOKE", target = "Lorg/lwjgl/vulkan/VkPipelineDepthStencilStateCreateInfo;depthCompareOp(I)Lorg/lwjgl/vulkan/VkPipelineDepthStencilStateCreateInfo;"))
-    private static VkPipelineDepthStencilStateCreateInfo txoptimizations$keepToFarPlane(VkPipelineDepthStencilStateCreateInfo state, int compareOp, Operation<VkPipelineDepthStencilStateCreateInfo> original, @Local(argsOnly = true) BackendRenderPipeline.CreateInfo info) {
+    private static VkPipelineDepthStencilStateCreateInfo txoptimizations$keepToFarPlane(VkPipelineDepthStencilStateCreateInfo state, int compareOp, Operation<VkPipelineDepthStencilStateCreateInfo> original, @Local(argsOnly = true) CompiledRenderPipeline.CreateInfo info) {
         VkPipelineDepthStencilStateCreateInfo result = original.call(state, compareOp);
 
         if (!DepthBounds.farOnly(info.name()))
@@ -48,7 +47,7 @@ public abstract class VulkanRenderPipelineMixin implements PipelineLayoutKey {
     private int txoptimizations$stateFreeKey;
 
     @Inject(method = "compile", at = @At("RETURN"))
-    private static void txoptimizations$keyLayout(VulkanDevice device, BackendRenderPipeline.CreateInfo createInfo, CallbackInfoReturnable<VulkanRenderPipeline> cir) {
+    private static void txoptimizations$keyLayout(VulkanDevice device, CompiledRenderPipeline.CreateInfo createInfo, CallbackInfoReturnable<VulkanRenderPipeline> cir) {
         PipelineLayoutKey pipeline  = (PipelineLayoutKey) (Object) cir.getReturnValue();
         long              layoutKey = PipelineLayouts.key(createInfo.uniforms(), createInfo.pushConstantsSize());
 
@@ -57,12 +56,11 @@ public abstract class VulkanRenderPipelineMixin implements PipelineLayoutKey {
     }
 
     @Unique
-    private static int txoptimizations$stateFreeKey(BackendRenderPipeline.CreateInfo info, long layoutKey) {
+    private static int txoptimizations$stateFreeKey(CompiledRenderPipeline.CreateInfo info, long layoutKey) {
         DepthStencilState depth   = info.depthStencilState();
-        List<?>           shaders = info.shaders().stream().map(shader -> List.of(shader.module().type(), shader.entryPoint(), shader.module().spv().hashCode())).toList();
-        List<GpuFormat>   formats = info.colorTargetStates().stream().map(state -> state == null ? null : state.format()).toList();
+        List<?>           shaders = info.shaders().stream().map(shader -> List.of(shader.type(), shader.entryPoint(), shader.spv().hashCode())).toList();
         List<Float>       bias    = depth == null ? List.of(0.0F, 0.0F) : List.of(depth.depthBiasConstant(), depth.depthBiasScaleFactor());
-        List<?>           key     = List.of(shaders, info.vertexBuffers(), info.attribBindings(), formats, bias, layoutKey, DepthBounds.farOnly(info.name()));
+        List<?>           key     = List.of(shaders, info.vertexBuffers(), info.attribBindings(), info.subpass(), bias, layoutKey, DepthBounds.farOnly(info.name()));
 
         return STATE_FREE_KEYS.computeIfAbsent(key, ignored -> NEXT_STATE_FREE_KEY.incrementAndGet());
     }

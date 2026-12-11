@@ -1,5 +1,7 @@
 package com.teslicek.txoptimizations.hud;
 
+import com.mojang.blaze3d.pipeline.PipelineCache;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -11,7 +13,6 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.teslicek.txoptimizations.RenderWorker;
@@ -19,6 +20,7 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.function.Supplier;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -82,14 +84,15 @@ public final class HudTileMask {
         if (buffer == null)
             throw new IllegalStateException("HUD tiles were rendered before the first resize");
 
-        try (RenderPass pass = encoder.createRenderPass(LABEL, this.target.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+        try (RenderPass pass = encoder.createRenderPass(LABEL, RenderPassLayouts.COLOR_ONLY, this.target.getColorTextureView(), Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, pass.activeSubpass()));
             pass.setUniform("Hud", source.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.draw(CORNERS, 1, 0, 0);
         }
 
         this.reading = buffer;
-        encoder.copyTextureToBuffer(this.target.getColorTexture(), buffer, 0L, () -> this.publish(buffer, serial), 0);
+        encoder.copyTextureToBuffer(this.target.getColorTexture(), buffer, 0L, 0);
+        RenderSystem.queueFencedTask(() -> this.publish(buffer, serial));
     }
 
     private void resize(int width, int height, int scale) {
@@ -183,8 +186,8 @@ public final class HudTileMask {
         this.runEnd[first]            = 0;
     }
 
-    public static RenderPipeline pipeline() {
-        return PIPELINE;
+    public static PipelineCache.Key pipelineKey() {
+        return new PipelineCache.Key(PIPELINE, RenderPassLayouts.COLOR_ONLY.subpass(0));
     }
 
     private record Mask(int serial, HudBlitAreas areas) {

@@ -25,7 +25,7 @@ public final class HudLayers {
     public static final Identifier TAB_LIST            = Identifier.withDefaultNamespace("tab_list");
     public static final Identifier SUBTITLES           = Identifier.withDefaultNamespace("subtitles");
 
-    public static final List<Identifier> ORDER = List.of(CAMERA_OVERLAYS, CROSSHAIR, HOTBAR, PLAYER_HEALTH, VEHICLE_HEALTH, CONTEXTUAL_BACKDROP, EXPERIENCE_LEVEL, CONTEXTUAL_BAR, SELECTED_ITEM, EFFECTS, BOSS_BAR, SLEEP, DEMO, SCOREBOARD, OVERLAY_MESSAGE, TITLE, CHAT, TAB_LIST, SUBTITLES);
+    public static final List<Identifier> ORDER = List.of(CAMERA_OVERLAYS, CROSSHAIR, PLAYER_HEALTH, VEHICLE_HEALTH, CONTEXTUAL_BACKDROP, EXPERIENCE_LEVEL, CONTEXTUAL_BAR, HOTBAR, SELECTED_ITEM, EFFECTS, BOSS_BAR, SLEEP, DEMO, SCOREBOARD, OVERLAY_MESSAGE, TITLE, CHAT, TAB_LIST, SUBTITLES);
 
     private HudLayers() {
     }

@@ -41,7 +41,7 @@ public abstract class SoundEngineListenerMixin {
 
     @Overwrite
     public void updateSource(Camera camera) {
-        if (!this.loaded || !camera.isInitialized())
+        if (!camera.isInitialized())
             return;
 
         Vec3              position = camera.position();
@@ -59,7 +59,12 @@ public abstract class SoundEngineListenerMixin {
 
         ListenerTransform transform = new ListenerTransform(position, new Vec3(forward), new Vec3(up));
 
-        this.executor.execute(() -> this.listener.setTransform(transform));
+        this.executor.execute(() -> {
+            this.listener.setTransform(transform);
+
+            if (this.loaded)
+                this.listener.update();
+        });
         this.txoptimizations$sentTransform = transform;
         this.txoptimizations$sentNanos     = now;
     }

@@ -1,5 +1,6 @@
 package com.teslicek.txoptimizations;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
@@ -12,7 +13,6 @@ import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.MappableRingBuffer;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
@@ -140,11 +141,11 @@ public final class AtlasAnimation implements AutoCloseable {
             this.chunkSlices[chunk] = target.slice(pending.chunkOffsets[chunk], pending.chunkBytes[chunk]);
 
         CommandEncoder         encoder  = RenderSystem.getDevice().createCommandEncoder();
-        CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipeline(PIPELINE);
+        CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipeline(PIPELINE, RenderPassLayouts.COLOR_ONLY.subpass(0));
         GpuSampler             sampler  = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true);
 
         for (int level = 0; level < this.levels; level ++) {
-            try (RenderPass pass = encoder.createRenderPass(this.label, mipViews[level], Optional.empty())) {
+            try (RenderPass pass = encoder.createRenderPass(this.label, RenderPassLayouts.COLOR_ONLY, mipViews[level], Optional.empty())) {
                 pass.setPipeline(pipeline);
 
                 for (int chunk = 0; chunk < pending.chunks; chunk ++) {

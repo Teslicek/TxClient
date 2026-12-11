@@ -3,7 +3,6 @@ package com.teslicek.txoptimizations;
 import net.minecraft.gizmos.GizmoPrimitives;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -109,7 +108,7 @@ public final class GizmoShapes {
             DIRECTION.set((float) (endX + -startX), (float) (endY + -startY), (float) (endZ + -startZ)).normalize();
             ROTATION.rotationTo(1.0F, 0.0F, 0.0F, DIRECTION.x, DIRECTION.y, DIRECTION.z);
 
-            float len = (float) Mth.clamp(Math.sqrt(distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ) * 0.1F, 0.1F, 1.0);
+            float len = (float) Math.clamp(Math.sqrt(distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ) * 0.1F, 0.1F, 1.0);
 
             prepareRotationMatrix();
             rotateTip(tipBase, -len, len, 0.0F);

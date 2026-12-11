@@ -1,11 +1,14 @@
 package com.teslicek.txoptimizations;
 
 import com.mojang.blaze3d.pipeline.PipelineCache;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -16,11 +19,8 @@ import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.teslicek.txoptimizations.mixin.PipelineCacheAccessor;
 import com.teslicek.txoptimizations.mixin.RenderSystemPipelineCacheAccessor;
 import java.nio.ByteOrder;
@@ -33,7 +33,6 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.StagedVertexBuffer;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
@@ -257,16 +256,18 @@ public final class GpuCubes {
     public static boolean accepts(VertexFormat format, PrimitiveTopology topology, @Nullable VertexSorting sorting, @Nullable PreparedRenderType prepared) {
         refreshShaders();
 
-        if (prepared == null || format != DefaultVertexFormat.ENTITY || topology != PrimitiveTopology.QUADS || sorting != null && sorting != VertexSorting.DISTANCE_TO_ORIGIN || !isEligible(prepared.pipeline()))
+        if (prepared == null || format != DefaultVertexFormat.ENTITY || topology != PrimitiveTopology.QUADS || sorting != null && sorting != VertexSorting.DISTANCE_TO_ORIGIN)
             return false;
 
-        OitPipelineSet oit = prepared.oitPipelineSet();
+        RenderPipeline pipeline = prepared.pipelineProvider().apply(null);
 
-        if (oit == null)
-            return true;
+        if (pipeline == null || !isEligible(pipeline))
+            return false;
 
         for (OitStage stage : OitStage.values()) {
-            if (!isEligible(oit.getPipeline(stage)))
+            RenderPipeline oit = prepared.pipelineProvider().apply(stage);
+
+            if (oit != null && !isEligible(oit))
                 return false;
         }
 
@@ -282,14 +283,15 @@ public final class GpuCubes {
         return variant;
     }
 
-    public static List<RenderPipeline> variants(Collection<RenderPipeline> pipelines, ShaderSource shaders) {
-        List<RenderPipeline> variants = new ArrayList<>();
+    public static List<PipelineCache.Key> variants(Collection<PipelineCache.Key> pipelines, ShaderSource shaders) {
+        List<PipelineCache.Key> variants = new ArrayList<>();
 
-        for (RenderPipeline pipeline : pipelines) {
-            Identifier shader = pipeline.getShaders().get(ShaderType.VERTEX);
+        for (PipelineCache.Key key : pipelines) {
+            RenderPipeline pipeline = key.pipeline();
+            Identifier     shader   = pipeline.getShaders().get(ShaderType.VERTEX);
 
             if ((ENTITY_SHADER.equals(shader) || ITEM_SHADER.equals(shader)) && isPatched(shaders, shader) && hasCubeInputs(pipeline))
-                variants.add(cubePipeline(pipeline));
+                variants.add(new PipelineCache.Key(cubePipeline(pipeline), key.subpass()));
         }
 
         return variants;

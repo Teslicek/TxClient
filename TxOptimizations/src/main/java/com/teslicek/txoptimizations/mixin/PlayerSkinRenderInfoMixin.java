@@ -18,6 +18,6 @@ public abstract class PlayerSkinRenderInfoMixin {
 
     @Overwrite
     public GpuTextureView textureView() {
-        return Minecraft.getInstance().getTextureManager().getTexture(this.playerSkin.body().texturePath()).getTextureView();
+        return Minecraft.getInstance().getTextureManager().getTexture(this.playerSkin.body().texturePath()).textureView();
     }
 }

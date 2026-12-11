@@ -1,23 +1,20 @@
 package com.teslicek.txoptimizations;
 
 import com.mojang.blaze3d.pipeline.PipelineCache;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.blaze3d.pipeline.ShaderSource;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.teslicek.txoptimizations.hud.HudTileMask;
 import com.teslicek.txoptimizations.mixin.PipelineCacheAccessor;
 import com.teslicek.txoptimizations.mixin.RenderSystemPipelineCacheAccessor;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.client.renderer.RenderPipelines;
+import org.jspecify.annotations.Nullable;
 
 public final class LazyPipelines {
 
-    private static final List<RenderPipeline> REPLACED = List.of(RenderPipelines.ITEM_CUTOUT, RenderPipelines.ITEM_CUTOUT_GLINT, RenderPipelines.ITEM_TRANSLUCENT_GLINT);
-
-    private static volatile List<RenderPipeline> remembered = List.of();
+    private static volatile List<PipelineCache.Key> remembered = List.of();
+    private static volatile @Nullable Compiled      compiled;
 
     private LazyPipelines() {
     }
@@ -34,23 +31,52 @@ public final class LazyPipelines {
         remembered = List.copyOf(((PipelineCacheAccessor) cache).txoptimizations$cache().keySet());
     }
 
-    public static List<RenderPipeline> withLazy(List<RenderPipeline> optional, ShaderSource shaders) {
-        List<RenderPipeline> required = RenderPipelines.requiredPipelines();
-        Set<RenderPipeline>  lazy     = Collections.newSetFromMap(new IdentityHashMap<>());
+    public static List<PipelineCache.Key> lazy(List<PipelineCache.Key> required, ShaderSource shaders) {
+        Set<PipelineCache.Key> lazy = new LinkedHashSet<>(remembered);
 
-        lazy.addAll(remembered);
-        lazy.addAll(REPLACED);
-        lazy.add(HudTileMask.pipeline());
+        lazy.add(HudTileMask.pipelineKey());
         lazy.addAll(GpuCubes.variants(required, shaders));
-        lazy.addAll(GpuCubes.variants(REPLACED, shaders));
         required.forEach(lazy::remove);
-        optional.forEach(lazy::remove);
         remembered = List.of();
 
-        List<RenderPipeline> pipelines = new ArrayList<>(optional);
+        return List.copyOf(lazy);
+    }
 
-        pipelines.addAll(lazy);
+    public static void compiled(List<PipelineCache.Key> keys, List<@Nullable CompiledRenderPipeline> pipelines) {
+        if (keys.size() != pipelines.size())
+            throw new IllegalStateException(keys.size() + " lazily compiled pipelines came back as " + pipelines.size());
 
-        return pipelines;
+        Compiled previous = compiled;
+
+        if (previous != null)
+            previous.close();
+
+        compiled = new Compiled(keys, pipelines);
+    }
+
+    public static void insert(PipelineCache cache) {
+        Compiled pending = compiled;
+
+        if (pending == null)
+            throw new IllegalStateException("The shader reload applied its pipelines without the lazily compiled ones");
+
+        compiled = null;
+
+        for (int index = 0; index < pending.keys().size(); index ++) {
+            CompiledRenderPipeline pipeline = pending.pipelines().get(index);
+
+            if (pipeline != null)
+                cache.insert(pending.keys().get(index), pipeline);
+        }
+    }
+
+    private record Compiled(List<PipelineCache.Key> keys, List<@Nullable CompiledRenderPipeline> pipelines) {
+
+        private void close() {
+            for (CompiledRenderPipeline pipeline : this.pipelines) {
+                if (pipeline != null)
+                    pipeline.close();
+            }
+        }
     }
 }

@@ -264,7 +264,6 @@ com.google.common.hash.ChecksumHashFunction
 com.google.common.hash.ChecksumHashFunction$ChecksumHasher
 net.minecraft.network.HashedPatchMap$HashGenerator
 net.minecraft.client.multiplayer.ClientAdvancements
-net.minecraft.client.multiplayer.ClientSuggestionProvider
 it.unimi.dsi.fastutil.objects.ReferenceArraySet
 it.unimi.dsi.fastutil.objects.ReferenceArraySet$1
 net.minecraft.client.multiplayer.PingDebugMonitor
@@ -336,7 +335,6 @@ net.minecraft.client.telemetry.events.WorldLoadEvent$1
 net.minecraft.client.gui.screens.options.HasDifficultyReaction
 net.minecraft.client.gui.screens.options.HasGamemasterPermissionReaction
 net.minecraft.network.protocol.game.ClientboundCommandsPacket$NodeResolver
-net.minecraft.commands.synchronization.brigadier.StringArgumentSerializer$1
 com.teslicek.txoptimizations.ProfileCommands
 net.minecraft.client.multiplayer.ClientDebugSubscriber$ValueMaps
 net.minecraft.client.multiplayer.LevelLoadTracker$ClientLevelReady
@@ -346,7 +344,6 @@ net.minecraft.world.level.ClipContext$Block
 net.minecraft.world.level.ClipContext$Fluid
 net.minecraft.world.phys.HitResult$Type
 it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap$ValueIterator
-net.minecraft.world.attribute.GaussianSampler$Sampler
 net.minecraft.world.attribute.GaussianSampler$Accumulator
 net.minecraft.world.attribute.GaussianSampler
 it.unimi.dsi.fastutil.doubles.DoubleBinaryOperator
@@ -377,7 +374,6 @@ com.mojang.blaze3d.vertex.UberGpuBuffer
 com.mojang.blaze3d.vertex.TlsfAllocator$Heap
 com.teslicek.txoptimizations.SectionBufferId
 com.mojang.blaze3d.vertex.UberGpuBuffer$UberGpuBufferHeap
-com.teslicek.txoptimizations.CompactTerrain
 com.teslicek.txoptimizations.SectionLayers
 com.teslicek.txoptimizations.SectionAllocations
 net.minecraft.client.renderer.ViewArea
@@ -422,7 +418,6 @@ com.teslicek.txoptimizations.LevelProjection
 net.minecraft.client.gui.screens.recipebook.RecipeCollection
 com.mojang.authlib.services.MinecraftServicesKeyInfo$1
 it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap$2
-net.minecraft.client.multiplayer.ClientPacketListener$3
 net.minecraft.util.SignatureValidator
 net.minecraft.util.SignatureUpdater
 net.minecraft.client.renderer.SubmitNodeCollection
@@ -473,7 +468,6 @@ net.minecraft.client.renderer.rendertype.PreparedRenderType
 com.teslicek.txoptimizations.SkinAlpha
 com.teslicek.txoptimizations.NormalCache
 net.minecraft.client.renderer.oit.OitStage
-net.minecraft.client.renderer.oit.OitPipelineSet$1
 com.teslicek.txoptimizations.ModelPoseTree
 com.teslicek.txoptimizations.CubeVertices
 com.teslicek.txoptimizations.CubeVertices$Faces

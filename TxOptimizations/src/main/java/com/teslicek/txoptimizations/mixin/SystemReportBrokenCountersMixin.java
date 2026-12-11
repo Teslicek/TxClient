@@ -6,9 +6,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import oshi.SystemInfo;
 import oshi.hardware.VirtualMemory;
 import oshi.software.os.OperatingSystem;
+import oshi.spi.SystemInfoProvider;
 
 @Mixin(SystemReport.class)
 public abstract class SystemReportBrokenCountersMixin {
@@ -20,7 +20,7 @@ public abstract class SystemReportBrokenCountersMixin {
     public abstract void setDetail(String key, String value);
 
     @Overwrite
-    private void putSoftware(SystemInfo systemInfo) {
+    private void putSoftware(SystemInfoProvider systemInfo) {
         OperatingSystem os = systemInfo.getOperatingSystem();
 
         this.setDetail("Operating System Version", os.toString());

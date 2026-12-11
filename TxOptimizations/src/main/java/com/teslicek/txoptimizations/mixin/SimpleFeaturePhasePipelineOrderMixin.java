@@ -1,5 +1,6 @@
 package com.teslicek.txoptimizations.mixin;
 
+import com.teslicek.txoptimizations.PipelineSortKey;
 import com.teslicek.txoptimizations.TypedFeatureGroups;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,7 +45,7 @@ public abstract class SimpleFeaturePhasePipelineOrderMixin {
         UNORDERED.clear();
 
         for (Map.Entry<Object, List<?>> entry : batches.entrySet()) {
-            int pipeline = entry.getKey() instanceof RenderType renderType ? renderType.pipeline().getSortKey() : 0;
+            int pipeline = entry.getKey() instanceof RenderType renderType ? ((PipelineSortKey) ((RenderTypePipelineAccessor) renderType).txoptimizations$pipeline()).txoptimizations$sortKey() : 0;
 
             UNORDERED.add(entry.getValue());
             order[index] = (long) pipeline << Integer.SIZE | index;

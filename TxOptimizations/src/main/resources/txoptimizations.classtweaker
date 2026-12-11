@@ -58,8 +58,8 @@ accessible field net/minecraft/client/renderer/GameRenderer mainRenderTarget Lco
 mutable field net/minecraft/client/renderer/GameRenderer mainRenderTarget Lcom/mojang/blaze3d/pipeline/RenderTarget;
 accessible field net/minecraft/client/renderer/GameRenderer guiRenderer Lnet/minecraft/client/gui/render/GuiRenderer;
 accessible field net/minecraft/client/gui/GuiGraphicsExtractor guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
-accessible field com/mojang/renderpearl/api/pipeline/RenderPipeline colorTargetStates Ljava/util/List;
-mutable field com/mojang/renderpearl/api/pipeline/RenderPipeline colorTargetStates Ljava/util/List;
+accessible field com/mojang/blaze3d/pipeline/RenderPipeline colorTargetStates Ljava/util/List;
+mutable field com/mojang/blaze3d/pipeline/RenderPipeline colorTargetStates Ljava/util/List;
 
 # Lazy transient command buffer
 accessible class com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SubmitStage
@@ -116,7 +116,7 @@ accessible field net/minecraft/client/renderer/Octree$Branch boundingBox Lnet/mi
 accessible method net/minecraft/client/renderer/Octree isClose (DDDDDDI)Z
 
 # Section compile queue inbox
-accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$SectionTask isCancelled Ljava/util/concurrent/atomic/AtomicBoolean;
+accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$SectionTask isCancelled Z
 
 # Section subsets across visible section walks
 accessible field net/minecraft/client/renderer/ViewArea sections Lnet/minecraft/client/RotatingSectionStorage;

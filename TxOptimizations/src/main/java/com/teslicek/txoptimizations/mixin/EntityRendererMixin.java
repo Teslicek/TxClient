@@ -48,8 +48,8 @@ public abstract class EntityRendererMixin {
         return ((NameTagMemo) entity).txoptimizations$reuseScoreText(scoreText);
     }
 
-    @Redirect(method = "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FDD)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/EntityAttachments;getNullable(Lnet/minecraft/world/entity/EntityAttachment;IF)Lnet/minecraft/world/phys/Vec3;"))
-    private Vec3 txoptimizations$reuseNameTagAttachment(EntityAttachments attachments, EntityAttachment attachment, int index, float yRot, Entity entity, EntityRenderState state, float partialTicks, double nameTagDistance, double belowNameDistance) {
+    @Redirect(method = "setNameTagAttachment", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/EntityAttachments;getNullable(Lnet/minecraft/world/entity/EntityAttachment;IF)Lnet/minecraft/world/phys/Vec3;"), require = 1)
+    private Vec3 txoptimizations$reuseNameTagAttachment(EntityAttachments attachments, EntityAttachment attachment, int index, float yRot, Entity entity, EntityRenderState state, float partialTicks) {
         return ((NameTagMemo) entity).txoptimizations$nameTagAttachment(attachments, yRot);
     }
 

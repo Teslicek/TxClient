@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer;
 import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives.Line;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.util.Mth;
 import org.joml.Math;
 import org.joml.Matrix4fc;
 import org.spongepowered.asm.mixin.Final;
@@ -157,7 +156,7 @@ public abstract class GizmoLineIdentityPoseMixin extends RenderTypeFeatureRender
             if (Math.abs(denominator) < MIN_DENOMINATOR)
                 return;
 
-            float t     = Mth.clamp((NEAR_VIEW_Z - startDepth) / denominator, 0.0F, 1.0F);
+            float t     = Math.clamp((NEAR_VIEW_Z - startDepth) / denominator, 0.0F, 1.0F);
             float clipX = Math.fma(endX - startX, t, startX);
             float clipY = Math.fma(endY - startY, t, startY);
             float clipZ = Math.fma(endZ - startZ, t, startZ);

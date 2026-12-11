@@ -8,10 +8,11 @@ public final class DrawRecords {
     public static final int VERTEX_BUFFER = 0;
     public static final int FIRST_VERTEX  = 1;
     public static final int INDEX_COUNT   = 2;
-    public static final int FACING        = 3;
-    public static final int INDEX_FORMAT  = 3;
-    public static final int INDEX_BUFFER  = 4;
-    public static final int FIRST_INDEX   = 5;
+    public static final int BAKED_START   = 3;
+    public static final int FACING        = 4;
+    public static final int INDEX_FORMAT  = 4;
+    public static final int INDEX_BUFFER  = 5;
+    public static final int FIRST_INDEX   = 6;
 
     private static final int FLAGS            = 0;
     private static final int VERSION          = 1;
@@ -186,11 +187,12 @@ public final class DrawRecords {
         record[block + INDEX_BUFFER] = NO_BUFFER;
     }
 
-    public static void setDrawable(int[] record, int layer, int vertexBuffer, int firstVertex, int indexBuffer, int firstIndex, boolean translucent) {
+    public static void setDrawable(int[] record, int layer, int vertexBuffer, int firstVertex, int bakedStart, int indexBuffer, int firstIndex, boolean translucent) {
         int block = requireBlock(record, layer);
 
         record[block + VERTEX_BUFFER] = vertexBuffer;
         record[block + FIRST_VERTEX]  = firstVertex;
+        record[block + BAKED_START]   = bakedStart;
 
         if (translucent) {
             record[block + INDEX_BUFFER] = indexBuffer;

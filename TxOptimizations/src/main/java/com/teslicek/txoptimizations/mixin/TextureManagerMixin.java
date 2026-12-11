@@ -5,11 +5,12 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.teslicek.txoptimizations.ParallelFeatures;
 import com.teslicek.txoptimizations.RenderThreadStack;
 import com.teslicek.txoptimizations.RenderWorker;
-import com.teslicek.txoptimizations.TextureManagerVersion;
+import com.teslicek.txoptimizations.TextureEntry;
+import com.teslicek.txoptimizations.TextureVersion;
 import com.teslicek.txoptimizations.WorkerTextureLoads;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
@@ -22,14 +23,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(TextureManager.class)
-public abstract class TextureManagerMixin implements TextureManagerVersion {
+public abstract class TextureManagerMixin {
 
     @Shadow
     @Final
-    private Map<Identifier, AbstractTexture> byPath;
+    private Map<Identifier, TextureEntry> byPath;
 
-    @WrapMethod(method = "getTexture(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;")
-    private AbstractTexture txoptimizations$locked(Identifier location, Operation<AbstractTexture> original) {
+    @WrapMethod(method = "getTexture(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/TextureHandle;")
+    private TextureHandle txoptimizations$locked(Identifier location, Operation<TextureHandle> original) {
         if (WorkerTextureLoads.isServing())
             return original.call(location);
 
@@ -37,7 +38,7 @@ public abstract class TextureManagerMixin implements TextureManagerVersion {
             return this.txoptimizations$loadedOrAwait(location, original);
 
         try {
-            boolean loaded = this.byPath.containsKey(location);
+            boolean loaded = this.txoptimizations$loaded(location) != null;
 
             if (!loaded && ParallelFeatures.isWorkerThread())
                 return WorkerTextureLoads.await((TextureManager) (Object) this, location);
@@ -54,8 +55,8 @@ public abstract class TextureManagerMixin implements TextureManagerVersion {
     }
 
     @Unique
-    private AbstractTexture txoptimizations$loadedOrAwait(Identifier location, Operation<AbstractTexture> original) {
-        AbstractTexture texture = this.byPath.get(location);
+    private TextureHandle txoptimizations$loadedOrAwait(Identifier location, Operation<TextureHandle> original) {
+        TextureHandle texture = this.txoptimizations$loaded(location);
 
         if (texture != null)
             return texture;
@@ -66,15 +67,18 @@ public abstract class TextureManagerMixin implements TextureManagerVersion {
     }
 
     @Unique
-    private int txoptimizations$version;
+    private TextureHandle txoptimizations$loaded(Identifier location) {
+        TextureEntry entry = this.byPath.get(location);
 
-    @Inject(method = {"register", "release", "close"}, at = @At("HEAD"))
-    private void txoptimizations$changeTextures(CallbackInfo ci) {
-        RenderWorker.awaitFromMain();
-        this.txoptimizations$version ++;
+        return entry == null ? null : entry.txoptimizations$current();
     }
 
-    @Inject(method = "dumpAllSheets", at = @At("HEAD"))
+    @Inject(method = {"registerProvider", "release", "close"}, at = @At("HEAD"))
+    private void txoptimizations$changeTextures(CallbackInfo ci) {
+        TextureVersion.change();
+    }
+
+    @Inject(method = "dumpTextures", at = @At("HEAD"))
     private void txoptimizations$awaitBeforeDump(CallbackInfo ci) {
         RenderWorker.awaitFromMain();
     }
@@ -82,10 +86,5 @@ public abstract class TextureManagerMixin implements TextureManagerVersion {
     @Inject(method = "reload", at = @At("HEAD"))
     private void txoptimizations$awaitBeforeReload(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
         RenderWorker.awaitFromMain();
-    }
-
-    @Override
-    public int txoptimizations$getVersion() {
-        return this.txoptimizations$version;
     }
 }

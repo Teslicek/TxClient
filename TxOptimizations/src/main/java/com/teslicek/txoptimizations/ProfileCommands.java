@@ -9,13 +9,13 @@ import com.teslicek.txoptimizations.gpu.PassiveProfile;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 
 public final class ProfileCommands {
 
-    private static final CommandDispatcher<ClientSuggestionProvider> DISPATCHER = create();
+    private static final CommandDispatcher<SuggestionContext> DISPATCHER = create();
 
     private ProfileCommands() {
     }
@@ -35,13 +35,13 @@ public final class ProfileCommands {
         return true;
     }
 
-    public static void addSuggestions(CommandDispatcher<ClientSuggestionProvider> commands) {
-        for (CommandNode<ClientSuggestionProvider> node : DISPATCHER.getRoot().getChildren())
+    public static void addSuggestions(CommandDispatcher<SuggestionContext> commands) {
+        for (CommandNode<SuggestionContext> node : DISPATCHER.getRoot().getChildren())
             commands.getRoot().addChild(node);
     }
 
-    private static CommandDispatcher<ClientSuggestionProvider> create() {
-        CommandDispatcher<ClientSuggestionProvider> dispatcher = new CommandDispatcher<>();
+    private static CommandDispatcher<SuggestionContext> create() {
+        CommandDispatcher<SuggestionContext> dispatcher = new CommandDispatcher<>();
 
         dispatcher.register(literal("txprofile").then(literal("reload").executes(command -> {
             ReloadProfile.arm();
@@ -94,7 +94,7 @@ public final class ProfileCommands {
         return dispatcher;
     }
 
-    private static LiteralArgumentBuilder<ClientSuggestionProvider> literal(String name) {
+    private static LiteralArgumentBuilder<SuggestionContext> literal(String name) {
         return LiteralArgumentBuilder.literal(name);
     }
 

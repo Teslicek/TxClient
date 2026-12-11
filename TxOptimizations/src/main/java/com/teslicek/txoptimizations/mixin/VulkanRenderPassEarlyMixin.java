@@ -2,9 +2,8 @@ package com.teslicek.txoptimizations.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
@@ -16,16 +15,13 @@ import com.mojang.renderpearl.backend.vulkan.VulkanRenderPipeline;
 import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
 import com.teslicek.txoptimizations.DynamicStateCache;
-import com.teslicek.txoptimizations.HiddenDepthPass;
 import com.teslicek.txoptimizations.PipelineLayoutKey;
 import com.teslicek.txoptimizations.TexelViewCache;
 import it.unimi.dsi.fastutil.objects.ReferenceList;
 import java.util.List;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.vulkan.KHRPushDescriptor;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VkBufferViewCreateInfo;
 import org.lwjgl.vulkan.VkCommandBuffer;
@@ -44,16 +40,16 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = VulkanRenderPass.class, priority = 999)
-public abstract class VulkanRenderPassEarlyMixin implements HiddenDepthPass {
+public abstract class VulkanRenderPassEarlyMixin {
 
-    @WrapWithCondition(method = "<init>", at = @At(value = "INVOKE", target = "Lorg/lwjgl/vulkan/VK12;vkCmdSetViewport(Lorg/lwjgl/vulkan/VkCommandBuffer;ILorg/lwjgl/vulkan/VkViewport$Buffer;)V"))
+    @WrapWithCondition(method = "setViewport", at = @At(value = "INVOKE", target = "Lorg/lwjgl/vulkan/VK12;vkCmdSetViewport(Lorg/lwjgl/vulkan/VkCommandBuffer;ILorg/lwjgl/vulkan/VkViewport$Buffer;)V"))
     private boolean txoptimizations$setChangedViewport(VkCommandBuffer commandBuffer, int firstViewport, VkViewport.Buffer viewports) {
         VkViewport viewport = viewports.get(0);
 
-        if (firstViewport != 0 || viewports.remaining() != 1 || viewport.x() != 0.0F || viewport.y() != 0.0F || viewport.minDepth() != 0.0F || viewport.maxDepth() != 1.0F)
+        if (firstViewport != 0 || viewports.remaining() != 1 || viewport.minDepth() != 0.0F || viewport.maxDepth() != 1.0F)
             throw new IllegalStateException("Unexpected viewport layout");
 
-        return DynamicStateCache.changesViewport(commandBuffer.address(), viewport.width(), viewport.height());
+        return DynamicStateCache.changesViewport(commandBuffer.address(), viewport.x(), viewport.y(), viewport.width(), viewport.height());
     }
 
     @Overwrite
@@ -80,7 +76,10 @@ public abstract class VulkanRenderPassEarlyMixin implements HiddenDepthPass {
     private static final int TEXEL_BUFFER_DESCRIPTOR = 4;
 
     @Unique
-    private static final int SHADER_READ_ONLY_LAYOUT = 1;
+    private static final int INPUT_ATTACHMENT_DESCRIPTOR = 10;
+
+    @Unique
+    private static final int GENERAL_LAYOUT = 1;
 
     @Shadow
     @Final
@@ -104,74 +103,44 @@ public abstract class VulkanRenderPassEarlyMixin implements HiddenDepthPass {
     @Final
     protected ReferenceList<Object> uniforms;
 
-    @Shadow
-    @Final
-    private Supplier<String> label;
-
-    @Unique
-    private GpuTexture txoptimizations$hiddenDepth;
-
-    @Override
-    public void txoptimizations$hideDepth(GpuTexture depth) {
-        this.txoptimizations$hiddenDepth = depth;
-    }
-
-    @Override
-    public boolean txoptimizations$hidesDepth() {
-        return this.txoptimizations$hiddenDepth != null;
-    }
-
-    @Overwrite
-    public void setUniform(int index, @Nullable Object value) {
-        if (this.txoptimizations$hiddenDepth != null && value instanceof TextureViewAndSampler binding && binding.view().texture() == this.txoptimizations$hiddenDepth)
-            throw new IllegalStateException("Render pass " + this.label.get() + " samples " + this.txoptimizations$hiddenDepth.getLabel() + ", the depth attachment of the rendering it continues");
-
-        this.uniforms.set(index, value);
-        this.anyDescriptorDirty = true;
-    }
-
     @Overwrite
     private void pushDescriptors() {
         if (!this.anyDescriptorDirty)
             return;
 
-        long changed = DynamicStateCache.changedDescriptors(this.commandBuffer.address(), ((PipelineLayoutKey) (Object) this.pipeline).txoptimizations$layoutKey(), this.pipeline.pipelineLayout(), this.uniforms);
+        VulkanRenderPipeline pipeline      = this.pipeline;
+        long                 bufferAddress = this.commandBuffer.address();
+        long                 layoutKey     = ((PipelineLayoutKey) (Object) pipeline).txoptimizations$layoutKey();
 
-        if (changed == 0L) {
+        if (DynamicStateCache.descriptorsBound(bufferAddress, layoutKey, this.uniforms)) {
             this.anyDescriptorDirty = false;
             return;
         }
 
-        List<BindGroupLayout.UniformDescription> uniforms = this.pipeline.uniforms();
-        int                                      count    = uniforms.size();
-        boolean                                  all      = changed == DynamicStateCache.ALL_DESCRIPTORS;
-        int                                      written  = all ? count : Long.bitCount(changed);
+        long                                            descriptorSet = ((VulkanCommandEncoderDescriptorInvoker) this.encoder).txoptimizations$allocateDescriptorSet(pipeline.descriptorSetLayout());
+        List<CompiledRenderPipeline.CreateInfo.Uniform> uniforms      = pipeline.uniforms();
+        int                                             count         = uniforms.size();
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            long writes = stack.ncalloc(VkWriteDescriptorSet.ALIGNOF, written, VkWriteDescriptorSet.SIZEOF);
-            int  slot   = 0;
+            long writes = stack.ncalloc(VkWriteDescriptorSet.ALIGNOF, count, VkWriteDescriptorSet.SIZEOF);
 
             for (int index = 0; index < count; index ++) {
-                if (!all && (changed & 1L << index) == 0L)
-                    continue;
-
-                BindGroupLayout.UniformDescription uniform = uniforms.get(index);
-                long                               write   = writes + (long) slot * VkWriteDescriptorSet.SIZEOF;
-
-                slot ++;
+                CompiledRenderPipeline.CreateInfo.Uniform uniform = uniforms.get(index);
+                long                                      write   = writes + (long) index * VkWriteDescriptorSet.SIZEOF;
+                Object                                    value   = this.uniforms.get(uniform.binding());
 
                 VkWriteDescriptorSet.nsType(write, VK10.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET);
-                VkWriteDescriptorSet.ndstBinding(write, index);
+                VkWriteDescriptorSet.ndstBinding(write, uniform.binding());
+                VkWriteDescriptorSet.ndstSet(write, descriptorSet);
                 VkWriteDescriptorSet.ndstArrayElement(write, 0);
                 VkWriteDescriptorSet.ndescriptorCount(write, 1);
 
+                if (value == null)
+                    throw new IllegalStateException("Missing uniform binding(" + uniform.binding() + ") should be a " + uniform.type());
+
                 if (uniform.type() == UniformType.UNIFORM_BUFFER) {
-                    GpuBufferSlice buffer = (GpuBufferSlice) this.uniforms.get(index);
-
-                    if (buffer == null)
-                        throw new IllegalStateException("Missing uniform " + uniform.name() + " (should be " + uniform.type() + ")");
-
-                    long info = stack.ncalloc(VkDescriptorBufferInfo.ALIGNOF, 1, VkDescriptorBufferInfo.SIZEOF);
+                    GpuBufferSlice buffer = (GpuBufferSlice) value;
+                    long           info   = stack.ncalloc(VkDescriptorBufferInfo.ALIGNOF, 1, VkDescriptorBufferInfo.SIZEOF);
 
                     VkDescriptorBufferInfo.nbuffer(info, ((VulkanGpuBuffer) buffer.buffer()).vkBuffer());
                     VkDescriptorBufferInfo.noffset(info, buffer.offset());
@@ -179,35 +148,40 @@ public abstract class VulkanRenderPassEarlyMixin implements HiddenDepthPass {
                     VkWriteDescriptorSet.ndescriptorType(write, UNIFORM_BUFFER_DESCRIPTOR);
                     MemoryUtil.memPutAddress(write + VkWriteDescriptorSet.PBUFFERINFO, info);
                 } else if (uniform.type() == UniformType.COMBINED_IMAGE_SAMPLER) {
-                    TextureViewAndSampler value = (TextureViewAndSampler) this.uniforms.get(index);
+                    TextureViewAndSampler binding = (TextureViewAndSampler) value;
+                    long                  info    = stack.ncalloc(VkDescriptorImageInfo.ALIGNOF, 1, VkDescriptorImageInfo.SIZEOF);
 
-                    if (value == null)
-                        throw new IllegalStateException("Missing sampler " + uniform.name());
-
-                    long info = stack.ncalloc(VkDescriptorImageInfo.ALIGNOF, 1, VkDescriptorImageInfo.SIZEOF);
-
-                    VkDescriptorImageInfo.nsampler(info, ((VulkanGpuSampler) value.sampler()).vkSampler());
-                    VkDescriptorImageInfo.nimageView(info, ((VulkanGpuTextureView) value.view()).vkImageView());
-                    VkDescriptorImageInfo.nimageLayout(info, SHADER_READ_ONLY_LAYOUT);
+                    VkDescriptorImageInfo.nsampler(info, ((VulkanGpuSampler) binding.sampler()).vkSampler());
+                    VkDescriptorImageInfo.nimageView(info, ((VulkanGpuTextureView) binding.view()).vkImageView());
+                    VkDescriptorImageInfo.nimageLayout(info, GENERAL_LAYOUT);
                     VkWriteDescriptorSet.ndescriptorType(write, IMAGE_SAMPLER_DESCRIPTOR);
                     MemoryUtil.memPutAddress(write + VkWriteDescriptorSet.PIMAGEINFO, info);
                 } else if (uniform.type() == UniformType.TEXEL_BUFFER) {
-                    GpuBufferSlice value = (GpuBufferSlice) this.uniforms.get(index);
-
-                    if (value == null)
-                        throw new IllegalStateException("Missing uniform " + uniform.name() + " (should be " + uniform.type() + ")");
-
                     long view = stack.ncalloc(Long.BYTES, 1, Long.BYTES);
 
-                    MemoryUtil.memPutLong(view, this.txoptimizations$texelView(stack, value, VulkanConst.toVk(uniform.gpuFormat())));
+                    MemoryUtil.memPutLong(view, this.txoptimizations$texelView(stack, (GpuBufferSlice) value, VulkanConst.toVk(uniform.gpuFormat())));
                     VkWriteDescriptorSet.ndescriptorType(write, TEXEL_BUFFER_DESCRIPTOR);
                     MemoryUtil.memPutAddress(write + VkWriteDescriptorSet.PTEXELBUFFERVIEW, view);
+                } else if (uniform.type() == UniformType.INPUT_ATTACHMENT) {
+                    long info = stack.ncalloc(VkDescriptorImageInfo.ALIGNOF, 1, VkDescriptorImageInfo.SIZEOF);
+
+                    VkDescriptorImageInfo.nimageView(info, ((VulkanGpuTextureView) value).vkImageView());
+                    VkDescriptorImageInfo.nimageLayout(info, GENERAL_LAYOUT);
+                    VkWriteDescriptorSet.ndescriptorType(write, INPUT_ATTACHMENT_DESCRIPTOR);
+                    MemoryUtil.memPutAddress(write + VkWriteDescriptorSet.PIMAGEINFO, info);
+                } else {
+                    throw new IllegalStateException("Unhandled uniform type " + uniform.type() + " at binding " + uniform.binding());
                 }
             }
 
-            KHRPushDescriptor.nvkCmdPushDescriptorSetKHR(this.commandBuffer, VK10.VK_PIPELINE_BIND_POINT_GRAPHICS, this.pipeline.pipelineLayout(), 0, written, writes);
+            long sets = stack.nmalloc(Long.BYTES, Long.BYTES);
+
+            MemoryUtil.memPutLong(sets, descriptorSet);
+            VK10.nvkUpdateDescriptorSets(this.device.vkDevice(), count, writes, 0, MemoryUtil.NULL);
+            VK10.nvkCmdBindDescriptorSets(this.commandBuffer, VK10.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.pipelineLayout(), 0, 1, sets, 0, MemoryUtil.NULL);
         }
 
+        DynamicStateCache.recordDescriptors(bufferAddress, layoutKey, this.uniforms);
         this.anyDescriptorDirty = false;
     }
 

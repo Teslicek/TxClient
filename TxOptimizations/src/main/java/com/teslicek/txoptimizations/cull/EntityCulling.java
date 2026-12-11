@@ -197,13 +197,17 @@ public final class EntityCulling {
         double nameTagDistance   = entity instanceof LivingEntity living ? living.getAttributeValue(Attributes.NAME_TAG_DISTANCE) : NAME_TAG_DISTANCE;
         double belowNameDistance = entity instanceof LivingEntity living ? living.getAttributeValue(Attributes.BELOW_NAME_DISTANCE) : BELOW_NAME_DISTANCE;
 
-        if (distance < Mth.square(belowNameDistance))
+        boolean showsName  = distance < Mth.square(nameTagDistance);
+        boolean showsScore = distance < Mth.square(belowNameDistance);
+
+        if (showsName)
+            state.nameTag = memo.txoptimizations$reuseNameTag(entity.getDisplayName());
+
+        if (showsScore)
             state.scoreText = memo.txoptimizations$reuseScoreText(entity.belowNameDisplay());
 
-        if (distance < Mth.square(nameTagDistance)) {
-            state.nameTag           = memo.txoptimizations$reuseNameTag(entity.getDisplayName());
+        if (showsName || showsScore)
             state.nameTagAttachment = memo.txoptimizations$nameTagAttachment(entity.getAttachments(), entity.getYRot(partialTick));
-        }
 
         return state;
     }

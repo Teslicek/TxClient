@@ -15,7 +15,7 @@ public class HideTitleScreenFadeMixin {
     private boolean fading;
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void txoptimizations$skipFade(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void txoptimizations$skipFade(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         this.fading = false;
     }
 }

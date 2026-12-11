@@ -38,7 +38,7 @@ public abstract class FrontendRenderPassGpuProfilerMixin {
         return pipeline;
     }
 
-    @Inject(method = "close", at = @At("HEAD"))
+    @Inject(method = {"close", "nextSubpass"}, at = @At("HEAD"))
     private void txoptimizations$endFragmentCount(CallbackInfo ci) {
         FragmentCounts.end();
     }

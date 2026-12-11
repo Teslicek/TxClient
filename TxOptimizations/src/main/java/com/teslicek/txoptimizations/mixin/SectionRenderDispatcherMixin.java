@@ -1,12 +1,9 @@
 package com.teslicek.txoptimizations.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.StagingBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.teslicek.txoptimizations.BuiltSection;
 import com.teslicek.txoptimizations.BuiltSections;
-import com.teslicek.txoptimizations.CompactTerrain;
 import com.teslicek.txoptimizations.SectionAllocations;
 import com.teslicek.txoptimizations.SectionBatches;
 import com.teslicek.txoptimizations.SectionLayers;
@@ -55,7 +52,7 @@ public abstract class SectionRenderDispatcherMixin implements SectionMeshRelease
     public void txoptimizations$build(List<SectionRenderDispatcher.RenderSection.SectionTask> tasks) {
         Thread renderer = Thread.currentThread();
 
-        UrgentWork.forEach(tasks.size(), index -> tasks.get(index).doTask(Thread.currentThread() == renderer ? this.fixedBuffers : TXOPTIMIZATIONS$HELPER_BUFFERS.get()), this::txoptimizations$uploadStaged);
+        UrgentWork.forEach(tasks.size(), index -> tasks.get(index).runTask(Thread.currentThread() == renderer ? this.fixedBuffers : TXOPTIMIZATIONS$HELPER_BUFFERS.get()), this::txoptimizations$uploadStaged);
     }
 
     @Override
@@ -85,11 +82,6 @@ public abstract class SectionRenderDispatcherMixin implements SectionMeshRelease
         } finally {
             this.copyLock.unlock();
         }
-    }
-
-    @ModifyExpressionValue(method = "lambda$new$0", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/vertex/VertexFormat;getVertexSize()I"), require = 1)
-    private int txoptimizations$compactAlignment(int vertexSize, @Local(argsOnly = true) ChunkSectionLayer layer) {
-        return CompactTerrain.bufferAlignment(layer, vertexSize);
     }
 
     @Unique

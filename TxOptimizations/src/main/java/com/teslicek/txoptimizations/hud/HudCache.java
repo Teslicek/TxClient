@@ -1,16 +1,16 @@
 package com.teslicek.txoptimizations.hud;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.teslicek.txoptimizations.RenderWorker;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -333,7 +333,7 @@ public final class HudCache {
     private static List<ColorTargetState> withPremultipliedAlpha(List<ColorTargetState> targets, BlendFunction blend) {
         BlendFunction premultiplied = new BlendFunction(blend.color().sourceFactor(), blend.color().destFactor(), BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA);
 
-        return targets.stream().map(target -> new ColorTargetState(Optional.of(premultiplied), target.format(), target.writeMask())).toList();
+        return targets.stream().map(target -> new ColorTargetState(Optional.of(premultiplied), target.writeMask())).toList();
     }
 
     private static boolean breaksCaching(BlendFunction blend) {

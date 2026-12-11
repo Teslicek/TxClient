@@ -1,6 +1,6 @@
 package com.teslicek.txoptimizations;
 
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,10 +15,11 @@ public final class PipelineLayouts {
     private PipelineLayouts() {
     }
 
-    public static long key(List<BindGroupLayout.UniformDescription> uniforms, int pushConstantsSize) {
-        List<Object> definition = new ArrayList<>(uniforms.size() * 2 + 1);
+    public static long key(List<CompiledRenderPipeline.CreateInfo.Uniform> uniforms, int pushConstantsSize) {
+        List<Object> definition = new ArrayList<>(uniforms.size() * 3 + 1);
 
-        for (BindGroupLayout.UniformDescription uniform : uniforms) {
+        for (CompiledRenderPipeline.CreateInfo.Uniform uniform : uniforms) {
+            definition.add(uniform.binding());
             definition.add(uniform.type());
             definition.add(uniform.gpuFormat());
         }

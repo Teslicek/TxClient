@@ -3,18 +3,15 @@ package com.teslicek.txoptimizations.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.teslicek.txoptimizations.BackgroundVertexCopy;
 import com.teslicek.txoptimizations.BuiltSections;
 import com.teslicek.txoptimizations.ClientClock;
-import com.teslicek.txoptimizations.CompactTerrain;
 import com.teslicek.txoptimizations.DisplayCulling;
 import com.teslicek.txoptimizations.ModelReplay;
 import com.teslicek.txoptimizations.OutlineScissor;
 import com.teslicek.txoptimizations.PackedGizmoPrimitives;
-import com.teslicek.txoptimizations.PackedTerrain;
 import com.teslicek.txoptimizations.ParallelFeatures;
 import com.teslicek.txoptimizations.RenderStateBuffers;
 import com.teslicek.txoptimizations.RenderWorker;
@@ -25,12 +22,9 @@ import com.teslicek.txoptimizations.TerrainOcclusion;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.client.Camera;
-import net.minecraft.client.Options;
-import net.minecraft.client.color.block.BlockColors;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
@@ -48,6 +42,7 @@ import net.minecraft.client.renderer.state.level.ChunkLoadingRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.resources.Identifier;
+import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
@@ -113,10 +108,10 @@ public abstract class LevelRendererMixin {
         return chain;
     }
 
-    @Redirect(method = "blitEntityOutline", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;blitAndBlendToTexture(Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lcom/mojang/renderpearl/api/textures/GpuTextureView;)V"))
-    private void txoptimizations$blendInsideOutline(RenderTarget target, GpuTextureView color, GpuTextureView depth) {
+    @Redirect(method = "blitEntityOutline", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;blitAndBlendToTexture(Lcom/mojang/renderpearl/api/textures/GpuTextureView;)V"))
+    private void txoptimizations$blendInsideOutline(RenderTarget target, GpuTextureView color) {
         OutlineScissor.beginBlit();
-        target.blitAndBlendToTexture(color, depth);
+        target.blitAndBlendToTexture(color);
         OutlineScissor.endBlit();
     }
 
@@ -124,20 +119,24 @@ public abstract class LevelRendererMixin {
     @Final
     private GameRenderer gameRenderer;
 
-    @Redirect(method = "lambda$addSkyPass$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SkyRenderer;render(Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lnet/minecraft/client/renderer/state/level/SkyRenderState;)V"))
-    private void txoptimizations$deferSky(SkyRenderer renderer, GpuBufferSlice fog, SkyRenderState state) {
+    @Shadow
+    @Final
+    private LevelTargetBundle targets;
+
+    @Redirect(method = "lambda$addMainPass$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SkyRenderer;render(Lnet/minecraft/client/renderer/state/level/SkyRenderState;Lcom/mojang/renderpearl/api/commands/RenderPass;Lorg/joml/Vector4f;)V"), require = 1)
+    private void txoptimizations$deferSky(SkyRenderer renderer, SkyRenderState state, RenderPass pass, Vector4f fogColor) {
         if (!SkyFarPlane.canDefer(state, this.gameRenderer.useImprovedTransparency())) {
-            renderer.render(fog, state);
+            renderer.render(state, pass, fogColor);
 
             return;
         }
 
-        SkyFarPlane.defer(renderer, fog, state);
+        SkyFarPlane.defer(renderer, state, fogColor);
     }
 
-    @Redirect(method = "executeSolid", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;executeSolid(Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
+    @Redirect(method = "executeSolid", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;executeSolid(Lcom/mojang/renderpearl/api/commands/RenderPass;)V"), require = 1)
     private void txoptimizations$drawSkyAfterTerrain(FeatureRenderDispatcher.PreparedFrame frame, RenderPass pass) {
-        RenderPass rest = TerrainOcclusion.capture(pass, this.gameRenderer.mainRenderTarget());
+        RenderPass rest = TerrainOcclusion.capture(pass, this.gameRenderer.mainRenderTarget(), this.targets.waterMask.get().getColorTextureView());
 
         this.txoptimizations$restOfMainPass = rest;
 
@@ -150,8 +149,13 @@ public abstract class LevelRendererMixin {
     @Unique
     private @Nullable RenderPass txoptimizations$restOfMainPass;
 
-    @ModifyArg(method = "lambda$addMainPass$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"), index = 2, require = 1)
+    @ModifyArg(method = "lambda$addMainPass$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"), index = 3, require = 1)
     private RenderPass txoptimizations$continueMainPass(RenderPass pass) {
+        return this.txoptimizations$restOfMainPass;
+    }
+
+    @ModifyArg(method = "lambda$addMainPass$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;blitSky(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;)V"), index = 0, require = 1)
+    private RenderPass txoptimizations$blitSkyIntoMainPass(RenderPass pass) {
         return this.txoptimizations$restOfMainPass;
     }
 
@@ -209,12 +213,6 @@ public abstract class LevelRendererMixin {
     @Redirect(method = "resetLevelRenderData", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ViewArea;releaseAllBuffers()V"), require = 1)
     private void txoptimizations$cancelBuiltSections(ViewArea viewArea) {
         ((BuiltSections) this.sectionRenderDispatcher).txoptimizations$cancelAll();
-    }
-
-    @Inject(method = "invalidateCompiledGeometry", at = @At("HEAD"), require = 1)
-    private void txoptimizations$matchTerrainFormat(ClientLevel level, Options options, Camera camera, BlockColors blockColors, CallbackInfo ci) {
-        if (this.sectionRenderDispatcher != null && CompactTerrain.active() != PackedTerrain.isPackedSource())
-            this.resetLevelRenderData();
     }
 
     @Inject(method = "submitFeatures", at = @At("HEAD"))

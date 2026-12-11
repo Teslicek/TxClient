@@ -1,8 +1,8 @@
 package com.teslicek.txoptimizations;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
@@ -42,7 +42,7 @@ public final class GlyphRunBuilder implements Font.GlyphVisitor {
 
     @Override
     public void acceptRenderable(TextRenderable renderable) {
-        RenderPipeline pipeline    = renderable.guiPipeline();
+        GuiPipeline    pipeline    = renderable.guiPipeline();
         GpuTextureView textureView = renderable.textureView();
 
         if (this.run == null || !this.run.accepts(pipeline, textureView)) {

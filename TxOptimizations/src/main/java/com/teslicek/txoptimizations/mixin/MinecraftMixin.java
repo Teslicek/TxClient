@@ -439,7 +439,7 @@ public abstract class MinecraftMixin {
                 this.windowSurfaceNeedsReconfiguring    = false;
                 this.txoptimizations$needsReconfiguring = false;
             } catch (SurfaceException exception) {
-                LOGGER.warn("Couldn't configure surface to {}", config, exception);
+                LOGGER.info("Couldn't configure surface to {}: {}", config, exception.getMessage());
                 this.surfaceIsInvalid = true;
             }
         }
@@ -457,7 +457,7 @@ public abstract class MinecraftMixin {
         try {
             this.windowSurface.acquireNextTexture();
         } catch (SurfaceException ex) {
-            LOGGER.warn("Couldn't acquire next surface texture with config {}", this.windowSurface.currentConfiguration(), ex);
+            LOGGER.info("Couldn't acquire next surface texture with config {}: {}", this.windowSurface.currentConfiguration(), ex.getMessage());
             this.surfaceIsInvalid                   = true;
             this.windowSurfaceNeedsReconfiguring    = true;
             this.txoptimizations$needsReconfiguring = true;
@@ -469,6 +469,11 @@ public abstract class MinecraftMixin {
     @ModifyExpressionValue(method = "<init>(Lnet/minecraft/client/main/GameConfig;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/PreferredGraphicsApi;getBackendsToTry()[Lcom/mojang/renderpearl/api/device/GpuBackend;"), require = 1)
     private GpuBackend[] txoptimizations$forceVulkan(GpuBackend[] backends) {
         return new GpuBackend[] {new VulkanBackend()};
+    }
+
+    @ModifyArg(method = "<init>(Lnet/minecraft/client/main/GameConfig;)V", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuDevice;createSurface(JLjava/util/function/BooleanSupplier;Z)Lcom/mojang/renderpearl/api/device/GpuSurface;"), index = 2, require = 1)
+    private boolean txoptimizations$presentThroughVulkan(boolean dxgi) {
+        return false;
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))

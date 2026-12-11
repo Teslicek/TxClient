@@ -17,7 +17,6 @@ import net.minecraft.client.resources.metadata.animation.VillagerMetadataSection
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.npc.villager.VillagerType;
@@ -104,7 +103,7 @@ public abstract class VillagerProfessionLayerCacheMixin<S extends LivingEntityRe
         Identifier                  typeTexture   = this.getIdentifier(baby ? "baby" : "type", type);
         boolean                     hatVisible    = professionHat == VillagerMetadataSection.Hat.NONE || professionHat == VillagerMetadataSection.Hat.PARTIAL && typeHat != VillagerMetadataSection.Hat.FULL;
         Identifier                  professional  = profession.is(VillagerProfession.NONE) || baby ? null : this.getIdentifier("profession", profession);
-        Identifier                  level         = professional == null || profession.is(VillagerProfession.NITWIT) ? null : this.getIdentifier("profession_level", LEVEL_LOCATIONS.get(Mth.clamp(data.level(), 1, LEVEL_LOCATIONS.size())));
+        Identifier                  level         = professional == null || profession.is(VillagerProfession.NITWIT) ? null : this.getIdentifier("profession_level", LEVEL_LOCATIONS.get(Math.clamp(data.level(), 1, LEVEL_LOCATIONS.size())));
 
         textures = new VillagerTextures(hatVisible, typeTexture, professional, level);
         slot.txoptimizations$setTextures(this, baby, textures);

@@ -1,14 +1,13 @@
 package com.teslicek.txoptimizations;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import org.jspecify.annotations.Nullable;
 
 public final class SkinAlpha {
@@ -36,13 +35,11 @@ public final class SkinAlpha {
         }
     }
 
-    public static void register(DynamicTexture texture) {
-        NativeImage pixels = texture.getPixels();
-
-        if (pixels == null || pixels.isClosed())
+    public static void register(GpuTextureView view, NativeImage pixels) {
+        if (pixels.isClosed())
             throw new IllegalStateException("A downloaded skin was registered without pixels");
 
-        SKINS.put(texture.getTextureView(), new SkinAlpha(pixels));
+        SKINS.put(view, new SkinAlpha(pixels));
     }
 
     public static void forget(@Nullable GpuTextureView view) {
@@ -51,7 +48,9 @@ public final class SkinAlpha {
     }
 
     public static @Nullable SkinAlpha of(PreparedRenderType prepared) {
-        if (!discards(prepared.pipeline()))
+        RenderPipeline pipeline = prepared.pipelineProvider().apply(null);
+
+        if (pipeline == null || !discards(pipeline))
             return null;
 
         List<PreparedRenderType.Texture> textures = prepared.textures();

@@ -14,7 +14,7 @@ import org.lwjgl.system.MemoryUtil;
 public final class SectionDrawList {
 
     public static final int COMMAND_BYTES = 5 * Integer.BYTES;
-    public static final int SECTION_BYTES = 3 * Integer.BYTES + Float.BYTES;
+    public static final int SECTION_BYTES = 5 * Integer.BYTES + Float.BYTES;
 
     private static final int NONE           = -1;
     private static final int ID_BITS        = 14;
@@ -25,7 +25,7 @@ public final class SectionDrawList {
     private static final int FIRST_INDEX    = 2;
     private static final int BASE_VERTEX    = 3;
     private static final int BASE_INSTANCE  = 4;
-    private static final int SECTION_INTS   = 4;
+    private static final int SECTION_INTS   = 6;
 
     private static final int COMMAND_INDEX_COUNT    = 0;
     private static final int COMMAND_INSTANCE_COUNT = 1;
@@ -98,7 +98,7 @@ public final class SectionDrawList {
         this.fading                  = false;
     }
 
-    public int addSection(int x, int y, int z, float visibility) {
+    public int addSection(int x, int y, int z, float visibility, int vertexStart, int bakedStart) {
         int start = this.sectionInts;
 
         if (start + SECTION_INTS > this.sections.length)
@@ -108,6 +108,8 @@ public final class SectionDrawList {
         this.sections[start + 1] = y;
         this.sections[start + 2] = z;
         this.sections[start + 3] = Float.floatToRawIntBits(visibility);
+        this.sections[start + 4] = vertexStart;
+        this.sections[start + 5] = bakedStart;
         this.sectionInts         = start + SECTION_INTS;
         this.fading             |= visibility != 1.0F;
 
@@ -289,7 +291,7 @@ public final class SectionDrawList {
     public DynamicGpuData.ChunkSectionInfo sectionInfo(int index) {
         int start = index * SECTION_INTS;
 
-        return new DynamicGpuData.ChunkSectionInfo(this.sections[start], this.sections[start + 1], this.sections[start + 2], Float.intBitsToFloat(this.sections[start + 3]));
+        return new DynamicGpuData.ChunkSectionInfo(this.sections[start], this.sections[start + 1], this.sections[start + 2], Float.intBitsToFloat(this.sections[start + 3]), this.sections[start + 4], this.sections[start + 5]);
     }
 
     public List<DynamicGpuData.IndexedDraw> indexedDraws(int group) {

@@ -3,6 +3,7 @@ package com.teslicek.txoptimizations.mixin;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.api.RenderPassBackend;
@@ -13,24 +14,22 @@ import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanRenderPass;
 import com.mojang.renderpearl.backend.vulkan.checkpoints.CheckpointExtension;
-import com.teslicek.txoptimizations.HiddenDepthPass;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.function.Supplier;
+import org.joml.Vector4f;
 import org.joml.Vector4fc;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.vulkan.KHRDynamicRendering;
 import org.lwjgl.vulkan.VK10;
+import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkClearAttachment;
 import org.lwjgl.vulkan.VkClearRect;
 import org.lwjgl.vulkan.VkCommandBuffer;
+import org.lwjgl.vulkan.VkSubpassEndInfo;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -200,12 +199,11 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         if (!this.txoptimizations$canContinue(descriptor))
             return;
 
-        VkCommandBuffer                                 commandBuffer = this.currentCommandBuffer;
-        Supplier<String>                                previousLabel = this.txoptimizations$suspendedPass.getLabel();
-        VulkanDebug                                     debug         = this.device.instance().debug();
-        GpuTextureView                                  output        = txoptimizations$outputView(descriptor);
-        RenderPassDescriptor                            instance      = this.txoptimizations$suspendedDescriptor;
-        RenderPassDescriptor.Attachment<OptionalDouble> instanceDepth = instance.depthAttachment();
+        VkCommandBuffer      commandBuffer = this.currentCommandBuffer;
+        Supplier<String>     previousLabel = this.txoptimizations$suspendedPass.getLabel();
+        VulkanDebug          debug         = this.device.instance().debug();
+        GpuTextureView       output        = descriptor.attachments().getFirst().textureView();
+        RenderPassDescriptor instance      = this.txoptimizations$suspendedDescriptor;
 
         debug.endDebugGroup(commandBuffer);
         this.checkpointStorage.recordCheckpoint(commandBuffer, CheckpointExtension.CheckpointType.END_RENDER_PASS, previousLabel);
@@ -215,10 +213,7 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         this.txoptimizations$suspendedPass       = null;
         this.txoptimizations$suspendedDescriptor = null;
         this.txoptimizations$openDescriptor      = instance;
-        this.currentRenderPass                   = new VulkanRenderPass(this.device, (VulkanCommandEncoder) (Object) this, commandBuffer, this.checkpointStorage, descriptor.renderArea(), output == null ? 0 : output.getWidth(0), output == null ? 0 : output.getHeight(0), instanceDepth != null, descriptor.label());
-
-        if (descriptor.depthAttachment() == null && instanceDepth != null)
-            ((HiddenDepthPass) this.currentRenderPass).txoptimizations$hideDepth(instanceDepth.textureView().texture());
+        this.currentRenderPass                   = new VulkanRenderPass(this.device, (VulkanCommandEncoder) (Object) this, commandBuffer, this.checkpointStorage, descriptor.renderArea(), output.getWidth(0), output.getHeight(0), descriptor.label());
 
         if (this.txoptimizations$clearDepthTexture != null)
             this.txoptimizations$clearDepthInPass(commandBuffer, descriptor.renderArea());
@@ -233,7 +228,7 @@ public abstract class VulkanCommandEncoderDeferralMixin {
 
     @Inject(method = "submitRenderPass", at = @At("HEAD"), cancellable = true)
     private void txoptimizations$suspendPass(CallbackInfo ci) {
-        if (this.currentRenderPass == null || GpuPassProfiler.isRunning())
+        if (this.currentRenderPass == null || GpuPassProfiler.isRunning() || !txoptimizations$keepsAttachments(this.txoptimizations$openDescriptor))
             return;
 
         if (this.txoptimizations$suspendedPass != null)
@@ -250,32 +245,40 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         if (this.txoptimizations$clearColorTexture == null && this.txoptimizations$clearDepthTexture == null || this.txoptimizations$canContinue(descriptor))
             return descriptor;
 
-        RenderPass.RenderArea                                      area   = descriptor.renderArea();
-        List<RenderPassDescriptor.Attachment<Optional<Vector4fc>>> colors = new ArrayList<>(descriptor.colorAttachments());
-        RenderPassDescriptor.Attachment<OptionalDouble>            depth  = descriptor.depthAttachment();
+        RenderPass.RenderArea                 area        = descriptor.renderArea();
+        RenderPassLayout                      layout      = descriptor.layout();
+        List<RenderPassDescriptor.Attachment> attachments = new ArrayList<>(descriptor.attachments());
 
-        for (int index = 0; index < colors.size(); index ++) {
-            RenderPassDescriptor.Attachment<Optional<Vector4fc>> color = colors.get(index);
+        for (int index = 0; index < attachments.size(); index ++) {
+            RenderPassDescriptor.Attachment attachment = attachments.get(index);
+            GpuTextureView                  view       = attachment.textureView();
 
-            if (color == null || this.txoptimizations$clearColorTexture == null || !txoptimizations$coversTexture(color.textureView(), this.txoptimizations$clearColorTexture, area))
+            if (!attachment.load() && attachment.clearValue() == null || !txoptimizations$usesAttachment(layout, index))
                 continue;
 
-            if (color.clearValue().isEmpty())
-                colors.set(index, new RenderPassDescriptor.Attachment<>(color.textureView(), Optional.of(this.txoptimizations$clearColor)));
+            if (this.txoptimizations$clearColorTexture != null && txoptimizations$coversTexture(view, this.txoptimizations$clearColorTexture, area)) {
+                if (attachment.clearValue() == null)
+                    attachments.set(index, new RenderPassDescriptor.Attachment(view, true, attachment.store(), new RenderPassDescriptor.Attachment.ClearValue(this.txoptimizations$clearColor, 0.0F, (byte) 0)));
 
-            this.txoptimizations$clearColorTexture = null;
-        }
+                this.txoptimizations$clearColorTexture = null;
+                continue;
+            }
 
-        if (depth != null && this.txoptimizations$clearDepthTexture != null && txoptimizations$coversTexture(depth.textureView(), this.txoptimizations$clearDepthTexture, area)) {
-            if (depth.clearValue().isEmpty())
-                depth = new RenderPassDescriptor.Attachment<>(depth.textureView(), OptionalDouble.of(this.txoptimizations$clearDepth));
+            if (this.txoptimizations$clearDepthTexture == null || !txoptimizations$coversTexture(view, this.txoptimizations$clearDepthTexture, area))
+                continue;
+
+            if (attachment.clearValue() == null && view.texture().getFormat().hasStencilAspect())
+                continue;
+
+            if (attachment.clearValue() == null)
+                attachments.set(index, new RenderPassDescriptor.Attachment(view, true, attachment.store(), new RenderPassDescriptor.Attachment.ClearValue(new Vector4f(), (float) this.txoptimizations$clearDepth, (byte) 0)));
 
             this.txoptimizations$clearDepthTexture = null;
         }
 
         this.txoptimizations$flushClears();
 
-        return new RenderPassDescriptor(descriptor.label(), colors, depth, area);
+        return new RenderPassDescriptor(descriptor.label(), layout, attachments, area);
     }
 
     @Inject(method = "writeToBuffer", at = @At("HEAD"))
@@ -417,40 +420,28 @@ public abstract class VulkanCommandEncoderDeferralMixin {
     private boolean txoptimizations$canContinue(RenderPassDescriptor descriptor) {
         RenderPassDescriptor previous = this.txoptimizations$suspendedDescriptor;
 
-        if (this.txoptimizations$suspendedPass == null || GpuPassProfiler.isRunning() || this.txoptimizations$barrierPending)
+        if (this.txoptimizations$suspendedPass == null || GpuPassProfiler.isRunning() || this.txoptimizations$barrierPending || this.txoptimizations$clearColorTexture != null)
             return false;
 
-        if (this.txoptimizations$clearColorTexture != null)
+        if (!txoptimizations$keepsAttachments(descriptor) || !descriptor.layout().equals(previous.layout()) || !descriptor.renderArea().equals(previous.renderArea()))
             return false;
 
-        if (!descriptor.renderArea().equals(previous.renderArea()) || descriptor.colorAttachments().size() != previous.colorAttachments().size())
-            return false;
+        List<RenderPassDescriptor.Attachment> attachments         = descriptor.attachments();
+        List<RenderPassDescriptor.Attachment> previousAttachments = previous.attachments();
 
-        for (int index = 0; index < descriptor.colorAttachments().size(); index ++) {
-            RenderPassDescriptor.Attachment<Optional<Vector4fc>> color         = descriptor.colorAttachments().get(index);
-            RenderPassDescriptor.Attachment<Optional<Vector4fc>> previousColor = previous.colorAttachments().get(index);
+        for (int index = 0; index < attachments.size(); index ++) {
+            RenderPassDescriptor.Attachment attachment = attachments.get(index);
 
-            if (color == null || previousColor == null) {
-                if (color != previousColor)
-                    return false;
-
-                continue;
-            }
-
-            if (color.textureView() != previousColor.textureView() || color.clearValue().isPresent())
+            if (attachment.textureView() != previousAttachments.get(index).textureView() || !attachment.load() || attachment.clearValue() != null)
                 return false;
         }
 
-        RenderPassDescriptor.Attachment<OptionalDouble> depth         = descriptor.depthAttachment();
-        RenderPassDescriptor.Attachment<OptionalDouble> previousDepth = previous.depthAttachment();
+        if (this.txoptimizations$clearDepthTexture == null)
+            return true;
 
-        if (depth == null || previousDepth == null)
-            return depth == null && this.txoptimizations$clearDepthTexture == null;
+        int depth = descriptor.layout().subpass(0).depthStencilAttachment();
 
-        if (depth.textureView() != previousDepth.textureView() || depth.clearValue().isPresent())
-            return false;
-
-        return this.txoptimizations$clearDepthTexture == null || txoptimizations$coversTexture(depth.textureView(), this.txoptimizations$clearDepthTexture, descriptor.renderArea());
+        return depth != RenderPassLayout.ATTACHMENT_UNUSED && txoptimizations$coversTexture(attachments.get(depth).textureView(), this.txoptimizations$clearDepthTexture, descriptor.renderArea());
     }
 
     @Unique
@@ -483,7 +474,10 @@ public abstract class VulkanCommandEncoderDeferralMixin {
         this.txoptimizations$suspendedPass       = null;
         this.txoptimizations$suspendedDescriptor = null;
 
-        KHRDynamicRendering.vkCmdEndRenderingKHR(commandBuffer);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            VK12.vkCmdEndRenderPass2(commandBuffer, VkSubpassEndInfo.calloc(stack).sType$Default());
+        }
+
         this.device.instance().debug().endDebugGroup(commandBuffer);
         this.checkpointStorage.recordCheckpoint(commandBuffer, CheckpointExtension.CheckpointType.END_RENDER_PASS, pass.getLabel());
 
@@ -596,18 +590,28 @@ public abstract class VulkanCommandEncoderDeferralMixin {
     }
 
     @Unique
-    private static @Nullable GpuTextureView txoptimizations$outputView(RenderPassDescriptor descriptor) {
-        GpuTextureView view = null;
+    private static boolean txoptimizations$keepsAttachments(RenderPassDescriptor descriptor) {
+        RenderPassLayout layout = descriptor.layout();
 
-        for (RenderPassDescriptor.Attachment<Optional<Vector4fc>> color : descriptor.colorAttachments()) {
-            if (color != null)
-                view = color.textureView();
+        if (layout.subpasses().size() != 1 || !layout.subpass(0).inputAttachments().isEmpty())
+            return false;
+
+        for (RenderPassDescriptor.Attachment attachment : descriptor.attachments()) {
+            if (!attachment.store())
+                return false;
         }
 
-        if (descriptor.colorAttachments().isEmpty() && descriptor.depthAttachment() != null)
-            view = descriptor.depthAttachment().textureView();
+        return true;
+    }
 
-        return view;
+    @Unique
+    private static boolean txoptimizations$usesAttachment(RenderPassLayout layout, int attachment) {
+        for (RenderPassLayout.Subpass subpass : layout.subpasses()) {
+            if (subpass.depthStencilAttachment() == attachment || subpass.colorAttachments().contains((byte) attachment) || subpass.inputAttachments().contains((byte) attachment))
+                return true;
+        }
+
+        return false;
     }
 
     @Unique

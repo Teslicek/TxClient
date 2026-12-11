@@ -1,6 +1,6 @@
 package com.teslicek.txoptimizations.mixin;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.teslicek.txoptimizations.CutoutPipeline;
 import com.teslicek.txoptimizations.GpuCubePipeline;
 import org.jspecify.annotations.Nullable;

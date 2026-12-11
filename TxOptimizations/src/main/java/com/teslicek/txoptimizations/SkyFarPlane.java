@@ -1,91 +1,37 @@
 package com.teslicek.txoptimizations;
 
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.dimension.DimensionType;
+import org.joml.Vector4f;
 
 public final class SkyFarPlane {
 
-    private static final String            DEFINE         = "TX_FAR_PLANE";
-    private static final String            POSITION       = "gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);";
-    private static final Set<String>       SHADERS        = Set.of("shaders/core/sky.vsh", "shaders/core/stars.vsh", "shaders/core/position_color.vsh", "shaders/core/position_tex.vsh");
-    private static final Set<String>       PATCHED        = ConcurrentHashMap.newKeySet();
-    private static final DepthStencilState BEHIND_TERRAIN = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
-    private static final DepthStencilState FAR_BOUNDS     = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
-    private static final boolean           SKYBOXIFY      = FabricLoader.getInstance().isModLoaded("skyboxify");
-
-    public static final RenderPipeline SKY = farPipeline("sky", "sky")
-        .withBindGroupLayout(BindGroupLayouts.FOG)
-        .withShaderDefine(DEFINE)
-        .withVertexBinding(0, DefaultVertexFormat.POSITION)
-        .withPrimitiveTopology(PrimitiveTopology.TRIANGLE_FAN)
-        .withColorTargetState(ColorTargetState.DEFAULT)
-        .withDepthStencilState(BEHIND_TERRAIN)
-        .build();
-
-    public static final RenderPipeline SUNRISE_SUNSET = farPipeline("sunrise_sunset", "position_color")
-        .withShaderDefine(DEFINE)
-        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-        .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-        .withPrimitiveTopology(PrimitiveTopology.TRIANGLE_FAN)
-        .withDepthStencilState(BEHIND_TERRAIN)
-        .build();
-
-    public static final RenderPipeline STARS = farPipeline("stars", "stars")
-        .withShaderDefine(DEFINE)
-        .withColorTargetState(new ColorTargetState(BlendFunction.OVERLAY))
-        .withVertexBinding(0, DefaultVertexFormat.POSITION)
-        .withPrimitiveTopology(PrimitiveTopology.QUADS)
-        .withDepthStencilState(BEHIND_TERRAIN)
-        .build();
-
-    public static final RenderPipeline CELESTIAL = farPipeline("celestial", "position_tex")
-        .withShaderDefine(DEFINE)
-        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-        .withColorTargetState(new ColorTargetState(BlendFunction.OVERLAY))
-        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
-        .withPrimitiveTopology(PrimitiveTopology.QUADS)
-        .withDepthStencilState(BEHIND_TERRAIN)
-        .build();
-
-    public static final RenderPipeline END_SKY = farPipeline("end_sky", "position_tex_color")
-        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-        .withPrimitiveTopology(PrimitiveTopology.QUADS)
-        .withDepthStencilState(FAR_BOUNDS)
-        .build();
-
-    public static final RenderPipeline END_FLASH = farPipeline("end_flash", "position_tex")
-        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-        .withColorTargetState(new ColorTargetState(BlendFunction.OVERLAY))
-        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
-        .withPrimitiveTopology(PrimitiveTopology.QUADS)
-        .withDepthStencilState(FAR_BOUNDS)
-        .build();
+    private static final String                              DEFINE         = "TX_FAR_PLANE";
+    private static final String                              POSITION       = "gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);";
+    private static final Set<String>                         SHADERS        = Set.of("shaders/core/sky.vsh", "shaders/core/stars.vsh", "shaders/core/position_color.vsh", "shaders/core/position_tex.vsh");
+    private static final Set<String>                         PATCHED        = ConcurrentHashMap.newKeySet();
+    private static final DepthStencilState                   BEHIND_TERRAIN = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
+    private static final DepthStencilState                   FAR_BOUNDS     = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
+    private static final boolean                             SKYBOXIFY      = FabricLoader.getInstance().isModLoaded("skyboxify");
+    private static final Map<RenderPipeline, RenderPipeline> BEHIND         = new ConcurrentHashMap<>();
+    private static final Map<RenderPipeline, RenderPipeline> BOUNDED        = new ConcurrentHashMap<>();
 
     private static SkyRenderer    deferredRenderer;
-    private static GpuBufferSlice deferredFog;
     private static SkyRenderState deferredState;
-    private static RenderPass     hostPass;
+    private static Vector4f       deferredFog;
     private static boolean        drawing;
     private static boolean        drawingEnd;
 
@@ -108,19 +54,19 @@ public final class SkyFarPlane {
     }
 
     public static boolean canDefer(SkyRenderState state, boolean improvedTransparency) {
-        if (improvedTransparency || SKYBOXIFY)
+        if (improvedTransparency || SKYBOXIFY || state.hasSkyOccluder)
             return false;
 
         return state.skybox == DimensionType.Skybox.END || state.skybox == DimensionType.Skybox.OVERWORLD && PATCHED.size() == SHADERS.size();
     }
 
-    public static void defer(SkyRenderer renderer, GpuBufferSlice fog, SkyRenderState state) {
+    public static void defer(SkyRenderer renderer, SkyRenderState state, Vector4f fogColor) {
         if (deferredState != null)
             throw new IllegalStateException("The previous frame's sky was never drawn");
 
         deferredRenderer = renderer;
-        deferredFog      = fog;
         deferredState    = state;
+        deferredFog      = fogColor;
     }
 
     public static boolean hasDeferred() {
@@ -129,57 +75,50 @@ public final class SkyFarPlane {
 
     public static void drawDeferred(RenderPass mainPass) {
         SkyRenderer    renderer = deferredRenderer;
-        GpuBufferSlice fog      = deferredFog;
         SkyRenderState state    = deferredState;
+        Vector4f       fog      = deferredFog;
 
         deferredRenderer = null;
-        deferredFog      = null;
         deferredState    = null;
-
-        GpuBufferSlice passFog = RenderSystem.getShaderFog();
-
-        if (passFog == null)
-            throw new IllegalStateException("The main pass has no fog to restore after the deferred sky");
-
-        hostPass         = mainPass;
+        deferredFog      = null;
         drawing          = true;
         drawingEnd       = state.skybox == DimensionType.Skybox.END;
 
-        renderer.render(fog, state);
-        RenderSystem.setShaderFog(passFog);
+        renderer.render(state, mainPass, fog);
 
         drawing    = false;
         drawingEnd = false;
-        hostPass   = null;
     }
 
-    public static RenderPass hostPass(GpuTextureView color, GpuTextureView depth) {
-        RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+    public static RenderPipeline pipeline(SkyRenderer.SkyElement element, RenderPipeline vanilla) {
+        if (!drawing)
+            return vanilla;
 
-        if (hostPass == null)
-            throw new IllegalStateException("The deferred sky asked for the main pass while it was not being drawn");
-
-        if (color != main.getColorTextureView() || depth != main.getDepthTextureView())
-            throw new IllegalStateException("The deferred sky draws into another target than the main pass");
-
-        return hostPass;
+        return switch (element) {
+            case SKY_DISC -> behind(vanilla, "sky");
+            case SUNRISE_SUNSET -> behind(vanilla, "sunrise_sunset");
+            case STARS -> behind(vanilla, "stars");
+            case CELESTIAL -> drawingEnd ? bounded(vanilla, "end_flash") : behind(vanilla, "celestial");
+            case END_SKY -> bounded(vanilla, "end_sky");
+            case SKY_OCCLUDER -> throw new IllegalStateException("A deferred sky drew a sky occluder");
+        };
     }
 
-    public static boolean isDrawing() {
-        return drawing;
+    private static RenderPipeline behind(RenderPipeline vanilla, String name) {
+        return BEHIND.computeIfAbsent(vanilla, key -> RenderPipeline.builder(copy(key, BEHIND_TERRAIN)).withLocation(location(name)).withShaderDefine(DEFINE).build());
     }
 
-    public static RenderPipeline celestial() {
-        return drawingEnd ? END_FLASH : CELESTIAL;
+    private static RenderPipeline bounded(RenderPipeline vanilla, String name) {
+        return BOUNDED.computeIfAbsent(vanilla, key -> RenderPipeline.builder(copy(key, FAR_BOUNDS)).withLocation(location(name)).build());
     }
 
-    private static RenderPipeline.Builder farPipeline(String name, String shader) {
-        return RenderPipeline.builder()
-            .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-            .withLocation(Identifier.fromNamespaceAndPath("txoptimizations", "pipeline/" + name + "_far"))
-            .withVertexShader("core/" + shader)
-            .withFragmentShader("core/" + shader);
+    private static RenderPipeline.Snippet copy(RenderPipeline vanilla, DepthStencilState depth) {
+        ColorTargetState[] targets = vanilla.getColorTargetStates().toArray(new ColorTargetState[0]);
+
+        return new RenderPipeline.Snippet(vanilla.getShaders(), Optional.of(vanilla.getShaderDefines()), Optional.of(vanilla.getBindGroupLayouts()), targets, targets.length, Optional.of(depth), Optional.of(vanilla.getPolygonMode()), Optional.of(vanilla.isCull()), vanilla.getVertexFormatBindings().toArray(new VertexFormat[0]), Optional.of(vanilla.getPrimitiveTopology()), vanilla.pushConstantSize());
+    }
+
+    private static Identifier location(String name) {
+        return Identifier.fromNamespaceAndPath("txoptimizations", "pipeline/" + name + "_far");
     }
 }

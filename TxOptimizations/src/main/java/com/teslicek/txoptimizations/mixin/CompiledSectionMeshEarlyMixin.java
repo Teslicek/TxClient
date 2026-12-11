@@ -4,16 +4,17 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.TlsfAllocator;
-import com.teslicek.txoptimizations.CompactTerrain;
 import com.teslicek.txoptimizations.DrawRecordHolder;
 import com.teslicek.txoptimizations.DrawRecords;
 import com.teslicek.txoptimizations.FacingCulling;
 import com.teslicek.txoptimizations.SectionAllocations;
 import com.teslicek.txoptimizations.SectionBufferId;
 import com.teslicek.txoptimizations.SectionLayers;
+import com.teslicek.txoptimizations.TerrainFaces;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
 import net.minecraft.client.renderer.chunk.SectionCompiler;
@@ -60,12 +61,12 @@ public abstract class CompiledSectionMeshEarlyMixin implements SectionAllocation
 
         int[] record = DrawRecords.create(rendered, SectionLayers.TRANSLUCENT);
 
-        if (CompactTerrain.active())
-            DrawRecords.beginBounds(record);
+        DrawRecords.beginBounds(record);
 
         for (Map.Entry<ChunkSectionLayer, MeshData> entry : results.renderedLayers.entrySet()) {
             ChunkSectionLayer       layer = entry.getKey();
             SectionMesh.SectionDraw draw  = this.draws.get(layer);
+            TerrainFaces            faces = new TerrainFaces(entry.getValue(), layer);
 
             if (draw == null)
                 throw new IllegalStateException(layer.label() + " geometry was meshed but the section mesh holds no draw for it");
@@ -73,10 +74,9 @@ public abstract class CompiledSectionMeshEarlyMixin implements SectionAllocation
             DrawRecords.setDraw(record, layer.ordinal(), layer.translucent(), draw.indexCount(), draw.hasCustomIndexBuffer(), draw.indexType().ordinal());
 
             if (!layer.translucent())
-                FacingCulling.groupQuads(entry.getValue(), record, DrawRecords.facing(record, layer.ordinal()));
+                FacingCulling.groupFaces(faces, record, DrawRecords.facing(record, layer.ordinal()));
 
-            if (CompactTerrain.active())
-                CompactTerrain.encode(layer, entry.getValue(), record);
+            faces.includeBounds(record);
         }
 
         this.txoptimizations$drawRecord = record;
@@ -147,8 +147,15 @@ public abstract class CompiledSectionMeshEarlyMixin implements SectionAllocation
             firstIndex  = (int) index.getOffsetFromHeap() / draw.indexType().bytes;
         }
 
-        DrawRecords.setDrawable(record, layer.ordinal(), txoptimizations$bufferId(vertex), (int) vertex.getOffsetFromHeap() / CompactTerrain.vertexSize(layer), indexBuffer, firstIndex, layer.translucent());
+        int  texelSize   = BindGroupLayouts.TERRAIN_VERTEX_TEXEL_FORMAT.blockSize();
+        long vertexStart = vertex.getOffsetFromHeap();
+        long bakedStart  = vertexStart + (long) (draw.indexCount() / INDICES_PER_FACE) * layer.vertexBufferFaceSize();
+
+        DrawRecords.setDrawable(record, layer.ordinal(), txoptimizations$bufferId(vertex), (int) (vertexStart / texelSize), (int) (bakedStart / texelSize), indexBuffer, firstIndex, layer.translucent());
     }
+
+    @Unique
+    private static final int INDICES_PER_FACE = 6;
 
     @Unique
     private static int txoptimizations$bufferId(TlsfAllocator.Allocation allocation) {

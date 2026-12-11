@@ -39,7 +39,7 @@ public abstract class StagedVertexBufferGpuCubesMixin implements CubeBatchOwner 
         return this.txoptimizations$splitCubes;
     }
 
-    @Inject(method = "appendDraw(Lcom/mojang/renderpearl/api/vertex/VertexFormat;Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;Lcom/mojang/blaze3d/vertex/VertexSorting;)Lnet/minecraft/client/renderer/StagedVertexBuffer$Draw;", at = @At("RETURN"))
+    @Inject(method = "appendDraw(Lcom/mojang/blaze3d/vertex/VertexFormat;Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;Lcom/mojang/blaze3d/vertex/VertexSorting;)Lnet/minecraft/client/renderer/StagedVertexBuffer$Draw;", at = @At("RETURN"))
     private void txoptimizations$giveCubeBatch(CallbackInfoReturnable<StagedVertexBuffer.Draw> cir) {
         ((GpuCubeDraw) cir.getReturnValue()).txoptimizations$setBatch(this.txoptimizations$cubes);
     }

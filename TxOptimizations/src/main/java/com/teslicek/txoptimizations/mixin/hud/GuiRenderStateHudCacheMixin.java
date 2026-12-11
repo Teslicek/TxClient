@@ -50,7 +50,7 @@ public abstract class GuiRenderStateHudCacheMixin {
         if (!HudCache.isCurrentUncached()) {
             ScreenRectangle bounds = element.bounds();
 
-            HudCache.checkBlend(element.pipeline());
+            HudCache.checkBlend(element.pipeline().pipeline());
             HudProfile.record(element, bounds);
             HudCache.include(bounds);
 

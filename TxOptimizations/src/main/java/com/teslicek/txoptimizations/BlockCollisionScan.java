@@ -26,9 +26,6 @@ public final class BlockCollisionScan {
     }
 
     public static boolean cannotCollide(Level level, double contextY, AABB box, double xa, double ya, double za) {
-        if (level.isDebug())
-            return false;
-
         double                   lowX      = xa < 0.0 ? box.minX + xa : box.minX;
         double                   lowY      = ya < 0.0 ? box.minY + ya : box.minY;
         double                   lowZ      = za < 0.0 ? box.minZ + za : box.minZ;

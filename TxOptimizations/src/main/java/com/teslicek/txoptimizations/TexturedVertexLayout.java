@@ -1,8 +1,8 @@
 package com.teslicek.txoptimizations;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import java.util.Set;
 
 public record TexturedVertexLayout(VertexFormat format, int stride, int position, int color, int uv, int light) {

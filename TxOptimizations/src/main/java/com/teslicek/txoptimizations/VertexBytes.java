@@ -1,6 +1,6 @@
 package com.teslicek.txoptimizations;
 
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.nio.ByteOrder;
 import net.minecraft.util.ARGB;
 import org.lwjgl.system.MemoryUtil;

@@ -20,6 +20,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
@@ -82,14 +83,14 @@ public final class StaticSprites {
             chunk.write(data, atlasWidth, atlasHeight);
 
         GpuBuffer              uniforms = device.createBuffer(() -> "Static sprites " + location, GpuBuffer.USAGE_UNIFORM, data);
-        CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipeline(AtlasAnimation.PIPELINE);
+        CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipeline(AtlasAnimation.PIPELINE, RenderPassLayouts.COLOR_ONLY.subpass(0));
         GpuSampler             sampler  = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true);
         Supplier<String>       label    = () -> "Animate " + location;
 
         MemoryUtil.memFree(data);
 
         for (int level = 0; level < levels; level ++) {
-            try (RenderPass pass = encoder.createRenderPass(label, mipViews[level], Optional.empty())) {
+            try (RenderPass pass = encoder.createRenderPass(label, RenderPassLayouts.COLOR_ONLY, mipViews[level], Optional.empty())) {
                 pass.setPipeline(pipeline);
 
                 for (Chunk chunk : chunks) {

@@ -1,5 +1,6 @@
 package com.teslicek.txoptimizations;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -11,13 +12,15 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.nio.ByteOrder;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Supplier;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
@@ -40,8 +43,9 @@ public final class TerrainOcclusion {
         .withShaderDefine("CELL", OcclusionWorker.CELL)
         .withShaderDefine("NEAREST_BLOCKS", (float) NEAREST_BLOCKS)
         .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-        .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.R16_FLOAT, ColorTargetState.WRITE_RED))
+        .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_RED))
         .build();
+    private static final RenderPassLayout LAYOUT         = RenderPassLayout.simple("TxOptimizations terrain depth", GpuFormat.R16_FLOAT, 1);
 
     private static final OcclusionView VIEW = new OcclusionView();
 
@@ -111,7 +115,7 @@ public final class TerrainOcclusion {
         textureChanges ++;
     }
 
-    public static RenderPass capture(RenderPass pass, RenderTarget main) {
+    public static RenderPass capture(RenderPass pass, RenderTarget main, GpuTextureView waterMask) {
         if (!active || copying || OcclusionWorker.isBusy() || OcclusionWorker.hasSeen(VIEW))
             return pass;
 
@@ -123,18 +127,20 @@ public final class TerrainOcclusion {
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 
-        try (RenderPass depth = encoder.createRenderPass(DEPTH_LABEL, target.getColorTextureView(), Optional.empty())) {
-            depth.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+        try (RenderPass depth = encoder.createRenderPass(DEPTH_LABEL, LAYOUT, target.getColorTextureView(), Optional.empty())) {
+            depth.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, depth.activeSubpass()));
             depth.setUniform("Depth", main.getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             depth.draw(CORNERS, 1, 0, 0);
         }
 
         copying = true;
-        encoder.copyTextureToBuffer(target.getColorTexture(), buffer, 0L, () -> read(buffer), 0);
+        encoder.copyTextureToBuffer(target.getColorTexture(), buffer, 0L, 0);
+        RenderSystem.queueFencedTask(() -> read(buffer));
 
-        RenderPass rest = encoder.createRenderPass(REST_LABEL, main.getColorTextureView(), Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty());
+        RenderPass rest = encoder.createRenderPass(REST_LABEL, RenderPassLayouts.COLOR_DEPTH, main.getColorTextureView(), Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty());
 
         RenderSystem.bindDefaultUniforms(rest);
+        rest.setUniform("WaterMaskSampler", waterMask, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 
         return rest;
     }

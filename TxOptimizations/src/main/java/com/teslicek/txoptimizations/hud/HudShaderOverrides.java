@@ -1,9 +1,10 @@
 package com.teslicek.txoptimizations.hud;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import java.util.HashSet;
 import java.util.Set;
+import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
@@ -32,7 +33,7 @@ public final class HudShaderOverrides {
         if (resource.sourcePackId().equals(VANILLA_PACK))
             return;
 
-        LOADING.add(type.idConverter().fileToId(location));
+        LOADING.add(new FileToIdConverter("shaders", type.getExtension()).fileToId(location));
     }
 
     public static void finishLoading() {

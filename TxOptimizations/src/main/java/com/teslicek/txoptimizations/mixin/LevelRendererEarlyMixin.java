@@ -8,7 +8,6 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.teslicek.txoptimizations.DrawRecords;
 import com.teslicek.txoptimizations.FacingCulling;
 import com.teslicek.txoptimizations.FramePath;
-import com.teslicek.txoptimizations.PackedTerrain;
 import com.teslicek.txoptimizations.SectionDrawList;
 import com.teslicek.txoptimizations.SectionDrawRecord;
 import com.teslicek.txoptimizations.SectionDrawUniforms;
@@ -150,7 +149,7 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
 
     @Overwrite
     public ChunkSectionsToRender prepareChunkRendersIndirect(Matrix4fc modelViewMatrix, boolean respectTranslucentOrder) {
-        GpuTextureView      blockAtlas         = this.textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
+        GpuTextureView      blockAtlas         = this.textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS).textureView();
         int                 textureAtlasWidth  = blockAtlas.getWidth(0);
         int                 textureAtlasHeight = blockAtlas.getHeight(0);
         SectionDrawList     draws              = this.txoptimizations$collectDraws(respectTranslucentOrder);
@@ -230,7 +229,6 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
 
         if (occlusion == this.txoptimizations$builtOcclusion && this.txoptimizations$reusesBuiltDraws(draws, camera, fadeDuration, respectTranslucentOrder, perGroup, generation, changes, refills)) {
             ProfileCounters.countTerrainDraws(draws);
-            PackedTerrain.setSectionsFading(false);
 
             return draws;
         }
@@ -308,7 +306,6 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
         Arrays.fill(chunkRecords, null);
         draws.finish();
         ProfileCounters.countTerrainDraws(draws);
-        PackedTerrain.setSectionsFading(draws.fading());
         TerrainOcclusion.built(builtSections, builtRecords, size, drawable);
 
         this.txoptimizations$builtOcclusion        = occlusion;
@@ -386,9 +383,8 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
 
     @Unique
     private static void txoptimizations$collectSection(SectionDrawList draws, boolean[] translucent, int[] record, int flags, int originX, int originY, int originZ, float visibility) {
-        int     drawable    = DrawRecords.drawable(flags);
-        int     sectionInfo = draws.addSection(originX, originY, originZ, visibility);
-        boolean prepared    = false;
+        int     drawable = DrawRecords.drawable(flags);
+        boolean prepared = false;
 
         for (int layer = 0; layer < translucent.length; layer ++) {
             if ((drawable & 1 << layer) == 0)
@@ -397,6 +393,7 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
             int block        = DrawRecords.block(flags, layer);
             int vertexBuffer = record[block + DrawRecords.VERTEX_BUFFER];
             int firstVertex  = record[block + DrawRecords.FIRST_VERTEX];
+            int bakedStart   = record[block + DrawRecords.BAKED_START];
             int indexCount   = record[block + DrawRecords.INDEX_COUNT];
 
             if (!translucent[layer]) {
@@ -413,19 +410,20 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
                 if (visibleGroups == 0)
                     continue;
 
-                FacingCulling.addDraws(draws, draws.group(layer, false, vertexBuffer, DrawRecords.NO_BUFFER, 0), record, facing, visibleGroups, firstVertex, sectionInfo);
+                FacingCulling.addDraws(draws, draws.group(layer, false, vertexBuffer, DrawRecords.NO_BUFFER, 0), record, facing, visibleGroups, draws.addSection(originX, originY, originZ, visibility, firstVertex, bakedStart));
                 continue;
             }
 
-            int format = record[block + DrawRecords.INDEX_FORMAT];
+            int format      = record[block + DrawRecords.INDEX_FORMAT];
+            int sectionInfo = draws.addSection(originX, originY, originZ, visibility, firstVertex, bakedStart);
 
             if (!DrawRecords.customIndex(format)) {
                 draws.shareIndexBuffer(indexCount);
-                draws.add(draws.group(layer, true, vertexBuffer, DrawRecords.NO_BUFFER, 0), indexCount, 0, firstVertex, sectionInfo);
+                draws.add(draws.group(layer, true, vertexBuffer, DrawRecords.NO_BUFFER, 0), indexCount, 0, 0, sectionInfo);
                 continue;
             }
 
-            draws.add(draws.group(layer, true, vertexBuffer, record[block + DrawRecords.INDEX_BUFFER], DrawRecords.indexType(format)), indexCount, record[block + DrawRecords.FIRST_INDEX], firstVertex, sectionInfo);
+            draws.add(draws.group(layer, true, vertexBuffer, record[block + DrawRecords.INDEX_BUFFER], DrawRecords.indexType(format)), indexCount, record[block + DrawRecords.FIRST_INDEX], 0, sectionInfo);
         }
     }
 

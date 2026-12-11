@@ -1,6 +1,6 @@
 package com.teslicek.txoptimizations;
 
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 
 public interface VertexFormatElementCache {
 

@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HideLevelLoadingScreenMixin {
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void txoptimizations$skipRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void txoptimizations$skipRender(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (Minecraft.getInstance().level == null)
             return;
 
@@ -20,7 +20,7 @@ public class HideLevelLoadingScreenMixin {
     }
 
     @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-    private void txoptimizations$skipBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void txoptimizations$skipBackground(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (Minecraft.getInstance().level == null)
             return;
 
