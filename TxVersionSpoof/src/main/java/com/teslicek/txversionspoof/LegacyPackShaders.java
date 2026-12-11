@@ -39,7 +39,7 @@ public final class LegacyPackShaders {
     }
 
     public static Pack.ResourcesSupplier withoutShaders(PackLocationInfo location, Pack.ResourcesSupplier resources) {
-        LOGGER.info("Ignoring the shaders of server pack {}: the server sent it for {}, and 26.3 cannot compile shaders written for that version", location.id(), LegacyVersion.NAME);
+        LOGGER.info("Ignoring the shaders of server pack {}: the server sent it for {}, and 26.4 cannot compile shaders written for that version", location.id(), LegacyVersion.NAME);
 
         return new ShaderlessSupplier(resources);
     }

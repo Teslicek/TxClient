@@ -1,7 +1,10 @@
 package com.teslicek.txversionspoof;
 
+import com.teslicek.txversionspoof.rewrite.LegacyBiomes;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
+import it.unimi.dsi.fastutil.ints.Int2ByteMap;
+import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -13,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
@@ -24,11 +28,14 @@ public final class SpoofSession {
 
     private static final AttributeKey<SpoofSession> KEY = AttributeKey.valueOf("txversionspoof:session");
 
+    private final Connection                                                        connection;
     private final LegacyTables                                                      tables         = LegacyTables.get();
     private final Set<ResourceKey<? extends Registry<?>>>                           sentRegistries = new HashSet<>();
     private final Map<ResourceKey<? extends Registry<?>>, Map<Identifier, IntList>> sentTags       = new HashMap<>();
     private final Map<ResourceKey<? extends Registry<?>>, Set<Identifier>>          requiredTags   = new HashMap<>();
     private final Int2IntMap                                                        entityTypes    = new Int2IntOpenHashMap();
+    private final Int2ByteMap                                                       headRotations  = new Int2ByteOpenHashMap();
+    private final LegacyBiomes                                                      biomes         = new LegacyBiomes();
     private ConnectionProtocol                                                      clientbound    = ConnectionProtocol.HANDSHAKING;
     private ConnectionProtocol                                                      serverbound    = ConnectionProtocol.HANDSHAKING;
     private @Nullable LegacyRegistryAccess                                          registries;
@@ -36,14 +43,23 @@ public final class SpoofSession {
     private boolean                                                                 encrypted;
     private boolean                                                                 sneaking;
     private int                                                                     playerId       = IdRemap.MISSING;
-    private int                                                                     dimensionType  = IdRemap.MISSING;
 
-    public SpoofSession() {
+    public SpoofSession(Connection connection) {
+        this.connection = connection;
+
         this.entityTypes.defaultReturnValue(IdRemap.MISSING);
+    }
+
+    public Connection connection() {
+        return this.connection;
     }
 
     public LegacyTables tables() {
         return this.tables;
+    }
+
+    public LegacyBiomes biomes() {
+        return this.biomes;
     }
 
     public List<KnownPack> offeredPacks() {
@@ -115,31 +131,43 @@ public final class SpoofSession {
         this.playerId = playerId;
     }
 
-    public int dimensionType() {
-        if (this.dimensionType == IdRemap.MISSING)
-            throw new IllegalStateException("The server has not sent the dimension");
-
-        return this.dimensionType;
-    }
-
-    public void setDimensionType(int dimensionType) {
-        this.dimensionType = dimensionType;
-    }
-
     public int entityType(int entityId) {
         return this.entityTypes.get(entityId);
+    }
+
+    public boolean hasHeadRotation(int entityId) {
+        return this.headRotations.containsKey(entityId);
+    }
+
+    public byte headRotation(int entityId) {
+        if (!this.headRotations.containsKey(entityId))
+            throw new IllegalStateException("Entity " + entityId + " has no head rotation");
+
+        return this.headRotations.get(entityId);
     }
 
     public void trackEntity(int entityId, int legacyType) {
         this.entityTypes.put(entityId, legacyType);
     }
 
+    public void trackEntity(int entityId, int legacyType, byte headRotation) {
+        this.entityTypes.put(entityId, legacyType);
+        this.headRotations.put(entityId, headRotation);
+    }
+
+    public void rotateHead(int entityId, byte headRotation) {
+        if (this.entityTypes.containsKey(entityId))
+            this.headRotations.put(entityId, headRotation);
+    }
+
     public void untrackEntity(int entityId) {
         this.entityTypes.remove(entityId);
+        this.headRotations.remove(entityId);
     }
 
     public void clearEntities() {
         this.entityTypes.clear();
+        this.headRotations.clear();
     }
 
     public ConnectionProtocol protocol(PacketFlow flow) {

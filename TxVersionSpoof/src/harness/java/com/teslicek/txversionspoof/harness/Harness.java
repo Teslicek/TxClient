@@ -17,6 +17,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
@@ -32,6 +33,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.ServerConnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
@@ -61,10 +63,13 @@ import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.network.protocol.login.ClientLoginPacketListener;
-import net.minecraft.network.protocol.login.ClientboundLoginCompressionPacket;
+import net.minecraft.network.protocol.login.ClientboundApplyOptionsPacket;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
+import net.minecraft.network.protocol.login.ClientboundSetupCompressionPacket;
+import net.minecraft.network.protocol.login.ConnectionOptionsPacket;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.network.protocol.login.ServerboundLoginAcknowledgedPacket;
+import net.minecraft.network.protocol.login.ServerboundOptionsAppliedPacket;
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -86,6 +91,7 @@ public final class Harness implements PreLaunchEntrypoint {
     private static final long   TICK_MILLIS     = 50;
     private static final float  CHUNKS_PER_TICK = 25.0F;
     private static final long   SCRIPT_DELAY    = 3;
+    private static final int    NO_COMPRESSION  = -1;
     private static final boolean FULL_DATA      = Boolean.getBoolean("txversionspoof.harness.fullData");
     private static final String  REPLAY         = System.getProperty("txversionspoof.harness.replay", "");
     private static final String  STRIP          = System.getProperty("txversionspoof.harness.strip", "");
@@ -144,12 +150,24 @@ public final class Harness implements PreLaunchEntrypoint {
         "effect give @s minecraft:speed 10 1",
         "title @s title \"Harness\"",
         "time set 6000",
-        "summon minecraft:tnt ~ ~ ~8 {fuse:1}"
+        "give @s minecraft:diamond_helmet[equippable={slot:\"head\",equip_sound:\"minecraft:intentionally_empty\"}] 1",
+        "give @s minecraft:stick[tooltip_display={hidden_components:[\"minecraft:damage\"]}] 1",
+        "summon minecraft:zombie_villager ~-3 ~ ~-3 {NoAI:1b}",
+        "setblock ~6 ~ ~6 minecraft:jukebox[has_record=true]",
+        "particle minecraft:current_down ~ ~1 ~ 0 0 0 0 1",
+        "particle minecraft:bubble_column_up ~ ~1 ~ 0 0 0 0 1",
+        "particle minecraft:item_snowball ~ ~1 ~ 0 0 0 0 1",
+        "playsound minecraft:intentionally_empty master @s",
+        "setblock ~3 ~2 ~-3 minecraft:dispenser[facing=up]{Items:[{Slot:0b,id:\"minecraft:arrow\",count:5}]}",
+        "setblock ~3 ~1 ~-3 minecraft:redstone_block",
+        "fillbiome ~-12 ~-8 ~-12 ~12 ~8 ~12 minecraft:desert",
+        "summon minecraft:tnt ~ ~ ~6 {fuse:1}"
     };
 
     private final Report                report     = new Report();
     private final RegistryDataCollector collector  = new RegistryDataCollector();
     private final AtomicLong            playStart  = new AtomicLong();
+    private final AtomicInteger         threshold  = new AtomicInteger(NO_COMPRESSION);
     private final Deque<Runnable>       script     = new ArrayDeque<>();
     private volatile ChunkCheck         chunks;
     private volatile int                zombie;
@@ -185,7 +203,7 @@ public final class Harness implements PreLaunchEntrypoint {
         SpoofSettings.setEnabled(true);
 
         if (!REPLAY.isEmpty()) {
-            System.out.println("[harness] replay entries differing from 26.3 vanilla: " + RegistryReplay.replay(Path.of(REPLAY), RegistryCheck::diff));
+            System.out.println("[harness] replay entries differing from 26.4 vanilla: " + RegistryReplay.replay(Path.of(REPLAY), RegistryCheck::diff));
             return 0;
         }
 
@@ -200,7 +218,7 @@ public final class Harness implements PreLaunchEntrypoint {
                 context.fireExceptionCaught(cause);
             }
         }));
-        this.connection.initiateServerboundPlayConnection(host, port, this.loginListener());
+        this.connection.initiateServerboundPlayConnection(ServerConnectionDetails.plain(new InetSocketAddress(host, port)), this.loginListener());
 
         if (!STRIP.isEmpty())
             this.connection.runOnceConnected(connected -> this.strip(((ConnectionAccessor) connected).txversionspoof$channel()));
@@ -252,7 +270,15 @@ public final class Harness implements PreLaunchEntrypoint {
 
     private ClientLoginPacketListener loginListener() {
         return new ListenerProxy<>(ClientLoginPacketListener.class, ConnectionProtocol.LOGIN, this.report)
-            .<ClientboundLoginCompressionPacket>on("handleCompression", packet -> this.connection.setupCompression(packet.getCompressionThreshold(), false))
+            .<ClientboundSetupCompressionPacket>on("handleCompression", packet -> this.threshold.set(packet.compressionThreshold()))
+            .<ClientboundApplyOptionsPacket>on("handleEnableOptions", packet -> {
+                if (!ConnectionOptionsPacket.isCompression(packet.options()) || ConnectionOptionsPacket.isEncryption(packet.options()))
+                    throw new IllegalStateException("Harness only applies compression, the server asked for options " + packet.options());
+
+                this.connection.setupInboundCompression(this.threshold.get(), false);
+                this.connection.send(ServerboundOptionsAppliedPacket.INSTANCE);
+                this.connection.setupOutboundCompression(this.threshold.get());
+            })
             .<ClientboundLoginFinishedPacket>on("handleLoginFinished", packet -> {
                 this.connection.setupInboundProtocol(ConfigurationProtocols.CLIENTBOUND, this.configurationListener());
                 this.connection.send(ServerboundLoginAcknowledgedPacket.INSTANCE);
@@ -283,7 +309,7 @@ public final class Harness implements PreLaunchEntrypoint {
 
         try (CloseableResourceManager resources = this.knownPacks.createResourceManager()) {
             registries = this.collector.collectGameRegistries(resources, ClientRegistryLayer.createRegistryAccess().compositeAccess(), false);
-            System.out.println("[harness] registry entries differing from 26.3 vanilla: " + RegistryCheck.compare(registries, resources));
+            System.out.println("[harness] registry entries differing from 26.4 vanilla: " + RegistryCheck.compare(registries, resources));
         }
 
         SpoofSession   session = SpoofSession.of(((ConnectionAccessor) this.connection).txversionspoof$channel());

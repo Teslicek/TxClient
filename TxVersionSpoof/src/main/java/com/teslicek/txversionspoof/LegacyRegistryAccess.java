@@ -55,7 +55,7 @@ public final class LegacyRegistryAccess implements RegistryAccess.Frozen {
     }
 
     public static boolean isLegacy(ByteBuf buffer) {
-        return buffer instanceof RegistryFriendlyByteBuf registryBuffer && registryBuffer.registryAccess() instanceof LegacyRegistryAccess;
+        return buffer instanceof RegistryFriendlyByteBuf registryBuffer && registryBuffer.ids() instanceof LegacyRegistryAccess;
     }
 
     @SuppressWarnings("unchecked")

@@ -13,7 +13,9 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.scores.TeamColor;
 
 public final class EntityRewriters {
@@ -36,7 +38,7 @@ public final class EntityRewriters {
     private static final int        LEGACY_FORMATTINGS  = 22;
     private static final int        UUID_BYTES          = 16;
     private static final int        POSITION_BYTES      = 24;
-    private static final int        ROTATION_BYTES      = 3;
+    private static final int        ROTATION_BYTES      = 2;
     private static final Identifier PLAYER              = Identifier.withDefaultNamespace("player");
     private static final Identifier FALLING_BLOCK       = Identifier.withDefaultNamespace("falling_block");
 
@@ -50,6 +52,7 @@ public final class EntityRewriters {
         rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:move_entity_pos_rot", context -> moveEntity(context, true, true));
         rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:move_entity_rot", EntityRewriters::rotateEntity);
         rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:entity_position_sync", EntityRewriters::positionSync);
+        rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:rotate_head", EntityRewriters::rotateHead);
         rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:add_entity", EntityRewriters::addEntity);
         rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:remove_entities", EntityRewriters::removeEntities);
         rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:set_entity_data", EntityRewriters::entityData);
@@ -66,6 +69,7 @@ public final class EntityRewriters {
         output.writeInt(playerId);
         session.setPlayerId(playerId);
         session.clearEntities();
+        session.biomes().reset();
         session.trackEntity(playerId, session.tables().legacyId(Registries.ENTITY_TYPE, PLAYER));
         Wire.bool(input, output);
 
@@ -94,15 +98,17 @@ public final class EntityRewriters {
     }
 
     private static void spawnInfo(SpoofSession session, RegistryFriendlyByteBuf input, RegistryFriendlyByteBuf output) {
-        session.setDimensionType(Wire.varInt(input, output));
-        Wire.utf(input, output);
-        output.writeLong(input.readLong());
+        DimensionType dimensionType = session.registries().current().lookupOrThrow(Registries.DIMENSION_TYPE).byIdOrThrow(Wire.varInt(input, output));
+        String        dimension     = input.readUtf();
+
+        session.biomes().enter(dimension, input.readLong(), dimensionType.minY(), dimensionType.height());
+        output.writeUtf(dimension);
         output.writeVarInt(input.readByte());
 
         byte previous = input.readByte();
 
         output.writeVarInt(previous == NO_PREVIOUS_MODE ? 0 : previous + 1);
-        Wire.bool(input, output);
+        input.readBoolean();
         Wire.bool(input, output);
 
         if (Wire.bool(input, output)) {
@@ -155,13 +161,35 @@ public final class EntityRewriters {
     }
 
     private static void positionSync(PacketContext context) {
-        RegistryFriendlyByteBuf input  = context.input();
-        RegistryFriendlyByteBuf output = context.output();
+        RegistryFriendlyByteBuf input   = context.input();
+        RegistryFriendlyByteBuf output  = context.output();
+        SpoofSession            session = context.session();
+        int                     id      = Wire.varInt(input, output);
 
-        Wire.varInt(input, output);
+        if (id != session.playerId() && !session.hasHeadRotation(id)) {
+            context.cancel();
+            return;
+        }
+
         output.writeVarInt(LINEAR_PATH);
         Wire.bytes(input, output, POSITION_BYTES);
         input.skipBytes(POSITION_BYTES);
+
+        float yRot = input.readFloat();
+
+        output.writeFloat(yRot);
+        output.writeFloat(input.readFloat());
+        output.writeFloat(id == session.playerId() ? yRot : Mth.unpackDegrees(session.headRotation(id)));
+    }
+
+    private static void rotateHead(PacketContext context) {
+        RegistryFriendlyByteBuf input    = context.input();
+        RegistryFriendlyByteBuf output   = context.output();
+        int                     id       = Wire.varInt(input, output);
+        byte                    rotation = input.readByte();
+
+        context.session().rotateHead(id, rotation);
+        output.writeByte(rotation);
     }
 
     private static void addEntity(PacketContext context) {
@@ -174,10 +202,14 @@ public final class EntityRewriters {
 
         int type = Wire.varInt(input, output);
 
-        session.trackEntity(id, type);
         Wire.bytes(input, output, POSITION_BYTES);
         LpVec3.write(output, LpVec3.read(input));
         Wire.bytes(input, output, ROTATION_BYTES);
+
+        byte headRotation = input.readByte();
+
+        output.writeByte(headRotation);
+        session.trackEntity(id, type, headRotation);
 
         int data = input.readVarInt();
 
@@ -213,7 +245,7 @@ public final class EntityRewriters {
             int                     current    = currentIndex(indices, index, type, tables);
 
             if (current == IdRemap.MISSING)
-                throw new IllegalStateException("Entity data index " + index + " of " + tables.legacyName(Registries.ENTITY_TYPE, type) + " has no 26.3 equivalent");
+                throw new IllegalStateException("Entity data index " + index + " of " + tables.legacyName(Registries.ENTITY_TYPE, type) + " has no 26.4 equivalent");
 
             output.writeByte(current);
             output.writeVarInt(EntityDataSerializers.getSerializedId(serializer));

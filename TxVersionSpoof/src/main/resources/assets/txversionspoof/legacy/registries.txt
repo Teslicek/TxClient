@@ -1776,6 +1776,12 @@ minecraft:gameplay/monsters_burn
 minecraft:gameplay/can_pillager_patrol_spawn
 minecraft:gameplay/villager_activity
 minecraft:gameplay/baby_villager_activity
+@ minecraft:fluid
+minecraft:empty
+minecraft:flowing_water
+minecraft:water
+minecraft:flowing_lava
+minecraft:lava
 @ minecraft:game_event
 minecraft:block_activate
 minecraft:block_attach
@@ -3530,6 +3536,32 @@ minecraft:breeze_shoot_cooldown
 minecraft:breeze_jump_inhaling
 minecraft:breeze_jump_target
 minecraft:breeze_leaving_water
+@ minecraft:menu
+minecraft:generic_9x1
+minecraft:generic_9x2
+minecraft:generic_9x3
+minecraft:generic_9x4
+minecraft:generic_9x5
+minecraft:generic_9x6
+minecraft:generic_3x3
+minecraft:crafter_3x3
+minecraft:anvil
+minecraft:beacon
+minecraft:blast_furnace
+minecraft:brewing_stand
+minecraft:crafting
+minecraft:enchantment
+minecraft:furnace
+minecraft:grindstone
+minecraft:hopper
+minecraft:lectern
+minecraft:loom
+minecraft:merchant
+minecraft:shulker_box
+minecraft:smithing
+minecraft:smoker
+minecraft:cartography_table
+minecraft:stonecutter
 @ minecraft:outgoing_rpc_methods
 minecraft:notification/server/started
 minecraft:notification/server/stopping
@@ -3664,6 +3696,28 @@ minecraft:raid_omen
 minecraft:trial_omen
 minecraft:block_crumble
 minecraft:firefly
+@ minecraft:point_of_interest_type
+minecraft:armorer
+minecraft:butcher
+minecraft:cartographer
+minecraft:cleric
+minecraft:farmer
+minecraft:fisherman
+minecraft:fletcher
+minecraft:leatherworker
+minecraft:librarian
+minecraft:mason
+minecraft:shepherd
+minecraft:toolsmith
+minecraft:weaponsmith
+minecraft:home
+minecraft:meeting
+minecraft:beehive
+minecraft:bee_nest
+minecraft:nether_portal
+minecraft:lodestone
+minecraft:test_instance
+minecraft:lightning_rod
 @ minecraft:recipe_serializer
 minecraft:crafting_shaped
 minecraft:crafting_shapeless
@@ -3687,13 +3741,6 @@ minecraft:stonecutting
 minecraft:smithing_transform
 minecraft:smithing_trim
 minecraft:crafting_decorated_pot
-@ minecraft:rule_test
-minecraft:always_true
-minecraft:block_match
-minecraft:blockstate_match
-minecraft:tag_match
-minecraft:random_block_match
-minecraft:random_blockstate_match
 @ minecraft:slot_display
 minecraft:empty
 minecraft:any_fuel

@@ -27,8 +27,10 @@ import net.minecraft.tags.TagNetworkSerialization;
 
 public final class ConfigurationRewriters {
 
-    private static final String VANILLA_NAMESPACE = "minecraft";
-    private static final String CORE_PACK         = "core";
+    private static final String     VANILLA_NAMESPACE = "minecraft";
+    private static final String     CORE_PACK         = "core";
+    private static final Identifier MOD_LIST          = Identifier.withDefaultNamespace("mod_list");
+    private static final int        NO_PROPERTIES     = 0;
 
     private ConfigurationRewriters() {
     }
@@ -40,6 +42,25 @@ public final class ConfigurationRewriters {
         rewriters.clientbound(ConnectionProtocol.CONFIGURATION, "minecraft:update_tags", TagRewriter::rewriteConfiguration);
         rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:update_tags", TagRewriter::rewritePlay);
         rewriters.clientbound(ConnectionProtocol.CONFIGURATION, "minecraft:finish_configuration", ConfigurationRewriters::finishConfiguration);
+        rewriters.clientbound(ConnectionProtocol.CONFIGURATION, "minecraft:transfer", ConfigurationRewriters::transfer);
+        rewriters.clientbound(ConnectionProtocol.PLAY, "minecraft:transfer", ConfigurationRewriters::transfer);
+        rewriters.serverbound(ConnectionProtocol.CONFIGURATION, "minecraft:custom_payload", ConfigurationRewriters::customPayload);
+    }
+
+    private static void transfer(PacketContext context) {
+        context.passthrough();
+        context.output().writeVarInt(NO_PROPERTIES);
+    }
+
+    private static void customPayload(PacketContext context) {
+        Identifier channel = Identifier.STREAM_CODEC.decode(context.input());
+
+        if (channel.equals(MOD_LIST)) {
+            context.cancel();
+            return;
+        }
+
+        Identifier.STREAM_CODEC.encode(context.output(), channel);
     }
 
     private static void offerPacks(PacketContext context) {

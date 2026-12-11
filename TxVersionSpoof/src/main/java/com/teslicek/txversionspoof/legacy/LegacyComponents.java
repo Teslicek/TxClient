@@ -4,11 +4,14 @@ import com.teslicek.txversionspoof.IdRemap;
 import com.teslicek.txversionspoof.LegacyTables;
 import com.teslicek.txversionspoof.LegacyVersion;
 import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
+import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SequencedSet;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentPatch;
@@ -24,6 +27,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.chicken.ChickenVariant;
 import net.minecraft.world.entity.animal.nautilus.ZombieNautilusVariant;
 import net.minecraft.world.item.Instrument;
@@ -42,9 +46,12 @@ import net.minecraft.world.item.component.DeathProtection;
 import net.minecraft.world.item.component.InstrumentComponent;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.component.UseRemainder;
 import net.minecraft.world.item.consume_effects.ConsumeEffect;
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.trim.ArmorTrim;
 import net.minecraft.world.item.equipment.trim.TrimMaterial;
 import net.minecraft.world.item.equipment.trim.TrimPattern;
@@ -72,7 +79,7 @@ public final class LegacyComponents {
 
         for (int component = 0; component < added; component ++) {
             int                     legacy = input.readVarInt();
-            RegistryFriendlyByteBuf value  = delimited ? new RegistryFriendlyByteBuf(input.readSlice(input.readVarInt()), input.registryAccess()) : input;
+            RegistryFriendlyByteBuf value  = delimited ? new RegistryFriendlyByteBuf(input.readSlice(input.readVarInt()), input.registries(), input.ids()) : input;
 
             readComponent(legacy, value, builder);
 
@@ -152,7 +159,7 @@ public final class LegacyComponents {
             output.writeVarInt(legacyId(component.type()));
 
             if (delimited) {
-                RegistryFriendlyByteBuf value = new RegistryFriendlyByteBuf(output.alloc().buffer(), output.registryAccess());
+                RegistryFriendlyByteBuf value = new RegistryFriendlyByteBuf(output.alloc().buffer(), output.registries(), output.ids());
 
                 try {
                     write(value, component);
@@ -192,7 +199,7 @@ public final class LegacyComponents {
         int current = remap().toCurrentOrMissing(legacy);
 
         if (current == IdRemap.MISSING)
-            throw new DecoderException(LegacyVersion.NAME + " component " + name + " has no 26.3 equivalent");
+            throw new DecoderException(LegacyVersion.NAME + " component " + name + " has no 26.4 equivalent");
 
         return BuiltInRegistries.DATA_COMPONENT_TYPE.byIdOrThrow(current);
     }
@@ -224,20 +231,22 @@ public final class LegacyComponents {
         codecs.put(DataComponents.USE_REMAINDER, LegacyItems.STACK.map(stack -> new UseRemainder(ItemStackTemplate.fromNonEmptyStack(stack)), remainder -> remainder.convertInto().create()));
         codecs.put(DataComponents.CONTAINER, LegacyItems.OPTIONAL_STACK.apply(ByteBufCodecs.list(MAX_CONTAINER)).map(ItemContainerContents::fromItems, contents -> contents.itemCopies().toList()));
         codecs.put(DataComponents.CONSUMABLE, CONSUMABLE);
+        codecs.put(DataComponents.EQUIPPABLE, EQUIPPABLE);
+        codecs.put(DataComponents.TOOLTIP_DISPLAY, TOOLTIP_DISPLAY);
         codecs.put(DataComponents.DEATH_PROTECTION, CONSUME_EFFECTS.map(DeathProtection::new, DeathProtection::deathEffects));
 
         return codecs;
     }
 
     private static final StreamCodec<RegistryFriendlyByteBuf, Holder<TrimMaterial>> TRIM_MATERIAL = StreamCodec.of(
-        (output, material) -> output.writeVarInt(output.registryAccess().lookupOrThrow(Registries.TRIM_MATERIAL).getIdOrThrow(material.value()) + 1),
+        (output, material) -> output.writeVarInt(output.ids().idHolderMapOrThrow(Registries.TRIM_MATERIAL).getIdOrThrow(material) + 1),
         input -> {
             int id = input.readVarInt();
 
             if (id == 0)
-                throw new DecoderException(LegacyVersion.NAME + " inline trim materials have no 26.3 equivalent");
+                throw new DecoderException(LegacyVersion.NAME + " inline trim materials have no 26.4 equivalent");
 
-            return input.registryAccess().lookupOrThrow(Registries.TRIM_MATERIAL).get(id - 1).orElseThrow(() -> new DecoderException("No trim material with id " + (id - 1)));
+            return input.ids().idHolderMapOrThrow(Registries.TRIM_MATERIAL).byIdOrThrow(id - 1);
         }
     );
 
@@ -264,13 +273,47 @@ public final class LegacyComponents {
         Consumable::consumeSeconds,
         ItemUseAnimation.STREAM_CODEC,
         Consumable::animation,
-        SoundEvent.STREAM_CODEC,
+        LegacySounds.OPTIONAL,
         Consumable::sound,
         ByteBufCodecs.BOOL,
         Consumable::hasConsumeParticles,
         CONSUME_EFFECTS,
         Consumable::onConsumeEffects,
         Consumable::new
+    );
+
+    private static final StreamCodec<RegistryFriendlyByteBuf, Equippable> EQUIPPABLE = StreamCodec.composite(
+        EquipmentSlot.STREAM_CODEC,
+        Equippable::slot,
+        LegacySounds.OPTIONAL,
+        Equippable::equipSound,
+        ResourceKey.streamCodec(EquipmentAssets.ROOT_ID).apply(ByteBufCodecs::optional),
+        Equippable::assetId,
+        Identifier.STREAM_CODEC.apply(ByteBufCodecs::optional),
+        Equippable::cameraOverlay,
+        ByteBufCodecs.holderSet(Registries.ENTITY_TYPE).apply(ByteBufCodecs::optional),
+        Equippable::allowedEntities,
+        ByteBufCodecs.BOOL,
+        Equippable::dispensable,
+        ByteBufCodecs.BOOL,
+        Equippable::swappable,
+        ByteBufCodecs.BOOL,
+        Equippable::damageOnHurt,
+        ByteBufCodecs.BOOL,
+        Equippable::equipOnInteract,
+        ByteBufCodecs.BOOL,
+        Equippable::canBeSheared,
+        LegacySounds.OPTIONAL,
+        Equippable::shearingSound,
+        Equippable::new
+    );
+
+    private static final StreamCodec<RegistryFriendlyByteBuf, TooltipDisplay> TOOLTIP_DISPLAY = StreamCodec.composite(
+        ByteBufCodecs.BOOL,
+        TooltipDisplay::hideTooltip,
+        DataComponentType.STREAM_CODEC.apply(ByteBufCodecs.collection(ReferenceLinkedOpenHashSet::new)),
+        LegacyComponents::hiddenComponents,
+        (hideTooltip, hiddenComponents) -> new TooltipDisplay(true, hideTooltip, hiddenComponents)
     );
 
     private static final StreamCodec<RegistryFriendlyByteBuf, BlocksAttacks> BLOCKS_ATTACKS = StreamCodec.composite(
@@ -305,6 +348,13 @@ public final class LegacyComponents {
         type.streamCodec().encode(output, (ConsumeEffect) effect);
     }
 
+    private static SequencedSet<DataComponentType<?>> hiddenComponents(TooltipDisplay display) {
+        if (!display.splitLines())
+            throw new EncoderException(LegacyVersion.NAME + " tooltips always split lines");
+
+        return display.hiddenComponents();
+    }
+
     private static Optional<ItemStackTemplate> decoration(List<Holder<Item>> items, int side) {
         if (side >= items.size() || items.get(side).value() == Items.BRICK)
             return Optional.empty();
@@ -334,7 +384,7 @@ public final class LegacyComponents {
                 if (input.readBoolean())
                     return holder.decode(input);
 
-                return input.registryAccess().lookupOrThrow(registry).getOrThrow(ResourceKey.create(registry, Identifier.STREAM_CODEC.decode(input)));
+                return input.registries().lookupOrThrow(registry).getOrThrow(ResourceKey.create(registry, Identifier.STREAM_CODEC.decode(input)));
             }
         );
     }

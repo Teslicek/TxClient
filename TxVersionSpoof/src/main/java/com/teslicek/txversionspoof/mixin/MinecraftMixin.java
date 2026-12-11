@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import org.jspecify.annotations.Nullable;
@@ -22,6 +23,12 @@ public abstract class MinecraftMixin {
 
     @Shadow
     public abstract @Nullable ClientPacketListener getConnection();
+
+    @WrapOperation(method = "pauseGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;cancelUsingItem()V"))
+    private void txversionspoof$keepLegacyItemUse(LocalPlayer player, Operation<Void> original) {
+        if (!VersionSpoof.active(this.getConnection().getConnection()))
+            original.call(player);
+    }
 
     @WrapOperation(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;continueDestroyBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z"))
     private boolean txversionspoof$legacyBreakingParticles(MultiPlayerGameMode gameMode, BlockPos pos, Direction direction, Operation<Boolean> original) {

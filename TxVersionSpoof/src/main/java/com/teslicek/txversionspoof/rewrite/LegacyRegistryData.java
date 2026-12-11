@@ -23,7 +23,7 @@ import net.minecraft.resources.ResourceKey;
 final class LegacyRegistryData {
 
     private static final String                                            EMPTY_SOUND        = "minecraft:intentionally_empty";
-    private static final List<String>                                      DROPPED_ATTRIBUTES = List.of("visual/ambient_light_color", "visual/block_light_tint", "visual/night_vision_color");
+    private static final List<String>                                      DROPPED_ATTRIBUTES = List.of("visual/ambient_light_color", "visual/block_light_tint", "visual/night_vision_color", "visual/has_sky_occluder");
     private static final List<String>                                      WOLF_SOUNDS        = List.of("ambient_sound", "death_sound", "growl_sound", "hurt_sound", "pant_sound", "whine_sound");
     private static final Map<String, String>                               PROVIDER_TYPES     = Map.of(
         "simple_state_provider", "simple",
@@ -194,12 +194,20 @@ final class LegacyRegistryData {
 
         upgradeAttributes(tag, vanilla);
 
-        if (vanilla.isPresent() || attribute(compound(tag, "attributes"), "visual/ambient_light_color").isPresent())
+        if (vanilla.isPresent())
+            return;
+
+        CompoundTag attributes = compound(tag, "attributes");
+
+        if (attribute(attributes, "visual/has_sky_occluder").isEmpty())
+            attributes.putBoolean("minecraft:visual/has_sky_occluder", tag.getStringOr("skybox", "overworld").equals("overworld"));
+
+        if (attribute(attributes, "visual/ambient_light_color").isPresent())
             return;
 
         int light = Math.clamp(Math.round(10 + tag.getFloatOr("ambient_light", 0.0F) * 245), 10, 255);
 
-        compound(tag, "attributes").putInt("minecraft:visual/ambient_light_color", 0xFF000000 | light << 16 | light << 8 | light);
+        attributes.putInt("minecraft:visual/ambient_light_color", 0xFF000000 | light << 16 | light << 8 | light);
     }
 
     private static void upgradeTimeline(Identifier id, CompoundTag tag, Optional<CompoundTag> vanilla) {

@@ -37,9 +37,13 @@ import net.minecraft.world.level.block.state.properties.Property;
 
 public final class LegacyTables {
 
-    private static final String ROOT     = "/assets/txversionspoof/legacy/";
-    private static final String SECTION  = "@ ";
-    private static final String TABLE_ID = "%s %s";
+    private static final String              ROOT          = "/assets/txversionspoof/legacy/";
+    private static final String              SECTION       = "@ ";
+    private static final String              TABLE_ID      = "%s %s";
+    private static final Map<String, String> STATE_ALIASES = Map.of(
+        "minecraft:jukebox[has_record=false]", "minecraft:jukebox[has_record=false,playlist_mode=false]",
+        "minecraft:jukebox[has_record=true]", "minecraft:jukebox[has_record=true,playlist_mode=false]"
+    );
 
     private final Map<String, PacketTable>                                   packets     = new HashMap<>();
     private final Map<ResourceKey<? extends Registry<?>>, IdRemap>           registries  = new LinkedHashMap<>();
@@ -85,7 +89,7 @@ public final class LegacyTables {
         for (BlockState state : Block.BLOCK_STATE_REGISTRY)
             states.put(stateKey(state), Block.getId(state));
 
-        this.blockStates = IdRemap.of("block_state", lines("block_states.txt"), key -> states.getOrDefault(key, IdRemap.MISSING), Block.BLOCK_STATE_REGISTRY.size());
+        this.blockStates = IdRemap.of("block_state", lines("block_states.txt"), key -> states.getOrDefault(STATE_ALIASES.getOrDefault(key, key), IdRemap.MISSING), Block.BLOCK_STATE_REGISTRY.size());
     }
 
     public PacketTable packets(ConnectionProtocol protocol, PacketFlow flow) {

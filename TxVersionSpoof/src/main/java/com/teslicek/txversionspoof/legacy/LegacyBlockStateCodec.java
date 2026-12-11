@@ -2,13 +2,13 @@ package com.teslicek.txversionspoof.legacy;
 
 import com.teslicek.txversionspoof.LegacyRegistryAccess;
 import com.teslicek.txversionspoof.LegacyTables;
-import io.netty.buffer.ByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
-public final class LegacyBlockStateCodec implements StreamCodec<ByteBuf, BlockState> {
+public final class LegacyBlockStateCodec implements StreamCodec<RegistryFriendlyByteBuf, BlockState> {
 
     public static final LegacyBlockStateCodec INSTANCE = new LegacyBlockStateCodec();
 
@@ -16,14 +16,14 @@ public final class LegacyBlockStateCodec implements StreamCodec<ByteBuf, BlockSt
     }
 
     @Override
-    public BlockState decode(ByteBuf input) {
+    public BlockState decode(RegistryFriendlyByteBuf input) {
         int id = VarInt.read(input);
 
         return Block.BLOCK_STATE_REGISTRY.byIdOrThrow(LegacyRegistryAccess.isLegacy(input) ? LegacyTables.get().blockStates().toCurrent(id) : id);
     }
 
     @Override
-    public void encode(ByteBuf output, BlockState state) {
+    public void encode(RegistryFriendlyByteBuf output, BlockState state) {
         int id = Block.getId(state);
 
         VarInt.write(output, LegacyRegistryAccess.isLegacy(output) ? LegacyTables.get().blockStates().toLegacy(id) : id);

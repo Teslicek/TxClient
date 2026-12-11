@@ -105,7 +105,7 @@ final class RegistryCheck {
             return;
         }
 
-        System.out.println("[harness]   differs " + path + ": 26.3 " + shorten(wanted) + " | server " + shorten(actual));
+        System.out.println("[harness]   differs " + path + ": 26.4 " + shorten(wanted) + " | server " + shorten(actual));
     }
 
     private static String shorten(JsonElement json) {

@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MultiPlayerGameModeMixin {
 
     @Unique
-    private static final float HIT_SOUND_INTERVAL = 4.0F;
+    private static final int HIT_SOUND_INTERVAL = 4;
 
     @Shadow
     @Final
@@ -32,18 +32,27 @@ public abstract class MultiPlayerGameModeMixin {
     @Final
     private ClientPacketListener connection;
 
-    @Shadow
-    private float destroyTicks;
+    @Unique
+    private int txversionspoof$destroyTicks;
 
     @WrapOperation(method = "lambda$startDestroyBlock$1", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;addBreakingBlockEffects(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)V"))
     private void txversionspoof$noStartEffect(ClientLevel level, BlockPos pos, Direction direction, boolean playSound, Operation<Void> original) {
+        this.txversionspoof$destroyTicks = 0;
+
         if (!VersionSpoof.active(this.connection.getConnection()))
             original.call(level, pos, direction, playSound);
     }
 
-    @Inject(method = "continueDestroyBlock", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;destroyTicks:F", opcode = Opcodes.PUTFIELD, ordinal = 0))
+    @Inject(method = "continueDestroyBlock", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;destroyProgress:F", opcode = Opcodes.PUTFIELD, ordinal = 0, shift = At.Shift.AFTER))
     private void txversionspoof$legacyHitSound(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
-        if (this.destroyTicks % HIT_SOUND_INTERVAL == 0.0F && VersionSpoof.active(this.connection.getConnection()))
+        if (this.txversionspoof$destroyTicks % HIT_SOUND_INTERVAL == 0 && VersionSpoof.active(this.connection.getConnection()))
             ((ClientLevelInvoker) this.minecraft.level).txversionspoof$playBreakingSound(pos, this.minecraft.level.getBlockState(pos));
+
+        this.txversionspoof$destroyTicks ++;
+    }
+
+    @Inject(method = "continueDestroyBlock", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;destroyProgress:F", opcode = Opcodes.PUTFIELD, ordinal = 1))
+    private void txversionspoof$resetDestroyTicks(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
+        this.txversionspoof$destroyTicks = 0;
     }
 }

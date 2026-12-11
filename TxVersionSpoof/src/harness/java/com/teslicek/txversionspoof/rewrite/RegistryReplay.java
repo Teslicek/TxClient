@@ -48,7 +48,7 @@ public final class RegistryReplay {
             JsonElement                                 actual   = normalize(data.elementCodec(), nbt, json, upgraded.data().orElseThrow());
 
             if (vanilla.isEmpty()) {
-                System.out.println("[harness] replay " + entry.id() + " has no 26.3 vanilla entry, parsed fine");
+                System.out.println("[harness] replay " + entry.id() + " has no 26.4 vanilla entry, parsed fine");
                 continue;
             }
 
@@ -58,7 +58,7 @@ public final class RegistryReplay {
                 continue;
 
             differences ++;
-            System.out.println("[harness] replay " + entry.id() + " differs from 26.3 vanilla");
+            System.out.println("[harness] replay " + entry.id() + " differs from 26.4 vanilla");
             diff.accept(wanted, actual);
         }
 

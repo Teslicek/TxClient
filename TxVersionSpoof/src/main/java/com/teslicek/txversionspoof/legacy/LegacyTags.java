@@ -19,7 +19,7 @@ public final class LegacyTags {
     public static <T> StreamCodec<RegistryFriendlyByteBuf, HolderSet<T>> tag(ResourceKey<? extends Registry<T>> registry) {
         return StreamCodec.of(
             (output, set) -> Identifier.STREAM_CODEC.encode(output, set.unwrapKey().orElseThrow(() -> new EncoderException(LegacyVersion.NAME + " only accepts tags for " + registry.identifier())).location()),
-            input -> input.registryAccess().lookupOrThrow(registry).getOrThrow(TagKey.create(registry, Identifier.STREAM_CODEC.decode(input)))
+            input -> input.registries().lookupOrThrow(registry).getOrThrow(TagKey.create(registry, Identifier.STREAM_CODEC.decode(input)))
         );
     }
 

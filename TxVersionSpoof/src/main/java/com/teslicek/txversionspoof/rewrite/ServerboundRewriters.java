@@ -16,6 +16,7 @@ public final class ServerboundRewriters {
     private static final int NO_SPECTATE_TARGET       = 0;
     private static final int REQUEST_GAMERULE_VALUES  = 2;
     private static final int CHANGE_DESTROY_DIRECTION = 1;
+    private static final int CANCEL_USE_ITEM          = 7;
     private static final int SHIFT                    = 1 << 5;
     private static final int SIGN_LINES               = 4;
     private static final int SIGN_LINE_LENGTH         = 384;
@@ -26,7 +27,6 @@ public final class ServerboundRewriters {
     }
 
     public static void register(Rewriters rewriters) {
-        rewriters.serverbound(ConnectionProtocol.LOGIN, "minecraft:key", context -> context.session().setEncrypted(true));
         rewriters.serverbound(ConnectionProtocol.PLAY, "minecraft:accept_teleportation", ServerboundRewriters::acceptTeleportation);
         rewriters.serverbound(ConnectionProtocol.PLAY, "minecraft:attack", ServerboundRewriters::attack);
         rewriters.serverbound(ConnectionProtocol.PLAY, "minecraft:interact", ServerboundRewriters::interact);
@@ -128,12 +128,14 @@ public final class ServerboundRewriters {
     private static void playerAction(PacketContext context) {
         int action = context.input().readVarInt();
 
-        if (action == CHANGE_DESTROY_DIRECTION) {
+        if (action == CHANGE_DESTROY_DIRECTION || action == CANCEL_USE_ITEM) {
             context.cancel();
             return;
         }
 
-        context.output().writeVarInt(action > CHANGE_DESTROY_DIRECTION ? action - 1 : action);
+        int legacy = action > CHANGE_DESTROY_DIRECTION ? action - 1 : action;
+
+        context.output().writeVarInt(action > CANCEL_USE_ITEM ? legacy - 1 : legacy);
     }
 
     private static void playerInput(PacketContext context) {

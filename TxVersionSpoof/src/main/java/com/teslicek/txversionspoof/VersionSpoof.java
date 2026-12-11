@@ -18,8 +18,9 @@ public final class VersionSpoof {
         return SpoofSession.of(((ConnectionAccessor) connection).txversionspoof$channel()) != null;
     }
 
-    public static void install(Channel channel) {
-        SpoofSession          session     = new SpoofSession();
+    public static void install(Connection connection) {
+        Channel               channel     = ((ConnectionAccessor) connection).txversionspoof$channel();
+        SpoofSession          session     = new SpoofSession(connection);
         ChannelPipeline       pipeline    = channel.pipeline();
         ChannelHandlerContext flowControl = pipeline.context(FlowControlHandler.class);
 
