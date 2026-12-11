@@ -1,9 +1,11 @@
 package com.teslicek.txmods.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.teslicek.txmods.ClientEvents;
 import com.teslicek.txmods.DoubleTapDrop;
+import com.teslicek.txmods.FramerateLimit;
 import com.teslicek.txmods.ModResourcePack;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
@@ -27,6 +29,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
+
+    @ModifyExpressionValue(method = "renderFrame", at = @At(value = "CONSTANT", args = "intValue=260"), require = 1)
+    private int txmods$unlimitedFramerate(int unlimited) {
+        return FramerateLimit.UNLIMITED;
+    }
 
     @ModifyReturnValue(method = "shouldEntityAppearGlowing", at = @At("RETURN"))
     private boolean txmods$highlightOutsideSpectator(boolean glowing, Entity entity) {

@@ -19,6 +19,8 @@
     "CameraMixin",
     "WindowFreeCursorMixin",
     "GuiGraphicsExtractorAccessor",
+    "DebugEntryFpsFramerateMixin",
+    "FpsDebugChartFramerateMixin",
     "BufferBuilderGuiQuadMixin",
     "KeyMappingAccessor",
     "MinecraftRightClickDelayAccessor",
