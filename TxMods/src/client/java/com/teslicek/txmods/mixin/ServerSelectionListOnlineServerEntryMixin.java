@@ -2,7 +2,6 @@ package com.teslicek.txmods.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.teslicek.txmods.Tweak;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.serverlist.PingScheduler;
@@ -13,6 +12,7 @@ import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
@@ -42,8 +42,8 @@ public abstract class ServerSelectionListOnlineServerEntryMixin implements Serve
             ci.cancel();
     }
 
-    @WrapWithCondition(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
-    private boolean txmods$hideFilteredMoveArrows(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height) {
+    @WrapWithCondition(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+    private boolean txmods$hideFilteredMoveArrows(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height) {
         return !TxModsConfig.enabled(Tweak.PUBLIC_SERVER_LIST) || !PublicServers.isFiltering() || !MOVE_SPRITES.contains(sprite);
     }
 
@@ -69,7 +69,9 @@ public abstract class ServerSelectionListOnlineServerEntryMixin implements Serve
     private boolean txmods$pingAnimationShown;
 
     @Shadow
-    public abstract void updateServerList();
+    private void onPersistentDataChanged() {
+        throw new AssertionError("Mixin shadow");
+    }
 
     @Shadow
     private void refreshStatus() {
@@ -77,7 +79,7 @@ public abstract class ServerSelectionListOnlineServerEntryMixin implements Serve
     }
 
     @Inject(method = "extractContent", at = @At("HEAD"))
-    private void txmods$pingWhenShown(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick, CallbackInfo ci) {
+    private void txmods$pingWhenShown(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
         PingScheduler.pingNow(this);
 
         if (this.serverData.state() == ServerData.State.PINGING) {
@@ -93,7 +95,7 @@ public abstract class ServerSelectionListOnlineServerEntryMixin implements Serve
         this.refreshStatus();
     }
 
-    @ModifyExpressionValue(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ServerData;state()Lnet/minecraft/client/multiplayer/ServerData$State;", ordinal = 0))
+    @ModifyExpressionValue(method = "pingIfNeeded", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ServerData;state()Lnet/minecraft/client/multiplayer/ServerData$State;", ordinal = 0))
     private ServerData.State txmods$skipVanillaPing(ServerData.State state) {
         return ServerData.State.PINGING;
     }
@@ -106,7 +108,7 @@ public abstract class ServerSelectionListOnlineServerEntryMixin implements Serve
     @Override
     public void txmods$sendPing() {
         try {
-            this.screen.getPinger().pingServer(this.serverData, () -> this.minecraft.execute(this::updateServerList), () -> {
+            this.screen.getPinger().pingServer(this.serverData, () -> this.minecraft.execute(this::onPersistentDataChanged), () -> {
                 this.serverData.setState(this.serverData.protocol == SharedConstants.getCurrentVersion().protocolVersion() ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
                 this.minecraft.execute(this::refreshStatus);
             }, EventLoopGroupHolder.remote(this.minecraft.options.useNativeTransport()));

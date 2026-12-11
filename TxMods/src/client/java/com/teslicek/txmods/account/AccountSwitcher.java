@@ -6,6 +6,7 @@ import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
 import com.mojang.authlib.services.ProfileResult;
 import com.teslicek.txmods.mixin.MinecraftAccountAccessor;
 import java.util.concurrent.CompletableFuture;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.multiplayer.ProfileKeyPairManager;
@@ -23,7 +24,7 @@ public final class AccountSwitcher {
 
         UserApiService apiService = account.offline()
             ? UserApiService.OFFLINE
-            : MinecraftServicesDiscoveryService.create(client.getProxy(), true).createUserApiService(user.getAccessToken());
+            : MinecraftServicesDiscoveryService.create(client.getProxy(), true, SharedConstants.getCurrentVersion().id()).createUserApiService(user.getAccessToken());
 
         ProfileKeyPairManager keyPairManager = account.offline()
             ? ProfileKeyPairManager.EMPTY_KEY_MANAGER

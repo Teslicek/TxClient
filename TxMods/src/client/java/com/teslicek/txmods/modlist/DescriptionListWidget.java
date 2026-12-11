@@ -64,6 +64,11 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
     }
 
     @Override
+    protected boolean entriesCanBeSelected() {
+        return false;
+    }
+
+    @Override
     protected int scrollBarX() {
         return this.width - 6 + this.getX();
     }
@@ -82,9 +87,9 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
     }
 
     @Override
-    protected void extractListItems(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractListItems(GuiGraphicsExtractor graphics) {
         this.enableScissor(graphics);
-        super.extractListItems(graphics, mouseX, mouseY, delta);
+        super.extractListItems(graphics);
         graphics.disableScissor();
     }
 
@@ -210,7 +215,7 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+        public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
             graphics.text(DescriptionListWidget.this.font, this.text, this.getX() + this.indent, this.getContentY(), TEXT_COLOR);
         }
 
@@ -274,8 +279,8 @@ final class DescriptionListWidget extends AbstractSelectionList<DescriptionListW
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
-            super.extractContent(graphics, mouseX, mouseY, hovered, delta);
+        public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+            super.extractContent(graphics, hovered);
             graphics.text(DescriptionListWidget.this.font, Component.literal(" ").append(Component.literal("✉")), this.getContentX() + this.indent + DescriptionListWidget.this.font.width(this.text) + 1, this.getContentY(), TEXT_COLOR);
         }
 

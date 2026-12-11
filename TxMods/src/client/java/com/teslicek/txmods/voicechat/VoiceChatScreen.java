@@ -92,8 +92,8 @@ public final class VoiceChatScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(this.font, VoiceChat.status(), this.width / 2, this.statusY, -1);
         graphics.fill(this.left, this.meterY, this.left + WIDTH, this.meterY + METER, METER_BACK);
         graphics.fill(this.left, this.meterY, this.left + meter(VoiceChat.microphoneLevel()), this.meterY + METER, METER_LEVEL);

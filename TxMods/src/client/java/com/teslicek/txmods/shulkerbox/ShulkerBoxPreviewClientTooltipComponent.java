@@ -4,8 +4,8 @@ import com.teslicek.txmods.mixin.GuiGraphicsExtractorAccessor;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -46,9 +46,9 @@ public class ShulkerBoxPreviewClientTooltipComponent implements ClientTooltipCom
 
     @Override
     public void extractImage(@NotNull Font font, int x, int y, int totalWidth, int totalHeight, @NotNull GuiGraphicsExtractor graphics) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0f, 0f, WIDTH, H_TOP, TEX_SIZE, TEX_SIZE);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y + H_TOP, 0f, 17f, WIDTH, H_GRID, TEX_SIZE, TEX_SIZE);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y + H_TOP + H_GRID, 0f, (float) TEX_V_BOT, WIDTH, H_BOTTOM, TEX_SIZE, TEX_SIZE);
+        graphics.blit(GuiPipeline.TEXTURED, TEXTURE, x, y, 0f, 0f, WIDTH, H_TOP, TEX_SIZE, TEX_SIZE);
+        graphics.blit(GuiPipeline.TEXTURED, TEXTURE, x, y + H_TOP, 0f, 17f, WIDTH, H_GRID, TEX_SIZE, TEX_SIZE);
+        graphics.blit(GuiPipeline.TEXTURED, TEXTURE, x, y + H_TOP + H_GRID, 0f, (float) TEX_V_BOT, WIDTH, H_BOTTOM, TEX_SIZE, TEX_SIZE);
 
         GuiGraphicsExtractorAccessor accessor = (GuiGraphicsExtractorAccessor) graphics;
         int mouseX = accessor.txmods$getMouseX();

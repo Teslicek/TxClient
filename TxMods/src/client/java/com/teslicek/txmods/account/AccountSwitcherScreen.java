@@ -210,7 +210,7 @@ public final class AccountSwitcherScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
             int textY = getContentYMiddle() - FONT_HEIGHT / 2;
 
             graphics.text(font, name, getContentX() + TEXT_PADDING, textY, nameColor);

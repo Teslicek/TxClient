@@ -7,7 +7,6 @@ import com.teslicek.txmods.TxEffectsHud;
 import com.teslicek.txmods.TxMinimapHud;
 import com.teslicek.txmods.TxModsConfig;
 import com.teslicek.txmods.TxVoiceHud;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,17 +21,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class GuiHudMixin {
 
     @Inject(method = "extractItemHotbar", at = @At("TAIL"))
-    private void txmods$drawArmorHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void txmods$drawArmorHud(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (TxModsConfig.enabled(Tweak.ARMOR_HUD))
-            TxArmorHud.render(graphics, deltaTracker);
+            TxArmorHud.render(graphics, graphics.deltaTracker());
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void txmods$drawOverlays(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void txmods$drawOverlays(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (TxModsConfig.enabled(Tweak.EFFECTS_HUD))
             TxEffectsHud.render(graphics);
 
-        TxMinimapHud.render(graphics, deltaTracker);
+        TxMinimapHud.render(graphics, graphics.deltaTracker());
         TxVoiceHud.render(graphics);
     }
 
@@ -43,7 +42,7 @@ public class GuiHudMixin {
     }
 
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
-    private void txmods$hideVanillaCompactEffects(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void txmods$hideVanillaCompactEffects(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (TxModsConfig.enabled(Tweak.EFFECTS_HUD))
             ci.cancel();
     }

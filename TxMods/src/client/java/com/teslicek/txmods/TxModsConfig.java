@@ -28,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 
 public final class TxModsConfig {
 
@@ -86,8 +85,8 @@ public final class TxModsConfig {
         }
 
         data.offhandPlaceClicker.clamp();
-        data.handSize   = Mth.clamp(data.handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
-        data.pingTarget = Mth.clamp(data.pingTarget, PING_TARGET_MIN, PING_TARGET_MAX);
+        data.handSize   = Math.clamp(data.handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
+        data.pingTarget = Math.clamp(data.pingTarget, PING_TARGET_MIN, PING_TARGET_MAX);
         data.modList.validate();
         data.voiceChat.validate();
         data.serverPacks.replaceAll((pack, choice) -> new ServerPackChoice(choice.enabled(), Math.max(0, choice.depth())));
@@ -198,7 +197,7 @@ public final class TxModsConfig {
     }
 
     public static void setHandSize(int handSize) {
-        data.handSize = Mth.clamp(handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
+        data.handSize = Math.clamp(handSize, HAND_SIZE_MIN, HAND_SIZE_MAX);
         save();
     }
 
@@ -207,7 +206,7 @@ public final class TxModsConfig {
     }
 
     public static void setPingTarget(int pingTarget) {
-        data.pingTarget = Mth.clamp(pingTarget, PING_TARGET_MIN, PING_TARGET_MAX);
+        data.pingTarget = Math.clamp(pingTarget, PING_TARGET_MIN, PING_TARGET_MAX);
         save();
     }
 
@@ -244,12 +243,12 @@ public final class TxModsConfig {
     }
 
     public static void setVoiceVolume(int volume) {
-        data.voiceChat.volume = Mth.clamp(volume, 0, VOICE_VOLUME_MAX);
+        data.voiceChat.volume = Math.clamp(volume, 0, VOICE_VOLUME_MAX);
         save();
     }
 
     public static void setVoiceMicrophoneVolume(int volume) {
-        data.voiceChat.microphoneVolume = Mth.clamp(volume, 0, VOICE_MICROPHONE_VOLUME_MAX);
+        data.voiceChat.microphoneVolume = Math.clamp(volume, 0, VOICE_MICROPHONE_VOLUME_MAX);
         save();
     }
 
@@ -259,7 +258,7 @@ public final class TxModsConfig {
     }
 
     public static void setVoiceThreshold(int threshold) {
-        data.voiceChat.threshold = Mth.clamp(threshold, VOICE_THRESHOLD_MIN, VOICE_THRESHOLD_MAX);
+        data.voiceChat.threshold = Math.clamp(threshold, VOICE_THRESHOLD_MIN, VOICE_THRESHOLD_MAX);
         save();
     }
 
@@ -278,7 +277,7 @@ public final class TxModsConfig {
     }
 
     public static void setVoicePlayerVolume(UUID player, int volume) {
-        setVoicePlayer(player, new VoicePlayer(Mth.clamp(volume, 0, VOICE_VOLUME_MAX), voicePlayer(player).muted()));
+        setVoicePlayer(player, new VoicePlayer(Math.clamp(volume, 0, VOICE_VOLUME_MAX), voicePlayer(player).muted()));
     }
 
     public static void setVoicePlayerMuted(UUID player, boolean muted) {
@@ -396,10 +395,10 @@ public final class TxModsConfig {
             if (microphone == null || speaker == null || activation == null || players == null)
                 throw new IllegalStateException("TxMods config " + PATH + " holds voice chat settings without a microphone, speaker, player list or known activation; known activations are " + Arrays.toString(VoiceActivation.values()));
 
-            volume           = Mth.clamp(volume, 0, VOICE_VOLUME_MAX);
-            microphoneVolume = Mth.clamp(microphoneVolume, 0, VOICE_MICROPHONE_VOLUME_MAX);
-            threshold        = Mth.clamp(threshold, VOICE_THRESHOLD_MIN, VOICE_THRESHOLD_MAX);
-            players.replaceAll((player, voice) -> new VoicePlayer(Mth.clamp(voice.volume(), 0, VOICE_VOLUME_MAX), voice.muted()));
+            volume           = Math.clamp(volume, 0, VOICE_VOLUME_MAX);
+            microphoneVolume = Math.clamp(microphoneVolume, 0, VOICE_MICROPHONE_VOLUME_MAX);
+            threshold        = Math.clamp(threshold, VOICE_THRESHOLD_MIN, VOICE_THRESHOLD_MAX);
+            players.replaceAll((player, voice) -> new VoicePlayer(Math.clamp(voice.volume(), 0, VOICE_VOLUME_MAX), voice.muted()));
         }
     }
 
@@ -433,8 +432,8 @@ public final class TxModsConfig {
         public int maxCps = 50;
 
         public void clamp() {
-            minCps = Mth.clamp(minCps, OFFHAND_MIN_CPS, OFFHAND_MAX_CPS);
-            maxCps = Mth.clamp(maxCps, OFFHAND_MIN_CPS, OFFHAND_MAX_CPS);
+            minCps = Math.clamp(minCps, OFFHAND_MIN_CPS, OFFHAND_MAX_CPS);
+            maxCps = Math.clamp(maxCps, OFFHAND_MIN_CPS, OFFHAND_MAX_CPS);
 
             if (minCps > maxCps) {
                 int swap = minCps;

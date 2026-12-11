@@ -13,6 +13,7 @@ import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.layouts.LayoutSettings;
 import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.reporting.DraftIconButton;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -95,7 +96,7 @@ public abstract class PauseScreenMixin {
         if (!screen.showsPauseMenu())
             return;
 
-        ScreenWidgets.removeIf(screen, child -> child instanceof SpriteIconButton
+        ScreenWidgets.removeIf(screen, child -> child instanceof SpriteIconButton && !(child instanceof DraftIconButton)
             || child instanceof FriendsButton
             || child instanceof AbstractWidget && child.getClass().getName().contains("modmenu"));
     }

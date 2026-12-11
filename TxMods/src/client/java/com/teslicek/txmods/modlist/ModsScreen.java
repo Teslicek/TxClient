@@ -18,6 +18,7 @@ import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.SpriteIconButton;
@@ -29,7 +30,6 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
@@ -190,24 +190,24 @@ public final class ModsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         ModListEntry  selectedEntry = this.selected;
         ModListWidget list          = this.list();
 
         if (selectedEntry != null)
-            this.descriptions().extractRenderState(graphics, mouseX, mouseY, delta);
+            this.descriptions().extractRenderState(graphics);
 
-        list.extractRenderState(graphics, mouseX, mouseY, delta);
-        this.search().extractRenderState(graphics, mouseX, mouseY, delta);
+        list.extractRenderState(graphics);
+        this.search().extractRenderState(graphics);
         graphics.centeredText(this.font, this.title, list.getWidth() / 2, 8, -1);
         graphics.centeredText(this.font, DROP_INFO_1, this.width - list.getWidth() / 2, 24 - 9 - 1, GRAY);
         graphics.centeredText(this.font, DROP_INFO_2, this.width - list.getWidth() / 2, 25, GRAY);
         this.extractModCount(graphics, list);
 
         if (selectedEntry != null)
-            this.extractSelectedMod(graphics, selectedEntry.mod(), mouseX, mouseY);
+            this.extractSelectedMod(graphics, selectedEntry.mod(), graphics.mouseX(), graphics.mouseY());
     }
 
     @Override
@@ -246,15 +246,15 @@ public final class ModsScreen extends Screen {
         boolean minecraft = entry.mod().id().equals("minecraft");
 
         this.descriptions().updateSelectedMod(entry.mod());
-        this.configureButton.active  = entry.mod().hasConfigScreen();
-        this.configureButton.visible = entry.mod().hasConfigScreen();
+        this.configureButton.active = entry.mod().hasConfigScreen();
+        this.configureButton.setVisible(entry.mod().hasConfigScreen());
         this.configureButton.setTooltip(Tooltip.create(CONFIGURE_TEXT));
         this.websiteButton.setMessage(minecraft ? SEND_FEEDBACK : WEBSITE);
         this.issuesButton.setMessage(minecraft ? REPORT_BUGS : ISSUES);
-        this.websiteButton.visible = true;
-        this.websiteButton.active  = minecraft || entry.mod().website() != null;
-        this.issuesButton.visible  = true;
-        this.issuesButton.active   = minecraft || entry.mod().issueTracker() != null;
+        this.websiteButton.setVisible(true);
+        this.websiteButton.active = minecraft || entry.mod().website() != null;
+        this.issuesButton.setVisible(true);
+        this.issuesButton.active = minecraft || entry.mod().issueTracker() != null;
     }
 
     void openConfig(ModInfo mod) {
@@ -300,7 +300,7 @@ public final class ModsScreen extends Screen {
         if ("java".equals(mod.id()))
             graphics.fill(x, RIGHT_PANE_Y, x + 32, RIGHT_PANE_Y + 32, ModListDrawing.JAVA_BACKGROUND);
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, ModIcons.icon(mod), x, RIGHT_PANE_Y, 0.0F, 0.0F, 32, 32, 32, 32, -1);
+        graphics.blit(GuiPipeline.TEXTURED, ModIcons.icon(mod), x, RIGHT_PANE_Y, 0.0F, 0.0F, 32, 32, 32, 32, -1);
 
         FormattedText trimmedName = ModListDrawing.trimmed(this.font, Component.literal(mod.translatedName()), this.width - (x + imageOffset));
         int           nameWidth   = this.font.width(trimmedName);
@@ -374,9 +374,9 @@ public final class ModsScreen extends Screen {
     }
 
     private void setFilterOptionsShown(boolean shown) {
-        this.filterOptionsShown      = shown;
-        this.sortingButton.visible   = shown;
-        this.librariesButton.visible = shown;
+        this.filterOptionsShown = shown;
+        this.sortingButton.setVisible(shown);
+        this.librariesButton.setVisible(shown);
     }
 
     private int cycleStep() {

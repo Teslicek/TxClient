@@ -205,10 +205,12 @@ final class ModListWidget extends ObjectSelectionList<ModListEntry> {
     }
 
     @Override
-    protected void extractListItems(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractListItems(GuiGraphicsExtractor graphics) {
         int entryLeft   = this.getRowLeft();
         int entryWidth  = this.getRowWidth();
         int entryHeight = this.defaultEntryHeight - 4;
+        int mouseX      = graphics.mouseX();
+        int mouseY      = graphics.mouseY();
 
         for (int index = 0; index < this.getItemCount(); index ++) {
             int          entryTop    = this.getRowTop(index) + 2;
@@ -227,7 +229,7 @@ final class ModListWidget extends ObjectSelectionList<ModListEntry> {
             }
 
             entry.setYOffset(2);
-            entry.extractContent(graphics, mouseX, mouseY, this.isMouseOver(mouseX, mouseY) && Objects.equals(this.entryAt(mouseX, mouseY), entry), delta);
+            entry.extractContent(graphics, this.isMouseOver(mouseX, mouseY) && Objects.equals(this.entryAt(mouseX, mouseY), entry));
         }
     }
 

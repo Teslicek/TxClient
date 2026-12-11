@@ -134,8 +134,8 @@ public abstract class JoinMultiplayerScreenPublicTabMixin extends Screen {
 
         this.txmods$yourServersTab.active = showAll;
         this.txmods$allServersTab.active  = !showAll;
-        this.txmods$search.visible        = showAll;
-        this.servers                      = showAll ? this.txmods$publicServers() : this.txmods$yourServers;
+        this.txmods$search.setVisible(showAll);
+        this.servers = showAll ? this.txmods$publicServers() : this.txmods$yourServers;
 
         this.txmods$refreshList();
     }

@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -22,8 +22,8 @@ final class ParentEntry extends ModListEntry {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
-        super.extractContent(graphics, mouseX, mouseY, hovered, delta);
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+        super.extractContent(graphics, hovered);
 
         Font      font        = this.client.font;
         int       x           = this.getContentX() - 2;
@@ -44,6 +44,9 @@ final class ParentEntry extends ModListEntry {
         graphics.fill(badgeX + 1, badgeY + badgeHeight - 1, badgeX + badgeWidth - 1, badgeY + badgeHeight, outline);
         graphics.text(font, count.getVisualOrderText(), (int) (badgeX + badgeWidth / 2.0F - countWidth / 2.0F), badgeY + 1, ModListDrawing.BADGE_TEXT, false);
 
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+
         if (!this.isMouseOver(mouseX, mouseY))
             return;
 
@@ -52,7 +55,7 @@ final class ParentEntry extends ModListEntry {
         int     v            = hoveringIcon ? ICON_SIZE : 0;
 
         graphics.fill(x, y, x + ICON_SIZE, y + ICON_SIZE, HOVER_OVERLAY);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, PARENT_TEXTURE, x, y, u, v, ICON_SIZE + u, ICON_SIZE + v, 256, 256, -1);
+        graphics.blit(GuiPipeline.TEXTURED, PARENT_TEXTURE, x, y, u, v, ICON_SIZE + u, ICON_SIZE + v, 256, 256, -1);
     }
 
     @Override

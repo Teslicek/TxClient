@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Holder;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
@@ -81,10 +81,10 @@ public final class TxEffectsHud {
             int        x0    = TxMinimapHud.effectsRowLeft(sw, rowW, mc);
             Identifier bg    = inst.isAmbient() ? EFFECT_BG_AMBIENT : EFFECT_BG;
 
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, bg, x0, y, rowW, ROW_HEIGHT);
+            graphics.blitSprite(GuiPipeline.TEXTURED, bg, x0, y, rowW, ROW_HEIGHT);
             graphics.text(font, text.name, x0 + TEXT_X, y + TEXT_Y_NAME, 0xFFFFFFFF, true);
             graphics.text(font, text.duration, x0 + TEXT_X, y + TEXT_Y_NAME + font.lineHeight + TEXT_GAP, 0xFFC6C6C6, true);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, visuals.sprite(), x0 + 7, y + 7, 18, 18);
+            graphics.blitSprite(GuiPipeline.TEXTURED, visuals.sprite(), x0 + 7, y + 7, 18, 18);
 
             y += ROW_VERTICAL_STEP;
         }

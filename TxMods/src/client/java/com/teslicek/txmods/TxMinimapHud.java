@@ -276,11 +276,11 @@ public final class TxMinimapHud {
         }
 
         int clampX(int x) {
-            return Mth.clamp(x, headMinX, headMaxX);
+            return Math.clamp(x, headMinX, headMaxX);
         }
 
         int clampY(int y) {
-            return Mth.clamp(y, headMinY, headMaxY);
+            return Math.clamp(y, headMinY, headMaxY);
         }
     }
 }

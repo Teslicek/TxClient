@@ -3,7 +3,7 @@ package com.teslicek.txmods;
 import com.teslicek.txmods.voicechat.VoiceChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public final class TxVoiceHud {
@@ -20,6 +20,6 @@ public final class TxVoiceHud {
         if (icon == null || !TxModsClient.isHudVisible(Minecraft.getInstance()))
             return;
 
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, MARGIN, graphics.guiHeight() - MARGIN - SIZE, SIZE, SIZE);
+        graphics.blitSprite(GuiPipeline.TEXTURED, icon, MARGIN, graphics.guiHeight() - MARGIN - SIZE, SIZE, SIZE);
     }
 }

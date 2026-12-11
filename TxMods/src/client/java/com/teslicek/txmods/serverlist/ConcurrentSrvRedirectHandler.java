@@ -41,7 +41,7 @@ public final class ConcurrentSrvRedirectHandler implements ServerRedirectHandler
 
                 String[] arguments = srv.get().toString().split(" ", 4);
 
-                return Optional.of(new ServerAddress(arguments[3], ServerAddress.parsePort(arguments[2])));
+                return Optional.of(originalAddress.withHostAndPort(arguments[3], ServerAddress.parsePort(arguments[2])));
             } finally {
                 context.close();
             }

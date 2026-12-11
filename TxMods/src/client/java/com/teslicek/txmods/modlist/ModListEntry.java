@@ -4,9 +4,9 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -41,7 +41,7 @@ class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
         int  x        = this.getX() + this.xOffset();
         int  y        = this.getContentY() + this.yOffset;
         int  rowWidth = this.getContentWidth();
@@ -50,7 +50,7 @@ class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> {
         if ("java".equals(this.mod.id()))
             graphics.fill(x, y, x + ICON_SIZE, y + ICON_SIZE, ModListDrawing.JAVA_BACKGROUND);
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, ModIcons.icon(this.mod), x, y, 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ARGB.white(1.0F));
+        graphics.blit(GuiPipeline.TEXTURED, ModIcons.icon(this.mod), x, y, 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ARGB.white(1.0F));
 
         Component     name    = Component.literal(this.mod.translatedName());
         FormattedText trimmed = ModListDrawing.trimmed(font, name, rowWidth - ICON_SIZE - 3);
@@ -62,10 +62,10 @@ class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> {
         if (!hovered || !this.quickConfigures())
             return;
 
-        boolean hoveringIcon = mouseX - x < ICON_SIZE;
+        boolean hoveringIcon = graphics.mouseX() - x < ICON_SIZE;
 
         graphics.fill(x, y, x + ICON_SIZE, y + ICON_SIZE, HOVER_OVERLAY);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, CONFIGURATION_TEXTURE, x, y, 0.0F, hoveringIcon ? ICON_SIZE : 0, ICON_SIZE, ICON_SIZE, 256, 256, ARGB.white(1.0F));
+        graphics.blit(GuiPipeline.TEXTURED, CONFIGURATION_TEXTURE, x, y, 0.0F, hoveringIcon ? ICON_SIZE : 0, ICON_SIZE, ICON_SIZE, 256, 256, ARGB.white(1.0F));
 
         if (hoveringIcon)
             graphics.requestCursor(CursorTypes.POINTING_HAND);

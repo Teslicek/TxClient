@@ -11,7 +11,8 @@ import java.util.Map;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -34,13 +35,13 @@ final class ModIcons {
         Minecraft  client   = Minecraft.getInstance();
         Identifier location = Identifier.fromNamespaceAndPath(OWN_MOD, "modlist/" + mod.id() + "_icon");
 
-        client.getTextureManager().register(location, load(mod, 64 * client.options.guiScale().get()));
+        client.getTextureManager().registerProvider(location, new ExternalTextureProvider(load(mod, 64 * client.options.guiScale().get())));
         ICONS.put(mod.id(), location);
 
         return location;
     }
 
-    private static DynamicTexture load(ModInfo mod, int size) {
+    private static TextureResources load(ModInfo mod, int size) {
         String defaultPath = "assets/" + mod.id() + "/icon.png";
 
         if ("minecraft".equals(mod.id()))
@@ -49,8 +50,8 @@ final class ModIcons {
         if ("java".equals(mod.id()))
             return required("assets/" + OWN_MOD + "/modlist/java_icon.png");
 
-        String         iconPath = mod.iconPath(size).orElse(defaultPath);
-        DynamicTexture icon     = read(mod.container(), iconPath, !iconPath.equals(defaultPath));
+        String           iconPath = mod.iconPath(size).orElse(defaultPath);
+        TextureResources icon     = read(mod.container(), iconPath, !iconPath.equals(defaultPath));
 
         if (icon != null)
             return icon;
@@ -58,8 +59,8 @@ final class ModIcons {
         return required("assets/" + OWN_MOD + "/modlist/unknown_icon.png");
     }
 
-    private static DynamicTexture required(String path) {
-        DynamicTexture icon = read(ownContainer(), path, true);
+    private static TextureResources required(String path) {
+        TextureResources icon = read(ownContainer(), path, true);
 
         if (icon == null)
             throw new IllegalStateException("TxMods mod list icon " + path + " is missing or broken");
@@ -67,7 +68,7 @@ final class ModIcons {
         return icon;
     }
 
-    private static @Nullable DynamicTexture read(ModContainer source, String iconPath, boolean reportMissing) {
+    private static @Nullable TextureResources read(ModContainer source, String iconPath, boolean reportMissing) {
         Path path = source.findPath(iconPath).orElse(null);
 
         if (path == null) {
@@ -77,17 +78,14 @@ final class ModIcons {
             return null;
         }
 
-        try (InputStream input = Files.newInputStream(path)) {
-            NativeImage image = NativeImage.read(input);
-
+        try (InputStream input = Files.newInputStream(path); NativeImage image = NativeImage.read(input)) {
             if (image.getWidth() != image.getHeight()) {
                 LOGGER.error("Mod icon must be a square for icon source {}: {}", source.getMetadata().getId(), iconPath);
-                image.close();
 
                 return null;
             }
 
-            return new DynamicTexture(() -> OWN_MOD + " mod list icon " + source.getMetadata().getId() + " " + iconPath, image);
+            return TextureResources.from2dImage(() -> OWN_MOD + " mod list icon " + source.getMetadata().getId() + " " + iconPath, image);
         }
         catch (IOException error) {
             LOGGER.error("Invalid mod icon for icon source {}: {}", source.getMetadata().getId(), iconPath, error);

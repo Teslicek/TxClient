@@ -65,7 +65,7 @@ public final class Freecam {
 
     public static void addLook(float yawDelta, float pitchDelta) {
         camYaw += yawDelta;
-        camPitch = Mth.clamp(camPitch + pitchDelta, -90.0F, 90.0F);
+        camPitch = Math.clamp(camPitch + pitchDelta, -90.0F, 90.0F);
     }
 
     public static void onSessionEnd(Minecraft client) {

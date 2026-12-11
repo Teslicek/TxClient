@@ -24,7 +24,6 @@ import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
 public final class TxModsSettingsScreen extends Screen {
@@ -60,7 +59,7 @@ public final class TxModsSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        int columns   = Mth.clamp((this.width - 2 * MARGIN + GAP) / (CELL_WIDTH + GAP), 1, MAX_COLUMNS);
+        int columns   = Math.clamp((this.width - 2 * MARGIN + GAP) / (CELL_WIDTH + GAP), 1, MAX_COLUMNS);
         int gridWidth = columns * CELL_WIDTH + (columns - 1) * GAP;
         int left      = (this.width - gridWidth) / 2;
 

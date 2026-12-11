@@ -17,8 +17,8 @@ final class ChildEntry extends ModListEntry {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
-        super.extractContent(graphics, mouseX, mouseY, hovered, delta);
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+        super.extractContent(graphics, hovered);
 
         int x         = this.getContentX() - 2;
         int y         = this.getContentY() + this.yOffset();

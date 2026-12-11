@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
@@ -15,7 +16,6 @@ import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
@@ -66,8 +66,8 @@ final class VoicePlayersScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         if (this.shown.isEmpty())
             graphics.centeredText(this.font, Component.translatable("txmods.voice.players.empty"), this.width / 2, this.height / 2, EMPTY_COLOR);
@@ -136,15 +136,15 @@ final class VoicePlayersScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
+        public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
             int middle = this.getContentYMiddle();
 
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, VoiceChat.playerIcon(this.state).sprite(), this.getContentX(), middle - ICON / 2, ICON, ICON);
+            graphics.blitSprite(GuiPipeline.TEXTURED, VoiceChat.playerIcon(this.state).sprite(), this.getContentX(), middle - ICON / 2, ICON, ICON);
             graphics.text(VoicePlayersScreen.this.font, this.name, this.getContentX() + ICON + GAP, middle - VoicePlayersScreen.this.font.lineHeight / 2, NAME_COLOR);
             this.mute.setPosition(this.getContentRight() - MUTE, middle - HEIGHT / 2);
             this.volume.setPosition(this.mute.getX() - GAP - SLIDER, middle - HEIGHT / 2);
-            this.volume.extractRenderState(graphics, mouseX, mouseY, a);
-            this.mute.extractRenderState(graphics, mouseX, mouseY, a);
+            this.volume.extractRenderState(graphics);
+            this.mute.extractRenderState(graphics);
         }
 
         @Override

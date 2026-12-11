@@ -3,7 +3,7 @@ package com.teslicek.txmods.mixin;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.teslicek.txmods.GuiQuadWriter;
 import org.joml.Matrix3x2fc;
 import org.joml.Vector2f;
