@@ -2,10 +2,12 @@ package com.teslicek.txoptimizations;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.teslicek.txoptimizations.mixin.SkyRendererInvoker;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.loader.api.FabricLoader;
@@ -30,6 +32,7 @@ public final class SkyFarPlane {
     private static final Set<String>                         PATCHED        = ConcurrentHashMap.newKeySet();
     private static final DepthStencilState                   BEHIND_TERRAIN = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
     private static final DepthStencilState                   CAP_DEPTH      = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true);
+    private static final ColorTargetState                    CAP_COLOR      = new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE);
     private static final DepthStencilState                   FAR_BOUNDS     = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
     private static final boolean                             SKYBOXIFY      = FabricLoader.getInstance().isModLoaded("skyboxify");
     private static final Map<RenderPipeline, RenderPipeline> BEHIND         = new ConcurrentHashMap<>();
@@ -135,7 +138,7 @@ public final class SkyFarPlane {
     }
 
     private static RenderPipeline capped(RenderPipeline vanilla) {
-        return CAPPED.computeIfAbsent(vanilla, key -> RenderPipeline.builder(PipelineCopy.of(key, CAP_DEPTH)).withLocation(location("sky_occluder_cap")).withShaderDefine(CAP_DEFINE).withShaderDefine("TX_CAP_SEGMENTS", CAP_SEGMENTS).withCull(false).build());
+        return CAPPED.computeIfAbsent(vanilla, key -> RenderPipeline.builder(PipelineCopy.of(key, CAP_DEPTH)).withLocation(location("sky_occluder_cap")).withColorTargetState(CAP_COLOR).withShaderDefine(CAP_DEFINE).withShaderDefine("TX_CAP_SEGMENTS", CAP_SEGMENTS).withCull(false).build());
     }
 
     private static RenderPipeline bounded(RenderPipeline vanilla, String name) {

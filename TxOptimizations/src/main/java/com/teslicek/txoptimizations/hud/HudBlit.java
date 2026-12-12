@@ -8,8 +8,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import java.util.Optional;
@@ -32,7 +30,6 @@ record HudBlit(RenderTarget target, HudBlitAreas areas) implements GuiElementRen
         .withBindGroupLayout(BindGroupLayouts.PROJECTION)
         .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
         .withColorTargetState(new ColorTargetState(Optional.of(new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA)), COLOR_WRITE_MASK))
-        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .withVertexShader(Identifier.fromNamespaceAndPath("txoptimizations", "shaderc/hud_rect"))
         .withFragmentShader(Identifier.fromNamespaceAndPath("txoptimizations", "shaderc/hud_blit"))
