@@ -20,6 +20,7 @@ Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that b
 | — | Invisible players: a red box around every invisible player who is not a spectator. |
 | — | Target outline: a red box around the player under your crosshair when your main-hand item can hit them (not while your hands are busy, not with piercing weapons, and not beyond a weapon's own attack range). While you spectate a player in first person, their crosshair is shown and the player under it is outlined. |
 | — | Free cursor — the mouse is never confined to the fullscreen window, so in menus it can move to other monitors. |
+| — | Fullscreen focus — exclusive fullscreen stays up when you click another monitor or window, as on Minecraft 26.3, instead of minimizing the game. |
 | `M` (toggle) | Rotating top-right minimap with team-colored player heads. On by default. |
 | `O` (toggle) | Block outlines — darkens each `block/` sprite's rim a bit so the edge matches that block's color. On by default; toggling reloads resources. |
 | — | TNT timer — primed TNT shows remaining fuse as `2.4s` / `2.3s` above it (green / yellow / red). On by default. |
@@ -75,7 +76,7 @@ The switcher finds `accounts.json` from the running instance folder (walks up fr
 }
 ```
 
-Switching is only possible from the title screen, and it replaces the session, profile, user API service and chat-signing keys. Social/report state created at startup keeps using the account the game launched with.
+Switching is only possible from the title screen, and it replaces the session, profile, user API service and chat-signing keys. It also moves the friends and presence services to the new account: the game opens a signaling connection, the friends service, the friend list updater and the social manager once for the account it starts with, so the switcher marks the old account offline, closes its signaling connection and friend list updater, and starts new ones for the switched account the way the game does at startup. Without that, the client stayed connected as the starting account, another client on that account kept replacing its connection, and Mojang answered with HTTP 429.
 
 ## Mod list
 
@@ -87,7 +88,7 @@ The **Mods** screen is a port of Mod Menu's (MIT, see `LICENSE_modmenu` in the J
 gradlew build
 ```
 
-Produces the mod JAR at `build/libs/txmods-26.3-1.0.0.jar` and copies it to `dist/` (via the `collectJars` task).
+Produces the mod JAR at `build/libs/txmods-26.4-1.0.0.jar` and copies it to `dist/` (via the `collectJars` task).
 
 To produce just the JAR without running checks:
 

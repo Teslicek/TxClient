@@ -18,6 +18,7 @@
     "AntiDarknessLightmapMixin",
     "CameraMixin",
     "WindowFreeCursorMixin",
+    "RenderSystemFullscreenFocusMixin",
     "GuiGraphicsExtractorAccessor",
     "DebugEntryFpsFramerateMixin",
     "FpsDebugChartFramerateMixin",
