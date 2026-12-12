@@ -47,6 +47,7 @@
     "KeyboardInputMixin",
     "FreecamTurnMixin",
     "FreecamInventorySlotMixin",
+    "FreecamBlockOverlayMixin",
     "ClientInputAccessor",
     "HudTitleAccessor",
     "SpriteContentsOutlineMixin",
