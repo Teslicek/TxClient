@@ -302,6 +302,8 @@
     "BellRendererModelAccessor",
     "CartographyMapStateAccessor",
     "CartographyMapStateMixin",
+    "ItemPickupParticleMixin",
+    "ItemPickupParticleInstanceMixin",
     "SmithingPreviewWaitMixin",
     "GuiRenderStateMoveAccessor",
     "VulkanCommandEncoderMixin",

@@ -2,14 +2,21 @@ package com.teslicek.txoptimizations.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.authlib.GameProfile;
 import com.teslicek.txoptimizations.ChatSessionCache;
+import com.teslicek.txoptimizations.PickupParticleStates;
 import com.teslicek.txoptimizations.ProfileCommands;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.particle.ItemPickupParticle;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.network.chat.RemoteChatSession;
 import net.minecraft.util.SignatureValidator;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -43,5 +50,16 @@ public abstract class ClientPacketListenerMixin {
         ChatSessionCache.store(key, session);
 
         return session;
+    }
+
+    @WrapOperation(method = "handleTakeItemEntity", at = @At(value = "NEW", target = "net/minecraft/client/particle/ItemPickupParticle"), require = 1)
+    private ItemPickupParticle txoptimizations$extractSecondPickupState(ClientLevel level, EntityRenderState itemState, Entity target, Vec3 movement, Operation<ItemPickupParticle> original, @Local(ordinal = 0) Entity from) {
+        ItemPickupParticle particle = original.call(level, itemState, target, movement);
+        EntityRenderState  other    = Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(from, 1.0F);
+
+        other.outlineColor = 0;
+        ((PickupParticleStates) particle).txoptimizations$setOtherState(other);
+
+        return particle;
     }
 }
