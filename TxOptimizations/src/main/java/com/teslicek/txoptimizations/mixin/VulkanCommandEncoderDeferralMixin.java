@@ -14,6 +14,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanRenderPass;
 import com.mojang.renderpearl.backend.vulkan.checkpoints.CheckpointExtension;
+import com.teslicek.txoptimizations.HeldMainPass;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -21,8 +22,10 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import org.joml.Vector4f;
 import org.joml.Vector4fc;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VK12;
@@ -43,7 +46,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = VulkanCommandEncoder.class, priority = 999)
-public abstract class VulkanCommandEncoderDeferralMixin {
+public abstract class VulkanCommandEncoderDeferralMixin implements HeldMainPass {
 
     @Unique
     private static final int IMAGE_ENTRY = 5;
@@ -219,6 +222,16 @@ public abstract class VulkanCommandEncoderDeferralMixin {
             this.txoptimizations$clearDepthInPass(commandBuffer, descriptor.renderArea());
 
         cir.setReturnValue(this.currentRenderPass);
+    }
+
+    @Override
+    public @Nullable GpuTextureView txoptimizations$heldDepthFor(GpuTextureView color) {
+        RenderPassDescriptor held = this.txoptimizations$suspendedDescriptor;
+
+        if (held == null || !held.layout().equals(RenderPassLayouts.COLOR_DEPTH) || held.attachments().getFirst().textureView() != color)
+            return null;
+
+        return held.attachments().get(held.layout().subpass(0).depthStencilAttachment()).textureView();
     }
 
     @Inject(method = "createRenderPass", at = @At("RETURN"))

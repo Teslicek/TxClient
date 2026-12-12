@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.teslicek.txoptimizations.DrawRecords;
 import com.teslicek.txoptimizations.FacingCulling;
+import com.teslicek.txoptimizations.FadedInDraws;
 import com.teslicek.txoptimizations.FramePath;
 import com.teslicek.txoptimizations.SectionDrawList;
 import com.teslicek.txoptimizations.SectionDrawRecord;
@@ -182,7 +183,11 @@ public abstract class LevelRendererEarlyMixin implements VisibleSectionBinding {
         if (largestIndexCount != 0)
             autoIndices.requestIndexCount(largestIndexCount);
 
-        return new ChunkSectionsToRender.DrawIndirect(terrainTransform, indirectDraws, largestIndexCount, chunkSectionInfos);
+        ChunkSectionsToRender.DrawIndirect indirect = new ChunkSectionsToRender.DrawIndirect(terrainTransform, indirectDraws, largestIndexCount, chunkSectionInfos);
+
+        ((FadedInDraws) (Object) indirect).txoptimizations$setFadedIn(!draws.fading());
+
+        return indirect;
     }
 
     @Overwrite

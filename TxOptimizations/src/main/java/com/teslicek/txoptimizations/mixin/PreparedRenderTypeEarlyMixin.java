@@ -12,6 +12,7 @@ import com.teslicek.txoptimizations.GpuCubes;
 import com.teslicek.txoptimizations.TextureList;
 import com.teslicek.txoptimizations.TextureUniformBinding;
 import com.teslicek.txoptimizations.UniformIds;
+import com.teslicek.txoptimizations.WornHats;
 import com.teslicek.txoptimizations.gpu.ProfileCounters;
 import java.util.List;
 import java.util.Objects;
@@ -168,7 +169,7 @@ public abstract class PreparedRenderTypeEarlyMixin {
 
     @Unique
     private void txoptimizations$setPipeline(RenderPass renderPass, RenderPipeline renderPipeline) {
-        renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderPipeline, renderPass.activeSubpass()));
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(WornHats.pipeline(renderPipeline), renderPass.activeSubpass()));
     }
 
     @Unique

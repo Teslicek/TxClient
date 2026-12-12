@@ -11,12 +11,14 @@ import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
+import com.teslicek.txoptimizations.FadedInTerrain;
 import com.teslicek.txoptimizations.GpuCubes;
 import com.teslicek.txoptimizations.LazyPipelines;
 import com.teslicek.txoptimizations.RgssShortcut;
 import com.teslicek.txoptimizations.ShaderIncludesDigest;
 import com.teslicek.txoptimizations.SkyFarPlane;
 import com.teslicek.txoptimizations.SpirvCache;
+import com.teslicek.txoptimizations.WornHats;
 import com.teslicek.txoptimizations.hud.HudShaderOverrides;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -83,7 +85,7 @@ public abstract class ShaderManagerMixin {
 
     @ModifyExpressionValue(method = "loadShader", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/resources/Resource;readAllAsString()Ljava/lang/String;"))
     private static String txoptimizations$patchSources(String contents, @Local(argsOnly = true) Identifier location) {
-        return GpuCubes.patch(location, SkyFarPlane.patch(location, contents));
+        return GpuCubes.patch(location, WornHats.patch(location, SkyFarPlane.patch(location, FadedInTerrain.patch(location, contents))));
     }
 
     @ModifyExpressionValue(method = "loadInclude", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/resources/Resource;readAllAsString()Ljava/lang/String;"))

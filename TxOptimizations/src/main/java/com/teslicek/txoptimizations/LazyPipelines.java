@@ -32,10 +32,13 @@ public final class LazyPipelines {
     }
 
     public static List<PipelineCache.Key> lazy(List<PipelineCache.Key> required, ShaderSource shaders) {
-        Set<PipelineCache.Key> lazy = new LinkedHashSet<>(remembered);
+        Set<PipelineCache.Key>  lazy  = new LinkedHashSet<>(remembered);
+        List<PipelineCache.Key> cubes = GpuCubes.variants(required, shaders);
 
         lazy.add(HudTileMask.pipelineKey());
-        lazy.addAll(GpuCubes.variants(required, shaders));
+        lazy.addAll(cubes);
+        lazy.addAll(WornHats.variants(required, shaders));
+        lazy.addAll(WornHats.variants(cubes, shaders));
         required.forEach(lazy::remove);
         remembered = List.of();
 
