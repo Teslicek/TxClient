@@ -3,9 +3,9 @@
   "package": "com.teslicek.txmovementfix.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "LevelExtractorSwingMixin",
     "LivingEntityInterpolationMixin",
     "LivingEntitySwingMixin",
-    "MinecraftSwingKindMixin",
     "SwingStateAccessor"
   ],
   "injectors": {
