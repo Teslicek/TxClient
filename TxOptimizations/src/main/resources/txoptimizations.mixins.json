@@ -49,6 +49,8 @@
     "BlockEntityRenderDispatcherMixin",
     "BlockEntityLightCacheMixin",
     "BlockEntityRenderStateLightMixin",
+    "EntityLightCacheMixin",
+    "EntityRendererLightCacheMixin",
     "EntityRenderStateReplayMixin",
     "BlockStateCacheDedupMixin",
     "BlockTintCacheLatestCacheInfoMixin",

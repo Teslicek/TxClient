@@ -21,8 +21,16 @@ public final class BlockEntityLight {
         generation ++;
     }
 
+    public static int generation() {
+        return generation;
+    }
+
+    public static boolean cacheable(BlockAndLightGetter level) {
+        return level instanceof ClientLevel client && client.getLightEngine().getClass() == LevelLightEngine.class;
+    }
+
     public static int lightCoords(BlockAndLightGetter level, BlockPos pos, BlockEntity blockEntity) {
-        if (!(level instanceof ClientLevel client) || client.getLightEngine().getClass() != LevelLightEngine.class)
+        if (!cacheable(level))
             return LightCoordsUtil.getLightCoords(level, pos);
 
         CachedBlockEntityLight cache   = (CachedBlockEntityLight) blockEntity;
