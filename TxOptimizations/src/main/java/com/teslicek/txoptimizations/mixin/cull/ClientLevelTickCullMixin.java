@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.monster.warden.Warden;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -27,14 +28,43 @@ public abstract class ClientLevelTickCullMixin {
         entity.commonTick();
 
         if (entity instanceof LivingEntity living) {
-            ((LivingEntityTickEffectsInvoker) living).txoptimizations$tickEffects();
-            living.aiStep();
+            LivingEntityTickAccess access = (LivingEntityTickAccess) living;
+
+            access.txoptimizations$getSwingState().tick();
 
             if (living.hurtTime > 0)
                 living.hurtTime --;
+
+            if (living.isDeadOrDying() && living.level().shouldTickDeath(living))
+                access.txoptimizations$tickDeath();
+
+            access.txoptimizations$tickEffects();
+            living.yHeadRotO = living.yHeadRot;
+            living.yBodyRotO = living.yBodyRot;
+            living.aiStep();
+            access.txoptimizations$refreshDirtyAttributes();
         }
+
+        if (entity instanceof Shulker shulker)
+            txoptimizations$tickShulkerPeek((ShulkerTickAccess) shulker);
 
         if (entity instanceof Warden warden && !warden.isSilent() && warden.tickCount % ((WardenHeartbeatAccessor) warden).txoptimizations$getHeartBeatDelay() == 0)
             warden.level().playLocalSound(warden.getX(), warden.getY(), warden.getZ(), SoundEvents.WARDEN_HEARTBEAT, warden.getSoundSource(), HEARTBEAT_VOLUME, warden.getVoicePitch(), false);
+    }
+
+    @Unique
+    private static void txoptimizations$tickShulkerPeek(ShulkerTickAccess shulker) {
+        if (shulker.txoptimizations$updatePeekAmount())
+            shulker.txoptimizations$onPeekAmountChange();
+
+        int interpolation = shulker.txoptimizations$getClientSideTeleportInterpolation();
+
+        if (interpolation > 0) {
+            shulker.txoptimizations$setClientSideTeleportInterpolation(interpolation - 1);
+
+            return;
+        }
+
+        shulker.txoptimizations$setClientOldAttachPosition(null);
     }
 }
