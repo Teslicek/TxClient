@@ -48,6 +48,8 @@ public final class EntityCulling {
     private static final long   VISIBLE_HOLD_MILLIS   = 1000L;
     private static final double NAME_TAG_DISTANCE     = 64.0;
     private static final double BELOW_NAME_DISTANCE   = 10.0;
+    private static final double SWEEP_TICKS           = 2.0;
+    private static final double SWEEP_LIMIT           = 10.0;
     private static final int    FULL_BRIGHT           = 15728880;
 
     private static final Logger          LOGGER  = LogUtils.getLogger();
@@ -225,7 +227,7 @@ public final class EntityCulling {
                 continue;
             }
 
-            entities.add(new EntityTarget((Cullable) entity, entity.getX(), entity.getY(), entity.getZ(), cullingBox(entity, renderer)));
+            entities.add(new EntityTarget((Cullable) entity, entity.getX(), entity.getY(), entity.getZ(), sweptBox(entity, cullingBox(entity, renderer))));
         }
 
         return new Snapshot(level, pinned, entities, blockEntities);
@@ -236,6 +238,17 @@ public final class EntityCulling {
             return EntityTypes.ARMOR_STAND.getDimensions().makeBoundingBox(entity.getX(), entity.getY(), entity.getZ());
 
         return renderer.txoptimizations$getBoundingBoxForCulling(entity, 0.0F);
+    }
+
+    private static AABB sweptBox(Entity entity, AABB box) {
+        double dx = Math.clamp((entity.getX() - entity.xOld) * SWEEP_TICKS, -SWEEP_LIMIT, SWEEP_LIMIT);
+        double dy = Math.clamp((entity.getY() - entity.yOld) * SWEEP_TICKS, -SWEEP_LIMIT, SWEEP_LIMIT);
+        double dz = Math.clamp((entity.getZ() - entity.zOld) * SWEEP_TICKS, -SWEEP_LIMIT, SWEEP_LIMIT);
+
+        if (dx == 0.0 && dy == 0.0 && dz == 0.0)
+            return box;
+
+        return box.expandTowards(dx, dy, dz);
     }
 
     private static List<BlockEntity> captureBlockEntities(BlockEntityRenderDispatcher dispatcher, ClientChunkCache chunks, Vec3 position) {
