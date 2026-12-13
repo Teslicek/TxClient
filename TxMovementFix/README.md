@@ -1,6 +1,6 @@
 # TxMovementFix
 
-Client-side Fabric mod for **Minecraft 26.3** (Java 25) that brings back 26.2 behavior that 26.3 changed, on every server:
+Client-side Fabric mod for **Minecraft 26.4** (Java 25) that brings back 26.2 behavior that 26.3 changed, on every server:
 
 - Other players and mobs move exactly like they did in 26.2.
 - Splash and lingering potions play their break sound again on servers older than 26.3.
@@ -14,7 +14,7 @@ Client-side Fabric mod for **Minecraft 26.3** (Java 25) that brings back 26.2 be
 
 ### Fix
 
-Every living entity in the client world uses `LinearInterpolationHandler`, the 26.2 interpolation Mojang kept in 26.3, instead of `SteppedInterpolationHandler`. Each update retargets the entity to the new position and it glides there from where it is over 3 ticks, the same as 26.2. Stepped paths from native 26.3 servers are treated the same way: only their end position is used. The integrated singleplayer server keeps its own movement tracker, so only rendering on your side changes. Boats, minecarts, display entities, experience orbs, shulkers and fishing hooks keep their own handlers.
+Every living entity in the client world uses `LinearInterpolationHandler`, the 26.2 interpolation Mojang kept in 26.3 and 26.4, instead of `SteppedInterpolationHandler`. Since 26.4, players pick their own stepped handler instead of the one shared by living entities; TxMovementFix replaces that one too, so other players move like in 26.2 again. Each update retargets the entity to the new position and it glides there from where it is over 3 ticks, the same as 26.2. Stepped paths from native 26.3 servers are treated the same way: only their end position is used. The integrated singleplayer server keeps its own movement tracker, so only rendering on your side changes. Boats, minecarts, display entities, experience orbs, shulkers and fishing hooks keep their own handlers.
 
 ## Splash potion sound
 
@@ -30,14 +30,14 @@ In 26.2, level events 2002 (splash potion) and 2007 (instant potion) played both
 gradlew build
 ```
 
-Produces `build/libs/txmovementfix-26.3-1.0.0.jar` and copies it to `dist/`.
+Produces `build/libs/txmovementfix-26.4-1.0.0.jar` and copies it to `dist/`.
 
 ## Install
 
-Drop `dist/txmovementfix-26.3-1.0.0.jar` into your Minecraft `mods/` folder.
+Drop `dist/txmovementfix-26.4-1.0.0.jar` into your Minecraft `mods/` folder.
 
 Requires:
 
 - Fabric Loader `>= 0.19.5`
-- Minecraft `26.3`
+- Minecraft `26.4`
 - Java `25`
