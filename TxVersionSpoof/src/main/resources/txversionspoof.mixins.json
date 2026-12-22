@@ -18,9 +18,13 @@
     "FilterMaskTypeMixin",
     "ItemStackTemplateMixin",
     "JoinMultiplayerScreenMixin",
+    "LevelExtractorSwingMixin",
+    "LivingEntityInterpolationMixin",
+    "LivingEntitySwingMixin",
     "MinecraftMixin",
     "MultiPlayerGameModeMixin",
     "ParticleTypesMixin",
+    "SwingStateAccessor",
     "TagSlotDisplayMixin"
   ],
   "injectors": {

@@ -15,7 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class JoinMultiplayerScreenMixin extends Screen {
 
     @Unique
-    private static final Component LABEL = Component.literal("Spoof 1.21.11");
+    private static final Component SPOOF = Component.literal("Spoof 1.21.11");
+
+    @Unique
+    private static final Component MOVEMENT = Component.literal("26.2 Movement");
 
     @Unique
     private static final int MARGIN = 5;
@@ -31,7 +34,8 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
     }
 
     @Inject(method = "init", at = @At("TAIL"))
-    private void txversionspoof$addToggle(CallbackInfo ci) {
-        this.addRenderableWidget(CycleButton.onOffBuilder(SpoofSettings.enabled()).create(MARGIN, MARGIN, WIDTH, HEIGHT, LABEL, (button, enabled) -> SpoofSettings.setEnabled(enabled)));
+    private void txversionspoof$addToggles(CallbackInfo ci) {
+        this.addRenderableWidget(CycleButton.onOffBuilder(SpoofSettings.enabled()).create(MARGIN, MARGIN, WIDTH, HEIGHT, SPOOF, (button, enabled) -> SpoofSettings.setEnabled(enabled)));
+        this.addRenderableWidget(CycleButton.onOffBuilder(SpoofSettings.movement()).create(MARGIN + WIDTH + MARGIN, MARGIN, WIDTH, HEIGHT, MOVEMENT, (button, movement) -> SpoofSettings.setMovement(movement)));
     }
 }
