@@ -1,14 +1,14 @@
 # TxClient
 
-Fabric client mods for **Minecraft 26.4** (Java 25). Each mod lives in its own folder with its own Gradle build and ships as its own JAR, so you can install any combination. None of them need Fabric API.
+Fabric client mods for **Minecraft 26.4.1 and 26.4** (Java 25). Each mod lives in its own folder with its own Gradle build and ships as its own JAR, so you can install any combination. None of them need Fabric API.
 
 ## Mods
 
 | Mod | JAR | What it does |
 |---|---|---|
-| [TxMods](TxMods) | `txmods-26.4-1.0.0.jar` | Every TxMods client tweak in one mod: zoom, fullbright, ore ESP, player outlines, armor and effect HUD, melee tooltip, container previews, minimap, freecam, voice chat on Simple Voice Chat servers, a screenshot folder link, movable server packs and more. Every tweak has its own switch in the TxMods settings menu. |
-| [TxOptimizations](TxOptimizations) | `txoptimizations-<version>+mc26.4.jar` | Removes repeated per-frame work from the render thread without changing settings or what you see. Always renders on Vulkan, and does not support Sodium, Iris or the mods whose work it replaces. |
-| [TxVersionSpoof](TxVersionSpoof) | `txversionspoof-26.4-1.0.0.jar` | Joins servers as a 1.21.11 client by translating the 1.21.11 protocol to 26.4 inside the connection, and brings back 26.2 movement smoothing and swings (formerly TxMovementFix). Each has its own switch. |
+| [TxMods](TxMods) | `txmods-26.4.1-1.0.0.jar` | Every TxMods client tweak in one mod: zoom, fullbright, ore ESP, player outlines, armor and effect HUD, melee tooltip, container previews, minimap, freecam, voice chat on Simple Voice Chat servers, a screenshot folder link, movable server packs, 26.3-style menus and more. Every tweak has its own switch in the TxMods settings menu. |
+| [TxOptimizations](TxOptimizations) | `txoptimizations-<version>+mc26.4.1.jar` | Removes repeated per-frame work from the render thread without changing settings or what you see. Always renders on Vulkan, and does not support Sodium, Iris or the mods whose work it replaces. |
+| [TxVersionSpoof](TxVersionSpoof) | `txversionspoof-26.4.1-1.0.0.jar` | Joins servers as a 1.21.11 client by translating the 1.21.11 protocol to 26.4 inside the connection, and brings back 26.2 movement smoothing and swings (formerly TxMovementFix). Each has its own switch. |
 
 Each folder's README describes its mod in detail.
 
@@ -25,7 +25,7 @@ Download the JARs you want from [Releases](https://github.com/Teslicek/TxClient/
 Requires:
 
 - Fabric Loader `>= 0.19.5`
-- Minecraft `26.4`
+- Minecraft `26.4.1` or `26.4`
 - Java `25`
 
 ## Build
