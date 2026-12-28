@@ -3,7 +3,7 @@
   "id": "txoptimizations",
   "version": "${version}",
   "name": "TxOptimizations",
-  "description": "Client-side render thread optimizations for 26.3 that keep settings and visuals.",
+  "description": "Client-side render thread optimizations for 26.4 that keep settings and visuals.",
   "authors": [
     "txslx"
   ],

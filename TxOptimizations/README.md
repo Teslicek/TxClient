@@ -1,6 +1,6 @@
 # TxOptimizations
 
-Client-side Fabric mod for **Minecraft 26.4** (Java 25) that removes repeated per-frame work from the render thread without changing settings or what you see.
+Client-side Fabric mod for **Minecraft 26.4.1 and 26.4** (Java 25) that removes repeated per-frame work from the render thread without changing settings or what you see.
 
 ## Mod compatibility
 
@@ -1128,16 +1128,16 @@ Vanilla sends world text with an opaque color and no background of its own, such
 gradlew build
 ```
 
-Produces `build/libs/txoptimizations-<version>+mc26.3.jar` and copies it to `dist/`.
+Produces `build/libs/txoptimizations-<version>+mc26.4.1.jar` and copies it to `dist/`.
 
 ## Install
 
-Drop `dist/txoptimizations-<version>+mc26.3.jar` into your Minecraft `mods/` folder.
+Drop `dist/txoptimizations-<version>+mc26.4.1.jar` into your Minecraft `mods/` folder.
 
 Requires:
 
 - Fabric Loader `>= 0.19.5`
-- Minecraft `26.3`
+- Minecraft `26.4.1` or `26.4`
 - Java `25`
 
 Fabric API is not needed. TxOptimizations hooks the client tick, the client level's entity tracking, the options' key bindings and the HUD's own element calls itself, runs `/txprofile` on its own command dispatcher (merged into the server's command tree for suggestions), and loads its shaders and language file as a built-in resource pack when Fabric API's resource loader is not installed.
