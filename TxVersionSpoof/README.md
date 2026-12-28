@@ -1,6 +1,6 @@
 # TxVersionSpoof
 
-Client-side Fabric mod for **Minecraft 26.4** (Java 25). Two buttons in the top left corner of the Multiplayer screen switch its two parts on and off, and both choices are saved in `config/txversionspoof.properties`.
+Client-side Fabric mod for **Minecraft 26.4.1 and 26.4** (Java 25). Two buttons in the top left corner of the Multiplayer screen switch its two parts on and off, and both choices are saved in `config/txversionspoof.properties`.
 
 ## Spoof 1.21.11
 
@@ -28,14 +28,14 @@ The 26.2 rules apply again to every living entity on your side. Each swing uses 
 gradlew build
 ```
 
-Produces `build/libs/txversionspoof-26.4-1.0.0.jar` and copies it to `dist/`.
+Produces `build/libs/txversionspoof-26.4.1-1.0.0.jar` and copies it to `dist/`.
 
 ## Install
 
-Drop `dist/txversionspoof-26.4-1.0.0.jar` into your Minecraft `mods/` folder.
+Drop `dist/txversionspoof-26.4.1-1.0.0.jar` into your Minecraft `mods/` folder.
 
 Requires:
 
 - Fabric Loader `>= 0.19.5`
-- Minecraft `26.4`
+- Minecraft `26.4.1` or `26.4`
 - Java `25`
