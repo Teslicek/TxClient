@@ -1,6 +1,6 @@
 # txmods
 
-Personal Fabric client mod for **Minecraft 26.3** (Java 25). A single mod that bundles every TxMods client tweak and ships as one JAR.
+Personal Fabric client mod for **Minecraft 26.4.1 and 26.4** (Java 25). A single mod that bundles every TxMods client tweak and ships as one JAR.
 
 ## Features
 
@@ -89,7 +89,7 @@ The **Mods** screen is a port of Mod Menu's (MIT, see `LICENSE_modmenu` in the J
 gradlew build
 ```
 
-Produces the mod JAR at `build/libs/txmods-26.4-1.0.0.jar` and copies it to `dist/` (via the `collectJars` task).
+Produces the mod JAR at `build/libs/txmods-26.4.1-1.0.0.jar` and copies it to `dist/` (via the `collectJars` task).
 
 To produce just the JAR without running checks:
 
@@ -110,7 +110,7 @@ Drop `dist/txmods-26.3-1.0.0.jar` into your Minecraft `mods/` folder.
 Requires:
 
 - Fabric Loader `>= 0.19.5`
-- Minecraft `26.3`
+- Minecraft `26.4.1` or `26.4`
 - Java `25`
 
 ## Layout
