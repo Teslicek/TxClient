@@ -1,5 +1,6 @@
 package com.teslicek.txoptimizations.mixin;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
@@ -14,6 +15,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanRenderPass;
 import com.mojang.renderpearl.backend.vulkan.checkpoints.CheckpointExtension;
+import com.teslicek.txoptimizations.FrameSpin;
 import com.teslicek.txoptimizations.HeldMainPass;
 import com.teslicek.txoptimizations.gpu.GpuPassProfiler;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -22,16 +24,20 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import org.joml.Vector4f;
 import org.joml.Vector4fc;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkClearAttachment;
 import org.lwjgl.vulkan.VkClearRect;
 import org.lwjgl.vulkan.VkCommandBuffer;
+import org.lwjgl.vulkan.VkDependencyInfo;
+import org.lwjgl.vulkan.VkMemoryBarrier2;
 import org.lwjgl.vulkan.VkSubpassEndInfo;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -47,6 +53,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = VulkanCommandEncoder.class, priority = 999)
 public abstract class VulkanCommandEncoderDeferralMixin implements HeldMainPass {
+
+    @Unique
+    private static final long PIXEL_STAGES = KHRSynchronization2.VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT_KHR | KHRSynchronization2.VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT_KHR | KHRSynchronization2.VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT_KHR | KHRSynchronization2.VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT_KHR | KHRSynchronization2.VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT_KHR | KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR;
 
     @Unique
     private static final int IMAGE_ENTRY = 5;
@@ -172,7 +181,7 @@ public abstract class VulkanCommandEncoderDeferralMixin implements HeldMainPass 
 
     @Inject(method = "endCommandBuffer", at = @At("HEAD"))
     private void txoptimizations$flushBeforeEnd(CallbackInfo ci) {
-        this.txoptimizations$endSuspendedPass();
+        this.txoptimizations$endSuspendedPass(FrameSpin.isFastFrames() && this.txoptimizations$suspendedPass != null && txoptimizations$drawsMainTarget(this.txoptimizations$suspendedDescriptor));
         this.txoptimizations$flushClears();
         this.txoptimizations$flushBarrier();
     }
@@ -477,6 +486,11 @@ public abstract class VulkanCommandEncoderDeferralMixin implements HeldMainPass 
 
     @Unique
     private void txoptimizations$endSuspendedPass() {
+        this.txoptimizations$endSuspendedPass(false);
+    }
+
+    @Unique
+    private void txoptimizations$endSuspendedPass(boolean pixelsOnly) {
         VulkanRenderPass pass = this.txoptimizations$suspendedPass;
 
         if (pass == null)
@@ -495,8 +509,36 @@ public abstract class VulkanCommandEncoderDeferralMixin implements HeldMainPass 
         this.checkpointStorage.recordCheckpoint(commandBuffer, CheckpointExtension.CheckpointType.END_RENDER_PASS, pass.getLabel());
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            VulkanCommandEncoder.memoryBarrier(commandBuffer, stack);
+            if (pixelsOnly)
+                txoptimizations$pixelBarrier(commandBuffer, stack);
+            else
+                VulkanCommandEncoder.memoryBarrier(commandBuffer, stack);
         }
+    }
+
+    @Unique
+    private static void txoptimizations$pixelBarrier(VkCommandBuffer commandBuffer, MemoryStack stack) {
+        VkMemoryBarrier2.Buffer barrier = VkMemoryBarrier2.calloc(1, stack).sType$Default();
+
+        barrier.srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
+        barrier.srcAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
+        barrier.dstStageMask(PIXEL_STAGES);
+        barrier.dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
+        KHRSynchronization2.vkCmdPipelineBarrier2KHR(commandBuffer, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(barrier));
+    }
+
+    @Unique
+    private static boolean txoptimizations$drawsMainTarget(RenderPassDescriptor descriptor) {
+        RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+
+        for (RenderPassDescriptor.Attachment attachment : descriptor.attachments()) {
+            GpuTexture texture = attachment.textureView().texture();
+
+            if (texture != target.getColorTexture() && texture != target.getDepthTexture())
+                return false;
+        }
+
+        return true;
     }
 
     @Unique
