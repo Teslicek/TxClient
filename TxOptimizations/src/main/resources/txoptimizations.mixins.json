@@ -283,6 +283,7 @@
     "DrawIndirectFadedInMixin",
     "GuiDrawAccessor",
     "GuiRendererSharedPassMixin",
+    "LevelRendererSeeThroughMixin",
     "GameRendererGuiDepthClearMixin",
     "GameRendererHatFreeHandMixin",
     "GuiItemAtlasHatFreeMixin",
