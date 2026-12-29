@@ -183,6 +183,7 @@
     "PatchedDataComponentMapMixin",
     "ColoredRectangleRenderStateDirectWriteMixin",
     "VulkanFeatureSetsDepthBoundsMixin",
+    "VulkanDebugLabelMixin",
     "VulkanDeviceMixin",
     "VulkanRenderPipelineMixin",
     "ModelEarlyMixin",
